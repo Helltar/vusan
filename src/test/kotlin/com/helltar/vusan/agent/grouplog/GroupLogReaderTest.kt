@@ -1,6 +1,5 @@
 package com.helltar.vusan.agent.grouplog
 
-import com.helltar.vusan.config.GroupLogConfig
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatRef
@@ -18,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
@@ -36,7 +36,7 @@ class GroupLogReaderTest {
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-chat-log-reader-test")
         runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
-        repository = GroupLogRepository(GroupLogConfig(), zone)
+        repository = GroupLogRepository(zone)
     }
 
     @AfterTest
@@ -47,7 +47,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `an empty window says so instead of returning a blank transcript`() = runBlocking {
-        val result = reader().read(CHAT, 1.hours, now = now)
+        val result = reader().read(window(1.hours), now = now)
 
         assertContains(result, "No messages recorded")
     }
@@ -58,7 +58,7 @@ class GroupLogReaderTest {
         record(1L, "first", now.minusSeconds(600))
         record(2L, "second", now.minusSeconds(300))
 
-        val result = reader(diary).read(CHAT, 1.hours, now = now)
+        val result = reader(diary).read(window(1.hours), now = now)
 
         assertContains(result, "Messages in this window: 2 (exact, for the whole window).")
         assertContains(result, "<transcript>")
@@ -72,11 +72,11 @@ class GroupLogReaderTest {
         repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary = null, budgetChars = 500)
-            .read(CHAT, 1.hours, now = now)
+            .read(window(1.hours), now = now)
 
         assertContains(result, "Messages in this window: 200 (exact, for the whole window).")
-        assertContains(result, "Showing the newest")
-        assertContains(result, "did not fit")
+        assertContains(result, "Too much to quote at once: shown are")
+        assertContains(result, "earlier: call again with `page` = `before:")
         assertContains(result, "never by counting what is quoted")
     }
 
@@ -85,9 +85,9 @@ class GroupLogReaderTest {
         repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary = null, budgetChars = 500)
-            .read(CHAT, 1.hours, now = now)
+            .read(window(1.hours), now = now)
 
-        val quoted = Regex("""Showing the newest (\d+)""").find(result)?.groupValues?.get(1)?.toInt()
+        val quoted = Regex("""shown are (\d+) messages""").find(result)?.groupValues?.get(1)?.toInt()
 
         assertNotNull(quoted, result)
         assertTrue(quoted < 200, "the budget must have dropped part of the window, otherwise this proves nothing")
@@ -100,10 +100,10 @@ class GroupLogReaderTest {
         repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 500)
-            .read(CHAT, 1.hours, now = now)
+            .read(window(1.hours), now = now)
 
-        assertContains(result, "Window: 2026-08-04T14:00 .. 2026-08-04T15:00 Europe/Kyiv.")
-        assertContains(result, "Showing the newest")
+        assertContains(result, "Window: 2026-08-04 14:00 .. 2026-08-04 15:00 Europe/Kyiv.")
+        assertContains(result, "Too much to quote at once")
         assertFalse(result.contains("diary entry"), "there is no closed day in this window")
         assertTrue(diary.reads.isEmpty(), "a window with nothing closed in it has no entry to give")
     }
@@ -114,7 +114,7 @@ class GroupLogReaderTest {
         repeat(200) { record(it + 1L, "from olena $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 500)
-            .read(CHAT, 1.hours, author = "olena", now = now)
+            .read(window(1.hours, author = "olena"), now = now)
 
         assertContains(result, "<transcript>")
         assertTrue(diary.reads.isEmpty(), "a per-author question cannot be answered from entries about the whole chat")
@@ -126,7 +126,7 @@ class GroupLogReaderTest {
         repeat(30) { recordFrom(500L + it, "petro $it", now.minusSeconds(2_000L - it), "petro", "Petro Koval") }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 500)
-            .read(CHAT, 1.hours, author = "petro", now = now)
+            .read(window(1.hours, author = "petro"), now = now)
 
         assertContains(result, "Messages in this window: 30 from `petro` (exact, for the whole window).")
     }
@@ -142,12 +142,15 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
-            .read(CHAT, 3.days, contains = "budget", now = now)
+            .search(window(3.days, match = "budget"))
 
-        assertContains(result, "Messages in this window: 2 mentioning `budget` (exact, for the whole window).")
-        assertContains(result, "the Budget is due friday")
-        assertContains(result, "who approved the budget")
-        assertFalse(result.contains("Showing the newest"), "every match fit")
+        assertContains(result, "Messages in this window: 2 matching the query (exact, for the whole window).")
+        assertContains(result, "* 2026-08-02 11:00 olena (message 1500): the Budget is due friday")
+        assertContains(result, "* 2026-08-03 11:00 olena (message 2500): who approved the budget")
+        // what led to a match and what followed it come along, unmarked
+        assertContains(result, "  2026-08-02 10:00 olena (message 1079): two days ago 79")
+        assertContains(result, "  2026-08-03 10:00 olena (message 2000): yesterday 0")
+        assertFalse(result.contains("Shown are"), "every match fit")
         assertTrue(diary.reads.isEmpty(), "an entry drops exactly the message a search is after")
     }
 
@@ -156,10 +159,11 @@ class GroupLogReaderTest {
         repeat(200) { record(it + 1L, "budget line $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 500)
-            .read(CHAT, 1.hours, author = "olena", contains = "budget", now = now)
+            .search(window(1.hours, author = "olena", match = "budget"))
 
-        assertContains(result, "Messages in this window: 200 from `olena` mentioning `budget` (exact, for the whole window).")
-        assertContains(result, "Showing the newest")
+        assertContains(result, "Messages in this window: 200 from `olena` matching the query (exact, for the whole window).")
+        assertContains(result, "of the matches")
+        assertContains(result, "earlier: call again with `page` = `before:")
         assertContains(result, "budget line 199")
     }
 
@@ -167,9 +171,9 @@ class GroupLogReaderTest {
     fun `a search with no match says what was looked for`() = runBlocking {
         record(1L, "first", now.minusSeconds(600))
 
-        val result = reader().read(CHAT, 1.hours, contains = "budget", now = now)
+        val result = reader().search(window(1.hours, match = "budget"))
 
-        assertContains(result, "No messages mentioning `budget` between")
+        assertContains(result, "No messages matching `\"budget\"` between")
     }
 
     @Test
@@ -181,7 +185,7 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
-            .read(CHAT, 3.days, now = now)
+            .read(window(3.days), now = now)
 
         assertEquals(listOf(LocalDate.of(2026, 8, 1) to LocalDate.of(2026, 8, 3)), diary.reads)
         assertContains(result, "<day date=\"2026-08-02\">\na quiet sunday\n</day>")
@@ -200,7 +204,7 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
-            .read(CHAT, 2.days, now = now)
+            .read(window(2.days), now = now)
 
         assertContains(result, "No diary entry for 2026-08-02.")
         assertContains(result, "the budget fight")
@@ -212,7 +216,7 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, { _, _, _ -> error("database is locked") }, budgetChars = 1_200)
-            .read(CHAT, 2.days, now = now)
+            .read(window(2.days), now = now)
 
         assertContains(result, """<today date="2026-08-04" messages="80"""")
         assertContains(result, "No diary entry for 2026-08-03.")
@@ -232,7 +236,7 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
-            .read(CHAT, 4.days, now = now)
+            .read(window(4.days), now = now)
 
         assertContains(result, "third")
         assertFalse(result.contains("first first"), "the oldest entry is the one dropped")
@@ -248,9 +252,9 @@ class GroupLogReaderTest {
         repeat(60) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 1_200)
-            .read(CHAT, 24.hours, now = now)
+            .read(window(24.hours), now = now)
 
-        assertContains(result, "Window: 2026-08-03T00:00 .. 2026-08-04T15:00 Europe/Kyiv.")
+        assertContains(result, "Window: 2026-08-03 00:00 .. 2026-08-04 15:00 Europe/Kyiv.")
         assertContains(result, "Messages in this window: 180 (exact, for the whole window).")
     }
 
@@ -260,7 +264,7 @@ class GroupLogReaderTest {
         repeat(80) { record(3_000L + it, "today number $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 1_200)
-            .read(CHAT, 2.days, now = now)
+            .read(window(2.days), now = now)
 
         val quoted =
             Regex("""<today date="2026-08-04" messages="(\d+)" quoted="(\d+)">""").find(result)?.groupValues
@@ -270,8 +274,71 @@ class GroupLogReaderTest {
         assertTrue(quoted[2].toInt() < 80, "the today share of a 1200 char budget cannot hold 80 messages")
     }
 
+    @Test
+    fun `a past day too long to quote is read from its start, its diary entry first, and continues by cursor`() = runBlocking {
+        val diary = RecordingDiary(LocalDate.of(2026, 8, 2) to "a long sunday of plans")
+        repeat(100) { record(1_000L + it, "sunday line $it", instantAt(2026, 8, 2, 10).plusSeconds(it * 60L)) }
+
+        val reader = GroupLogReader(repository, diary, budgetChars = 1_200)
+        val first = reader.read(day(LocalDate.of(2026, 8, 2)), now = now)
+
+        assertContains(first, "Messages in this window: 100 (exact, for the whole window).")
+        assertContains(first, "a long sunday of plans")
+        assertContains(first, "sunday line 0\n")
+        assertFalse(first.contains("sunday line 99"), "a past day is read forward, from its morning")
+
+        val token = assertNotNull(Regex("""later: call again with `page` = `(after:\d+)`""").find(first)).groupValues[1]
+        val shown = Regex("""sunday line (\d+)""").findAll(first.substringAfter("<transcript>")).map { it.groupValues[1].toInt() }.toList()
+        val second = reader.read(day(LocalDate.of(2026, 8, 2)), LogCursor.parse(token), now)
+        val next = Regex("""sunday line (\d+)""").findAll(second.substringAfter("<transcript>")).map { it.groupValues[1].toInt() }.toList()
+
+        assertEquals(shown.max() + 1, next.first(), "the next page starts right after the last line shown")
+        assertContains(second, "earlier: call again with `page` = `before:")
+        assertFalse(second.contains("a long sunday of plans"), "the entry comes with the first page only")
+    }
+
+    @Test
+    fun `a tool's lines carry the message number, the reply and the topic by name`() = runBlocking {
+        repository.record(
+            GroupLogEntry(CHAT, "40", GroupLogEntry.TOPIC_CREATED_KIND, now.minusSeconds(900), "1", "olena", text = "Trips", threadId = "40"),
+        )
+        record(41L, "where to in may", now.minusSeconds(600))
+        repository.record(
+            GroupLogEntry(CHAT, "42", "text", now.minusSeconds(300), "2", "petro", text = "the sea", replyToMessageId = "41", threadId = "40"),
+        )
+
+        val result = reader().read(window(1.hours), now = now)
+
+        assertContains(result, "olena (message 41): where to in may")
+        assertContains(result, "petro (message 42, reply to 41, topic \"Trips\"): the sea")
+    }
+
+    @Test
+    fun `around marks the message among the ones before and after it`() = runBlocking {
+        repeat(30) { record(it + 1L, "line $it", now.minusSeconds(3_000L - it * 10)) }
+
+        val result = reader().around(CHAT, "15")
+
+        assertContains(result, "* 2026-08-04 14:12 olena (message 15): line 14")
+        assertContains(result, "(message 5): line 4")
+        assertContains(result, "(message 25): line 24")
+        assertFalse(result.contains("(message 4):"), "ten before it, no more")
+        assertFalse(result.contains("(message 26):"), "ten after it, no more")
+    }
+
+    @Test
+    fun `around a message the log does not have says so`() = runBlocking {
+        assertContains(reader().around(CHAT, "404"), "Message 404 is not in this group's log")
+    }
+
     private fun reader(diary: RememberedDays? = null) =
         GroupLogReader(repository, diary, budgetChars = 10_000)
+
+    private fun window(length: Duration, author: String? = null, match: String? = null) =
+        LogFilter(CHAT, now.minusSeconds(length.inWholeSeconds), now, author, match?.let { fullTextQuery(it) })
+
+    private fun day(date: LocalDate) =
+        LogFilter(CHAT, date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1))
 
     private suspend fun record(messageId: Long, text: String, at: Instant) =
         recordFrom(messageId, text, at, username = "olena", name = "Olena Petrenko")

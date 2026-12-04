@@ -2,7 +2,6 @@ package com.helltar.vusan.telegram.delivery
 
 import com.helltar.vusan.agent.AgentResult
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.config.GroupLogConfig
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutbox
@@ -57,7 +56,7 @@ class TelegramDeliveryTranscriptTest {
     // plan must already be there under its own time.
     @Test
     fun `a plan announced mid-turn is in the transcript from the moment it appeared, and only once`() = runBlocking {
-        val groupLog = GroupLogRepository(GroupLogConfig())
+        val groupLog = GroupLogRepository()
         val delivery = TelegramDelivery(acceptingClient, groupLog = groupLog)
 
         delivery.recordPostedMidTurn(
@@ -83,7 +82,7 @@ class TelegramDeliveryTranscriptTest {
 
     @Test
     fun `what a turn says mid-run in a private chat stays out of the transcript`() = runBlocking {
-        val groupLog = GroupLogRepository(GroupLogConfig())
+        val groupLog = GroupLogRepository()
 
         TelegramDelivery(acceptingClient, groupLog = groupLog)
             .recordPostedMidTurn(requestContext(chatId = 2, userId = 2, isPrivate = true), "I will build the game")
@@ -95,7 +94,7 @@ class TelegramDeliveryTranscriptTest {
     // its caption goes out alone
     @Test
     fun `a send that fails after every fallback leaves no transcript row and sends its caption as text`() = runBlocking {
-        val groupLog = GroupLogRepository(GroupLogConfig())
+        val groupLog = GroupLogRepository()
         val client = RefusingClient()
         val outbox = BotOutbox().apply { enqueue(BotOutput.Photo(byteArrayOf(1), "chart.png")) }
 

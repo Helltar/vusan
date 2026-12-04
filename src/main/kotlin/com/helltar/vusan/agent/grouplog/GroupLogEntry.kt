@@ -6,6 +6,9 @@ import java.time.Instant
 /**
  * One message seen in a group chat. Media is reduced to [kind] plus a short human [descriptor]; neither the
  * file nor the telegram file ids that could fetch it are stored.
+ *
+ * [threadId] is the forum topic it was written in. [originalText] and [logId] are filled only on read: the
+ * text before the message's first edit, and the row's own number, which pages a long read.
  */
 data class GroupLogEntry(
     val chat: ChatRef,
@@ -19,6 +22,9 @@ data class GroupLogEntry(
     val descriptor: String? = null,
     val forwardFrom: String? = null,
     val replyToMessageId: String? = null,
+    val threadId: String? = null,
+    val originalText: String? = null,
+    val logId: Long? = null,
 ) {
 
     init {
@@ -31,6 +37,10 @@ data class GroupLogEntry(
     companion object {
         /** [kind] of a message the bot sent. */
         const val BOT_KIND = "bot"
+
+        /** [kind] of a forum topic's opening, or of its renaming; [text] is the topic's name. */
+        const val TOPIC_CREATED_KIND = "topic created"
+        const val TOPIC_RENAMED_KIND = "topic renamed"
 
         // what one message may cost the log, bot lines included; every writer caps to these, and
         // GroupLogTable's two varchar widths mirror the last two

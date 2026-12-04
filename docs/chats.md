@@ -65,16 +65,24 @@ How they run:
 With the [group log](configuration.md#group-log) on, Vusan records every message it receives.
 
 - **Every turn** — a group turn carries the last fifteen messages of the past hour.
-- **Long ranges** — when a range is too big for the context, Vusan reads each past day in it
-  from its [diary](configuration.md#diary) entry and quotes only the current day. A day with
-  messages but no entry yet is named as such.
-- **Searching** — asked whether or when something came up, Vusan searches every recorded message
-  for it, whatever the case, and quotes what it finds instead of a recap.
-- **What a row holds** — the text (up to 2,000 characters, 1,000 for a forwarded post), sender and
-  time, a short label for anything else (`🐤 UtyaDuck`, `0:14`, `report.pdf`), where a forward came
-  from and what it replied to. Vusan's own replies are recorded; replies sent to someone's DMs are not.
-- **Forgetting** — asking the agent to forget the group log wipes the chat's messages and recaps.
-  `/clear` does not touch it: the log belongs to the group, not to whoever ran the command.
+- **How far back** — everything since Vusan started recording the group, kept for good. Asked about
+  a date, it reads that day; a day too long to quote comes a page at a time, its diary entry first.
+- **Long ranges** — when a range of several days is too big for the context, Vusan reads each past
+  day in it from its [diary](configuration.md#diary) entry and quotes only the current day. A day
+  with messages but no entry yet is named as such.
+- **Searching** — asked whether, when or by whom something came up, Vusan searches every recorded
+  message for its words, whatever the case, a word's beginning or several words at once, and quotes
+  each match with the messages around it. Words edited away are still found.
+- **Pointing at a message** — every line it reads carries the message's number and what it replied
+  to, so Vusan can read the conversation around a message it found.
+- **What a row holds** — the text (up to 2,000 characters, 1,000 for a forwarded post), with the
+  address of a link hidden behind words; sender and time; a short label for anything else
+  (`🐤 UtyaDuck`, `0:14`, `report.pdf`); where a forward came from, what it replied to, its forum
+  topic, and the text before an edit. Who joined or left, what was pinned and new names of the chat
+  and its topics are recorded too. Vusan's own replies are recorded; replies sent to someone's DMs
+  are not.
+- **Forgetting** — nobody can erase the log from the chat: asking Vusan to forget it does nothing,
+  and `/clear` does not touch it, since the log belongs to the group, not to whoever ran the command.
 
 ### Answering without a mention
 

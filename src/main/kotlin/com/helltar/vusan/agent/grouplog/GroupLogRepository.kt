@@ -1,7 +1,6 @@
 package com.helltar.vusan.agent.grouplog
 
 import com.helltar.vusan.common.limitTo
-import com.helltar.vusan.config.GroupLogConfig
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
@@ -9,13 +8,16 @@ import com.helltar.vusan.infra.tables.GroupLogTable
 import com.helltar.vusan.request.ChatRef
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.QueryBuilder
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
@@ -36,20 +38,15 @@ import java.time.ZoneId
 /**
  * The running transcript of a group chat: every message, not only those addressed to the bot. Unlike
  * [com.helltar.vusan.agent.conversation], which is keyed by user **and** chat and holds only turns the bot
- * took part in.
+ * took part in. Kept without a time or size limit; nothing here deletes a row but [clear].
  */
 class GroupLogRepository(
-    private val config: GroupLogConfig,
     /**
      * The zone a transcript day is cut on; diary entries are keyed by day, so every reader takes it from
      * here.
      */
     val zone: ZoneId = ZoneId.systemDefault(),
 ) {
-
-    /** How far back the log reaches, so a reader can refuse a window it could never fill. */
-    val retentionDays: Int
-        get() = config.retentionDays
 
     suspend fun record(entry: GroupLogEntry) {
         // exposed rejects an over-long value instead of truncating, and every field comes from outside, so
@@ -68,75 +65,134 @@ class GroupLogRepository(
                 it[forwardFrom] = entry.forwardFrom.fitColumn(FORWARD_COLUMN_CHARS)
                 it[replyToMessageId] = entry.replyToMessageId
                 it[sentAt] = entry.sentAt
+                it[threadId] = entry.threadId
             }
         }
     }
 
     /**
      * Applies an edit to a message already in the transcript, changing only what telegram lets an edit
-     * change. A message the log never saw is not inserted: its surroundings are missing too, and one
+     * change. The text before the first edit that changed it is kept beside the new one, so the words are
+     * still found. A message the log never saw is not inserted: its surroundings are missing too, and one
      * backfilled row would read as if nothing else was said.
      */
     suspend fun recordEdit(entry: GroupLogEntry): Boolean {
         val editedMessageId = entry.messageId ?: return false
 
         return dbTransaction {
+            val stored =
+                GroupLogTable
+                    .select(GroupLogTable.text, GroupLogTable.originalText)
+                    .where { inChat(entry.chat) and (GroupLogTable.messageId eq editedMessageId) }
+                    .firstOrNull() ?: return@dbTransaction false
+
+            val original = stored[GroupLogTable.originalText] ?: stored[GroupLogTable.text]?.takeIf { it != entry.text }
+
             GroupLogTable.update({
                 inChat(entry.chat) and (GroupLogTable.messageId eq editedMessageId)
             }) {
                 it[kind] = entry.kind.limitTo(KIND_COLUMN_CHARS)
                 it[text] = entry.text
                 it[descriptor] = entry.descriptor.fitColumn(DESCRIPTOR_COLUMN_CHARS)
+                it[originalText] = original
             } > 0
         }
     }
 
-    /**
-     * The newest [limit] entries of the window, oldest first. The limit keeps a month-wide window out of
-     * memory; [countInWindow] gives the real size.
-     */
-    suspend fun readWindow(
-        chat: ChatRef,
-        from: Instant,
-        to: Instant,
-        limit: Int,
-        author: String? = null,
-    ): List<GroupLogEntry> = dbTransaction {
+    /** How many rows [filter] covers, or only those past [beyond] in its direction; exact whatever a page shows. */
+    suspend fun count(filter: LogFilter, beyond: LogCursor? = null): Long = dbTransaction {
+        val bound = beyond?.let { boundOf(it) ?: return@dbTransaction 0L }
+
         GroupLogTable
-            .selectAll()
-            .where { windowCondition(chat, from, to, author) }
-            .orderBy(GroupLogTable.sentAt to SortOrder.DESC, GroupLogTable.id to SortOrder.DESC)
-            .limit(limit)
-            .map { it.toEntry() }
-            .reversed()
+            .select(GroupLogTable.id)
+            .where { bound?.let { filterCondition(filter) and it } ?: filterCondition(filter) }
+            .count()
     }
 
-    suspend fun countInWindow(chat: ChatRef, from: Instant, to: Instant, author: String? = null): Long =
-        dbTransaction {
-            GroupLogTable
-                .select(GroupLogTable.id)
-                .where { windowCondition(chat, from, to, author) }
-                .count()
-        }
-
     /**
-     * Every entry of the window mentioning [needle] in its text, media label or forwarded channel,
-     * case-insensitively, oldest first. Matched here rather than in SQL, since SQLite folds case for ASCII
-     * only and `LIKE` would miss a capitalized cyrillic name. Retention and
-     * [GroupLogConfig.maxMessagesPerChat] keep walking every row affordable.
+     * Up to [limit] rows of [filter], oldest first in the result. Without a [cursor] they are taken from the
+     * newest end, or with [fromOldest] from the oldest; with one, from right past it in its direction.
      */
-    suspend fun searchWindow(
-        chat: ChatRef,
-        from: Instant,
-        to: Instant,
-        needle: String,
-        author: String? = null,
+    suspend fun page(
+        filter: LogFilter,
+        limit: Int,
+        cursor: LogCursor? = null,
+        fromOldest: Boolean = false,
     ): List<GroupLogEntry> = dbTransaction {
+        val ascending = cursor?.newer ?: fromOldest
+        val bound = cursor?.let { boundOf(it) ?: return@dbTransaction emptyList() }
+        val order = if (ascending) SortOrder.ASC else SortOrder.DESC
+
+        val rows =
+            GroupLogTable
+                .selectAll()
+                .where { bound?.let { filterCondition(filter) and it } ?: filterCondition(filter) }
+                .orderBy(GroupLogTable.sentAt to order, GroupLogTable.id to order)
+                .limit(limit)
+                .map { it.toEntry() }
+
+        if (ascending) rows else rows.reversed()
+    }
+
+    /** The row of [chat] that recorded message [messageId], if the log has it. */
+    suspend fun findMessage(chat: ChatRef, messageId: String): GroupLogEntry? = dbTransaction {
         GroupLogTable
             .selectAll()
-            .where { windowCondition(chat, from, to, author) }
-            .orderBy(GroupLogTable.sentAt to SortOrder.ASC, GroupLogTable.id to SortOrder.ASC)
-            .mapNotNull { row -> row.toEntry().takeIf { it.mentions(needle) } }
+            .where { inChat(chat) and (GroupLogTable.messageId eq messageId) }
+            .firstOrNull()
+            ?.toEntry()
+    }
+
+    /**
+     * Up to [before] rows of [anchor]'s chat ahead of it, the anchor, and up to [after] rows behind it, in
+     * order. Whatever the window or author, these are the rows a person would have seen around it.
+     */
+    suspend fun around(anchor: GroupLogEntry, before: Int, after: Int): List<GroupLogEntry> {
+        val logId = requireNotNull(anchor.logId) { "only a row read from the log has neighbors" }
+        val chat = LogFilter.wholeChat(anchor.chat)
+
+        val earlier = if (before > 0) page(chat, before, LogCursor(logId, newer = false)) else emptyList()
+        val later = if (after > 0) page(chat, after, LogCursor(logId, newer = true)) else emptyList()
+
+        return earlier + anchor + later
+    }
+
+    /**
+     * The current name of each forum topic in [threadIds] that the log saw open or renamed. A topic opened
+     * before the bot joined has no name here.
+     */
+    suspend fun topicNames(chat: ChatRef, threadIds: Set<String>): Map<String, String> {
+        if (threadIds.isEmpty()) return emptyMap()
+
+        return dbTransaction {
+            GroupLogTable
+                .select(GroupLogTable.threadId, GroupLogTable.text)
+                .where {
+                    inChat(chat) and
+                            (GroupLogTable.threadId inList threadIds) and
+                            (GroupLogTable.kind inList listOf(GroupLogEntry.TOPIC_CREATED_KIND, GroupLogEntry.TOPIC_RENAMED_KIND))
+                }
+                .orderBy(GroupLogTable.sentAt to SortOrder.ASC, GroupLogTable.id to SortOrder.ASC)
+                .mapNotNull { row -> row[GroupLogTable.threadId]?.let { id -> row[GroupLogTable.text]?.let { id to it } } }
+                .toMap()
+        }
+    }
+
+    // a cursor names a row, and ties on the send time fall back to the row number, the same order a page
+    // walks. a row that is gone leaves nothing to continue from.
+    private fun boundOf(cursor: LogCursor): Op<Boolean>? {
+        val at =
+            GroupLogTable
+                .select(GroupLogTable.sentAt)
+                .where { GroupLogTable.id eq cursor.logId }
+                .firstOrNull()
+                ?.get(GroupLogTable.sentAt) ?: return null
+
+        return if (cursor.newer) {
+            (GroupLogTable.sentAt greater at) or ((GroupLogTable.sentAt eq at) and (GroupLogTable.id greater cursor.logId))
+        } else {
+            (GroupLogTable.sentAt less at) or ((GroupLogTable.sentAt eq at) and (GroupLogTable.id less cursor.logId))
+        }
     }
 
     /**
@@ -222,69 +278,8 @@ class GroupLogRepository(
 
         GroupLogTable.deleteWhere { inChat(chat) }
     }
-
-    /**
-     * Retention for chats that have one: everything past [GroupLogConfig.retentionDays], and the oldest rows
-     * of a chat over [GroupLogConfig.maxMessagesPerChat].
-     *
-     * At most [maxChats] chats per pass, oldest row first, so a quiet chat is not left behind a busy one. The
-     * row cap may be overshot between passes.
-     */
-    suspend fun pruneExpired(maxChats: Int): Int {
-        val cutoff = retentionCutoff()
-
-        val chats =
-            dbTransaction {
-                val expired =
-                    GroupLogTable
-                        .select(GroupLogTable.platform, GroupLogTable.chatId)
-                        .where { GroupLogTable.sentAt less cutoff }
-                        .withDistinct()
-                        .limit(maxChats)
-                        .map { ChatRef(it[GroupLogTable.platform], it[GroupLogTable.chatId]) }
-
-                // a busy chat can be over the row cap without anything old enough to expire.
-                val overCap =
-                    GroupLogTable
-                        .select(GroupLogTable.platform, GroupLogTable.chatId)
-                        .groupBy(GroupLogTable.platform, GroupLogTable.chatId)
-                        .having { GroupLogTable.id.count() greater config.maxMessagesPerChat.toLong() }
-                        .limit(maxChats)
-                        .map { ChatRef(it[GroupLogTable.platform], it[GroupLogTable.chatId]) }
-
-                (expired + overCap).distinct()
-            }
-
-        chats.forEach { prune(it) }
-
-        return chats.size
-    }
-
-    private fun retentionCutoff(): Instant =
-        Instant.now().minusSeconds(config.retentionDays.toLong() * SECONDS_PER_DAY)
-
-    private suspend fun prune(chat: ChatRef) {
-        val cutoff = retentionCutoff()
-
-        dbTransaction {
-            GroupLogTable.deleteWhere { inChat(chat) and (GroupLogTable.sentAt less cutoff) }
-
-            val keepMinId =
-                GroupLogTable
-                    .select(GroupLogTable.id)
-                    .where { inChat(chat) }
-                    .orderBy(GroupLogTable.id to SortOrder.DESC)
-                    .limit(1)
-                    .offset((config.maxMessagesPerChat - 1).toLong())
-                    .map { it[GroupLogTable.id].value }
-                    .firstOrNull() ?: return@dbTransaction
-
-            GroupLogTable.deleteWhere { inChat(chat) and (GroupLogTable.id less keepMinId) }
-        }
-    }
 }
 
-private const val SECONDS_PER_DAY = 24L * 60L * 60L
 private const val ESCAPE_CHAR = '\\'
 
 // mirror the varchar widths in GroupLogTable.
@@ -299,13 +294,30 @@ private fun String?.fitColumn(maxChars: Int): String? = this?.limitTo(maxChars)
 private fun inChat(chat: ChatRef): Op<Boolean> =
     (GroupLogTable.platform eq chat.platform) and (GroupLogTable.chatId eq chat.id)
 
-private fun windowCondition(chat: ChatRef, from: Instant, to: Instant, author: String?): Op<Boolean> {
-    val window =
-        inChat(chat) and
-                (GroupLogTable.sentAt greaterEq from) and
-                (GroupLogTable.sentAt lessEq to)
+private fun filterCondition(filter: LogFilter): Op<Boolean> {
+    var condition =
+        inChat(filter.chat) and
+                (GroupLogTable.sentAt greaterEq filter.from) and
+                (GroupLogTable.sentAt lessEq filter.to)
 
-    return author?.let { window and authorCondition(it) } ?: window
+    filter.author?.let { condition = condition and authorCondition(it) }
+    filter.match?.let { condition = condition and FullTextMatch(it) }
+
+    return condition
+}
+
+// `group_log.id IN (rows the index matches)`: the index knows nothing of chats or windows, and the rest of the
+// condition narrows its answer. the query is bound, never spliced in.
+private class FullTextMatch(private val query: String) : Op<Boolean>() {
+
+    override fun toQueryBuilder(queryBuilder: QueryBuilder) {
+        queryBuilder {
+            append(GroupLogTable.id)
+            append(" IN (SELECT rowid FROM group_log_fts WHERE group_log_fts MATCH ")
+            registerArgument(TextColumnType(), query)
+            append(")")
+        }
+    }
 }
 
 // the model passes whatever the user called the person: a username matches exactly (with or without `@`), a
@@ -317,9 +329,6 @@ private fun authorCondition(author: String): Op<Boolean> {
     return (GroupLogTable.senderUsername.lowerCase() eq needle) or
             (GroupLogTable.senderName.lowerCase() like contains)
 }
-
-private fun GroupLogEntry.mentions(needle: String): Boolean =
-    listOfNotNull(text, descriptor, forwardFrom).any { it.contains(needle, ignoreCase = true) }
 
 private fun ResultRow.toEntry(): GroupLogEntry =
     GroupLogEntry(
@@ -334,4 +343,7 @@ private fun ResultRow.toEntry(): GroupLogEntry =
         descriptor = this[GroupLogTable.descriptor],
         forwardFrom = this[GroupLogTable.forwardFrom],
         replyToMessageId = this[GroupLogTable.replyToMessageId],
+        threadId = this[GroupLogTable.threadId],
+        originalText = this[GroupLogTable.originalText],
+        logId = this[GroupLogTable.id].value,
     )

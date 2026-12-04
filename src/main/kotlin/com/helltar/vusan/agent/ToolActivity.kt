@@ -62,6 +62,8 @@ private val TOOL_ACTIVITIES: Map<String, ToolActivity> = buildMap {
     put(TelegramChannelTools::readTelegramChannelPosts.name, ToolActivity.READING_CHANNEL)
     put(YouTubeTranscriptTools::readYouTubeTranscript.name, ToolActivity.READING_TRANSCRIPT)
     put(GroupLogTools::readGroupLog.name, ToolActivity.READING_CHAT_LOG)
+    put(GroupLogTools::searchGroupLog.name, ToolActivity.READING_CHAT_LOG)
+    put(GroupLogTools::readAroundMessage.name, ToolActivity.READING_CHAT_LOG)
     put(TavilyTools::searchImages.name, ToolActivity.SEARCHING_IMAGES)
     put(PageTools::pageImages.name, ToolActivity.SEARCHING_IMAGES)
     put(GiphyTools::searchGifs.name, ToolActivity.SEARCHING_GIF)

@@ -141,13 +141,7 @@ data class AppConfig(
                     ),
 
                 groupLog =
-                    GroupLogConfig(
-                        enabled = readBooleanEnv("GROUP_LOG_ENABLED") ?: true,
-
-                        retentionDays =
-                            readIntEnv("GROUP_LOG_RETENTION_DAYS")
-                                ?: GroupLogConfig.DEFAULT_RETENTION_DAYS,
-                    ),
+                    GroupLogConfig(enabled = readBooleanEnv("GROUP_LOG_ENABLED") ?: true),
 
                 elevenLabsTts =
                     elevenLabsKey?.let {

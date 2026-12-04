@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 10
+    const val VERSION = 11
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -71,6 +71,48 @@ internal object Schema {
                         "user_id BIGINT NOT NULL, choice VARCHAR(64) NOT NULL, " +
                         "CONSTRAINT pk_telegram_widget_votes PRIMARY KEY (chat_id, message_id, user_id))",
             ),
+            // frozen like every step, so written out rather than taken from [fullText], which may move on
+            11 to listOf(
+                "ALTER TABLE group_log ADD COLUMN thread_id VARCHAR(64) NULL",
+                "ALTER TABLE group_log ADD COLUMN original_text TEXT NULL",
+                "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, " +
+                        "content='group_log', content_rowid='id', tokenize='unicode61', prefix='2 3')",
+                "CREATE TRIGGER group_log_fts_insert AFTER INSERT ON group_log BEGIN " +
+                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
+                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                "CREATE TRIGGER group_log_fts_delete AFTER DELETE ON group_log BEGIN " +
+                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
+                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); END",
+                "CREATE TRIGGER group_log_fts_update AFTER UPDATE ON group_log BEGIN " +
+                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
+                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); " +
+                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
+                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                "INSERT INTO group_log_fts (group_log_fts) VALUES ('rebuild')",
+            ),
+        )
+
+    /**
+     * What [tables] cannot declare, run after them on a fresh database: the full-text index over the group log
+     * and the triggers that keep it in step with every insert, edit and delete. It indexes the text, the media
+     * label, the forward source and the text before an edit; `unicode61` folds case in every script, which
+     * SQLite's own `LIKE` does only for ASCII.
+     */
+    val fullText: List<String> =
+        listOf(
+            "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, " +
+                    "content='group_log', content_rowid='id', tokenize='unicode61', prefix='2 3')",
+            "CREATE TRIGGER group_log_fts_insert AFTER INSERT ON group_log BEGIN " +
+                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
+                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+            "CREATE TRIGGER group_log_fts_delete AFTER DELETE ON group_log BEGIN " +
+                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
+                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); END",
+            "CREATE TRIGGER group_log_fts_update AFTER UPDATE ON group_log BEGIN " +
+                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
+                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); " +
+                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
+                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
         )
 
     /** The oldest version [steps] can move forward; anything older was moved by hand. */

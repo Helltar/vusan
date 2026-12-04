@@ -114,6 +114,32 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun `messages logged before the search index existed are found once it is built`() = withTempDb { dbPath ->
+        createSnapshot(dbPath, Schema.oldestStepped)
+        withStatement(dbPath) {
+            it.execute(
+                "INSERT INTO group_log (platform, chat_id, message_id, kind, text, sent_at) " +
+                        "VALUES ('TELEGRAM', '-100', '1', 'text', 'Train tickets for friday', '2026-08-04 12:00:00.000000')",
+            )
+        }
+        stampUserVersion(dbPath, Schema.oldestStepped)
+
+        runBlocking {
+            Db.connect(testConfig(dbPath))
+            Db.disconnect()
+        }
+
+        val found =
+            withStatement(dbPath) { statement ->
+                statement.executeQuery("SELECT rowid FROM group_log_fts WHERE group_log_fts MATCH '\"ticket\"*'").use { rows ->
+                    buildList { while (rows.next()) add(rows.getLong(1)) }
+                }
+            }
+
+        assertEquals(1, found.size)
+    }
+
+    @Test
     fun `a task's language stored as a constant name is moved to its code`() = withTempDb { dbPath ->
         createSnapshot(dbPath, Schema.oldestStepped)
         withStatement(dbPath) { statement ->
@@ -224,7 +250,10 @@ class DatabaseMigrationTest {
                     }
                 }
 
-            rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", "name")
+            // a trigger has no shape to read back but its text, which both paths take from the same SQL
+            val triggers = mapOf("triggers" to rows("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name", "name", "sql"))
+
+            triggers + rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", "name")
                 .associateWith { table ->
                     val indices = rows("PRAGMA index_list(`$table`)", "name", "unique", "origin", "partial").map { index ->
                         val name = index.substringBefore('|')

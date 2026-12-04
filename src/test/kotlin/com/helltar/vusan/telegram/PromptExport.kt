@@ -11,7 +11,6 @@ import com.helltar.vusan.agent.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.systemPromptFor
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.config.ElevenLabsTtsConfig
-import com.helltar.vusan.config.GroupLogConfig
 import com.helltar.vusan.config.ImageProviderConfig
 import com.helltar.vusan.config.OpenAiSttConfig
 import com.helltar.vusan.config.WebSearchConfig
@@ -193,7 +192,7 @@ private fun catalogFactory(options: PromptExportOptions): ToolCatalogFactory {
         tasks = TasksRepository(),
         leaveAlone = LeaveAloneRepository(),
         vision = vision,
-        groupLog = GroupLogRepository(GroupLogConfig()),
+        groupLog = GroupLogRepository(),
         diary = DiaryRepository(),
         toolResultMaxChars = 100_000,
         codexAuth = CodexAuthStore(http, Path("codex-auth-unused.json")),

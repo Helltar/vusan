@@ -346,20 +346,19 @@ History is kept per person and per chat; older exchanges are folded into a recap
 ## Group log
 
 In groups Vusan records every message it receives, including those not addressed to it, so it can
-answer "what did I miss" and recap a day. Private chats are never recorded.
+answer "what did I miss", recap any day and find when something was said. Private chats are never
+recorded. The record is kept for good: nothing expires and there is no limit on its size.
 
-| Variable                   | Default | Description                                               |
-|----------------------------|---------|-----------------------------------------------------------|
-| `GROUP_LOG_ENABLED`        | `true`  | `false` records nothing and drops the group-log tools.    |
-| `GROUP_LOG_RETENTION_DAYS` | `30`    | Days a recorded message is kept.                          |
+| Variable            | Default | Description                                            |
+|---------------------|---------|--------------------------------------------------------|
+| `GROUP_LOG_ENABLED` | `true`  | `false` records nothing and drops the group-log tools. |
 
 - **Who is recorded** — in a group outside `ALLOWED_IDS`, only the people Vusan answers there. Never
   a [banned](#who-vusan-answers) sender.
 - **What a row holds** — the text, sender and time, and a short label for anything else; never the
-  media. At most fifty thousand rows per chat.
-- **Forgetting** — asking the agent to forget the group log wipes the chat's messages and
-  [diary](#diary);
-  `/clear` does not touch it.
+  media. Also who joined or left, what was pinned, and the chat's and its topics' new names.
+- **Forgetting** — nobody can erase it from the chat: asking the agent to forget it does nothing,
+  and `/clear` does not touch it. Turning the log off stops recording without deleting what is there.
 
 ## Answering without a mention
 
@@ -426,7 +425,7 @@ entries it reads when a conversation reaches back to them.
 - **What is sent** — once per group per day with at least fifteen messages, that day's transcript,
   up to 100,000 characters, goes to the chat model with nobody having asked. A look-back sends the
   span's own entries, not the messages.
-- **How long** — entries are kept after the day's messages expire, until the group log is forgotten.
+- **How long** — for good, like the [group log](#group-log) they are written from.
 
 It has no switch of its own: it is on wherever the [group log](#group-log) is, and
 `GROUP_LOG_ENABLED=false` turns it off with it.

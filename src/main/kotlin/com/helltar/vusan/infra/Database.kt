@@ -94,6 +94,7 @@ object Db {
 
         if (found == 0 && isEmpty()) {
             SchemaUtils.create(tables = Schema.tables.toTypedArray())
+            Schema.fullText.forEach { sql -> rawStatement { it.execute(sql) } }
             stampUserVersion(Schema.VERSION)
             log.info { "created a fresh database at $SCHEMA_LABEL" }
             return

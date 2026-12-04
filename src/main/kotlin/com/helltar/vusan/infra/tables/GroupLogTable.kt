@@ -4,7 +4,8 @@ import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.javatime.timestamp
 
 // every message seen in a group, addressed to the bot or not: the only record of what a group talked about,
-// since `conversation_messages` is keyed by user and chat and holds only the bot's turns.
+// since `conversation_messages` is keyed by user and chat and holds only the bot's turns. kept without a limit,
+// and searched through `group_log_fts`, which `Schema.fullText` declares beside it.
 object GroupLogTable : LongIdTable("group_log") {
 
     val platform = platformColumn()
@@ -22,7 +23,7 @@ object GroupLogTable : LongIdTable("group_log") {
     val text = text("text").nullable()
 
     // a short human label for non-text content ("😂 HotCat", "0:14", "report.pdf"), never file ids. the widths
-    // mirror GroupLogEntry.MAX_DESCRIPTOR_CHARS and MAX_FORWARD_FROM_CHARS, which every writer caps to
+    // mirror GroupLogEntry.MAX_DESCRIPTOR_CHARS and MAX_FORWARD_FROM_CHARS, which every writer caps to.
     val descriptor = varchar("descriptor", 200).nullable()
 
     val forwardFrom = varchar("forward_from", 128).nullable()
@@ -31,6 +32,13 @@ object GroupLogTable : LongIdTable("group_log") {
     // telegram's send time, not the write time, so diary days do not drift while the bot lags behind the
     // stream.
     val sentAt = timestamp("sent_at")
+
+    // the forum topic, never a reply chain's id, which telegram sends in the same field. declared after
+    // `sent_at` because a column added later sits at the end of a moved table, and a fresh one must match it.
+    val threadId = externalId("thread_id").nullable()
+
+    // what the message said before its first edit, kept so a search still finds words edited away.
+    val originalText = text("original_text").nullable()
 
     init {
         index(false, platform, chatId, sentAt)

@@ -18,7 +18,6 @@ import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.ToolCatalogFactory
-import com.helltar.vusan.tools.grouplog.GroupLogTools
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -251,10 +250,8 @@ class AgentRunner(
         val toolEvents = mutableListOf<ToolEvent>()
         val tokenUsages = mutableListOf<TokenUsage>()
 
-        // every request kept for the chat carries what it said, so a cleared log drops them at once
         fun recordToolEvent(event: ToolEvent) {
             toolEvents += event
-            if (event.toolName == GroupLogTools::clearGroupLog.name && !event.isError) sentConversations?.forgetChat(context.chatRef)
         }
         // what the turn's last request held, once the run returned
         var sent: List<Message> = emptyList()

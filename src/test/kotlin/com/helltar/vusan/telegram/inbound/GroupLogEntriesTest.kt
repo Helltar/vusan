@@ -3,6 +3,7 @@ package com.helltar.vusan.telegram.inbound
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import com.helltar.vusan.request.testChat
+import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -176,6 +177,93 @@ class GroupLogEntriesTest {
         assertNull(message(""""group_chat_created": true""").toGroupLogEntry())
     }
 
+    @Test
+    fun `a member who joins by themselves is the sender of the line`() {
+        val entry = assertNotNull(message(""""from": $OLENA, "new_chat_members": [$OLENA]""").toGroupLogEntry())
+
+        assertEquals("joined", entry.kind)
+        assertEquals("olena", entry.senderUsername)
+        assertNull(entry.text)
+    }
+
+    @Test
+    fun `a member added or removed by someone else is named under the one who did it`() {
+        val added = assertNotNull(message(""""from": $PETRO, "new_chat_members": [$OLENA]""").toGroupLogEntry())
+        val removed = assertNotNull(message(""""from": $PETRO, "left_chat_member": $OLENA""").toGroupLogEntry())
+        val left = assertNotNull(message(""""from": $OLENA, "left_chat_member": $OLENA""").toGroupLogEntry())
+
+        assertEquals("added" to "Olena Petrenko @olena", added.kind to added.text)
+        assertEquals("removed" to "Olena Petrenko @olena", removed.kind to removed.text)
+        assertEquals("petro", removed.senderUsername)
+        assertEquals("left" to null, left.kind to left.text)
+    }
+
+    @Test
+    fun `a pin points at the pinned message and carries its words`() {
+        val entry =
+            assertNotNull(
+                message(
+                    """"from": $PETRO, "pinned_message": {"message_id": 40, "date": 1774000000,
+                    "chat": {"id": -100, "type": "supergroup"}, "text": "meet at noon"}""",
+                ).toGroupLogEntry(),
+            )
+
+        assertEquals("pinned", entry.kind)
+        assertEquals("40", entry.replyToMessageId)
+        assertEquals("meet at noon", entry.text)
+    }
+
+    @Test
+    fun `a new chat title and a new topic are recorded by name`() {
+        val title = assertNotNull(message(""""from": $PETRO, "new_chat_title": "Weekend plans"""").toGroupLogEntry())
+        val topic =
+            assertNotNull(
+                message(
+                    """"from": $PETRO, "message_thread_id": 1, "is_topic_message": true,
+                    "forum_topic_created": {"name": "Trips", "icon_color": 7322096}""",
+                ).toGroupLogEntry(),
+            )
+
+        assertEquals("renamed the chat" to "Weekend plans", title.kind to title.text)
+        assertEquals(GroupLogEntry.TOPIC_CREATED_KIND to "Trips", topic.kind to topic.text)
+        assertEquals("1", topic.threadId)
+    }
+
+    @Test
+    fun `a message keeps its forum topic but not a reply chain's id`() {
+        val inTopic = assertNotNull(message(""""text": "hi", "message_thread_id": 12, "is_topic_message": true""").toGroupLogEntry())
+        val inChain = assertNotNull(message(""""text": "hi", "message_thread_id": 12""").toGroupLogEntry())
+
+        assertEquals("12", inTopic.threadId)
+        assertNull(inChain.threadId)
+    }
+
+    @Test
+    fun `a link hidden behind words keeps its address after them`() {
+        val entry =
+            assertNotNull(
+                message(
+                    """"text": "the hotel is here, book soon",
+                    "entities": [{"type": "text_link", "offset": 13, "length": 4, "url": "https://example.com/rooms"}]""",
+                ).toGroupLogEntry(),
+            )
+
+        assertEquals("the hotel is here (https://example.com/rooms), book soon", entry.text)
+    }
+
+    @Test
+    fun `a captioned photo keeps the address of a link in its caption`() {
+        val entry =
+            assertNotNull(
+                message(
+                    """"photo": [{"file_id": "f", "file_unique_id": "u", "width": 1, "height": 1}],
+                    "caption": "map", "caption_entities": [{"type": "text_link", "offset": 0, "length": 3, "url": "https://example.com/map"}]""",
+                ).toGroupLogEntry(),
+            )
+
+        assertEquals("map (https://example.com/map)", entry.text)
+    }
+
     // `date` must stay non-zero: the bot api models a zero date as InaccessibleMessage.
     @Test
     fun `a vote on a quiz says who answered what, and whether it was right`() {
@@ -246,4 +334,9 @@ class GroupLogEntriesTest {
             """{"message_id": 1, "date": 1774000000, "chat": {"id": -100, "type": "supergroup"}, ${fields.trim()}}""",
             Message::class.java,
         )
+
+    private companion object {
+        const val OLENA = """{"id": 7, "is_bot": false, "first_name": "Olena", "last_name": "Petrenko", "username": "olena"}"""
+        const val PETRO = """{"id": 9, "is_bot": false, "first_name": "Petro", "username": "petro"}"""
+    }
 }

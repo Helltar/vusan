@@ -103,7 +103,7 @@ suspend fun main() = coroutineScope {
         val conversation = ConversationRepository()
         val memory = MemoryRepository()
         val tasks = TasksRepository()
-        val groupLog = GroupLogRepository(config.groupLog).takeIf { config.groupLog.enabled }
+        val groupLog = GroupLogRepository().takeIf { config.groupLog.enabled }
 
         // signing in is the CLI's job, so startup only fails loudly when nobody ran `codex login`, then
         // validates the model before a first turn hits an opaque backend error. the claimed client version
@@ -333,7 +333,6 @@ suspend fun main() = coroutineScope {
                             maxConversations = MAINTENANCE_BATCH,
                         )
                     },
-                    groupLog?.let { Maintenance.Step("group log retention") { it.pruneExpired(MAINTENANCE_BATCH) } },
                     polls?.let { Maintenance.Step("expired polls") { it.pruneExpired(Instant.now()) } },
                     Maintenance.Step("expired widgets") { widgets.pruneExpired(Instant.now()) },
                     Maintenance.Step("leave-alone retention") { leaveAlone.pruneExpired(Instant.now()) },
@@ -557,7 +556,7 @@ private fun logStartup(
         }
     }
 
-    log.info { if (groupLogOn) "Group log: on retentionDays=[${config.groupLog.retentionDays}]" else "Group log: off (GROUP_LOG_ENABLED=false)" }
+    log.info { if (groupLogOn) "Group log: on, kept without a limit" else "Group log: off (GROUP_LOG_ENABLED=false)" }
 
     log.info {
         config.addressing?.let { "Ambient addressing: model=[${it.judge.model}] names=[${ambientNames.orEmpty().joinToString(", ")}]" }

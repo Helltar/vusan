@@ -3,25 +3,33 @@
 What the bot keeps and does in a group beyond answering: the transcript, the diary, initiative, poll answers and
 the sticker catalog. Part of the [architecture index](../architecture.md).
 
-- **Group chat log** — `agent/grouplog/` records what a group says, so a recap can be asked for later. Ingestion is
+- **Group chat log** — `agent/grouplog/` records what a group says, so a recap or a search can be asked for later,
+  and keeps it for good: nothing expires, no chat is capped, and nothing in the running bot deletes a row. Ingestion is
   `TelegramBotRunner.recordGroupLog`, a detached write that runs before the mention filter and outside private chats;
   the bot's own group messages are recorded from `TelegramDelivery.dispatch` after a send succeeds, skipping anything
-  redirected to a DM. Text is collapsed and capped on write (harder for a forwarded post), media is reduced to a short
-  label, and no file id is kept. Retention belongs to the maintenance pass below: it drops what is past
-  `GROUP_LOG_RETENTION_DAYS` and trims a chat to `GroupLogConfig.maxMessagesPerChat`, taking the chats that have
-  something to remove rather than the chats that happen to be busy. On read, `GroupLogReader` quotes the window when it fits the budget derived from
-  `liveToolResultMaxChars`; when it does not and the window reaches back into a closed day, it splits by local day,
-  gives each **closed** day as the diary entry already written about it, and leaves the current day quoted. The entries
-  come through the `RememberedDays` port, which `ToolCatalogFactory` fills from `DiaryRepository`, so a wide read makes
-  no model call at all; the result says they are how the bot remembered the days, and names each closed day that had
-  messages but has no entry. A window lying inside today has no closed day to give, so it is truncated to its newest
-  entries rather than widened to the whole day. Every result leads with the window's exact message count, narrowed
-  to one author when one was asked for, because the transcript under it may be only part of the window and a "how many"
-  answer must not be a tally of quoted lines. The diary path counts over the day-snapped window it prints rather than
-  the narrower one requested, and labels `<today>` with how many of its messages fit. A read with `contains` never
-  takes the diary path: `GroupLogRepository.searchWindow` walks the window's rows and matches text, media label and
-  forward source in Kotlin, because SQLite's `LIKE` folds case for ASCII alone, and the matches are quoted under their
-  exact count, newest kept when they overflow.
+  redirected to a DM. Text is collapsed and capped on write (harder for a forwarded post), a link hidden behind words
+  gets its address written after them, media is reduced to a short label, and no file id is kept. A row also carries
+  its forum topic (`forumTopicIdOrNull`, never a reply chain's id), and an edit keeps the text from before the first
+  edit that changed it in `original_text`. Changes to the chat itself — joins, leaves, pins, a new title, a topic
+  opened or renamed — are rows of their own kinds, so a topic's name is read back from its latest opening or renaming.
+  Search runs on `group_log_fts`, an FTS5 index over the text, media label, forward source and pre-edit text, kept in
+  step by triggers; `Schema.fullText` creates it on a fresh database, since Exposed cannot declare a virtual table.
+  `fullTextQuery` re-quotes the model's words so punctuation never reads as query syntax, keeping `*` prefixes, `OR`,
+  `AND`, `NOT` and balanced parentheses where they parse. Every read goes through a `LogFilter` (chat, window,
+  author, query) and `GroupLogRepository.page`, which walks `(sent_at, id)` from either end or from a `LogCursor`, so a
+  long read continues exactly where the last page stopped. `GroupLogReader` quotes a window when it fits the budget
+  derived from `liveToolResultMaxChars`; one spanning several days that does not fit gives each **closed** day as the
+  diary entry already written about it and quotes today. The entries come through the `RememberedDays` port, which
+  `ToolCatalogFactory` fills from `DiaryRepository`, so a wide read makes no model call at all; the result says they are
+  how the bot remembered the days, and names each closed day that had messages but has no entry. Anything else that
+  does not fit — a single day, one author, a continued page — is quoted a page at a time, a past window from its start
+  and one reaching today from its end, with the exact count on each side and the cursor that reaches it; the first
+  page of a past day leads with its diary entry. Every result leads with the window's exact message count, narrowed
+  to one author or a query when one was asked for, because the transcript under it may be only part of the window and
+  a "how many" answer must not be a tally of quoted lines. A search never takes the diary path, and quotes each match
+  marked among the line before and after it. The lines a tool shows carry the message number, what it replies to, its
+  topic and its pre-edit text (`LineDetail`); `<recent_chat>` and the diary writer's source stay without them.
+  `readAroundMessage` reads ten lines either side of one message.
 - **Diary** — `agent/presence/Diary` gives the bot a memory of what a group's days were like, which neither history
   (one person's exchanges with it) nor durable memory (facts somebody asked to be kept) holds. Every fifteen minutes it
   looks for chats people wrote in yesterday that have no entry for that day, and has `DiaryWriter` write one from the
@@ -33,8 +41,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   one with fewer than two entries gets none. `TurnSurroundings` then puts the newest month and week look-backs and
   the newest three entries of the past week into every turn in that group as `<diary>` — defused like the transcript
   they came from — and `Initiative` reads the same block. Entries live in `chat_diary` and look-backs in
-  `chat_diary_look_back`, with no retention of their own, outliving the transcript, until
-  `GroupLogRepository.clear` drops them with the transcript they were written from. What the block leaves out is read
+  `chat_diary_look_back`, kept for good like the transcript they were written from. What the block leaves out is read
   on demand through `readDiary` (`tools/diary/`): a day, a month or a range, or the entries that mention a word, with
   months, then weeks, then the newest days kept when a read outgrows its budget, and `readGroupLog` gives the
   entries for the closed days of a window too wide to quote. An entry is written with nobody having asked, so a whole day of a chat goes to the chat model unprompted: it runs wherever the group log

@@ -9,18 +9,18 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.time.Duration
 
 /**
- * Answers "what happened in this chat" under a fixed character budget.
+ * Answers "what happened in this chat" under a fixed character budget, for any stretch of the log, which is
+ * kept for good.
  *
- * A window that fits is quoted verbatim. One that does not and reaches into a closed day is split by local
- * day: each **closed** day is given as the diary entry already written about it, today stays verbatim.
- * Nothing is generated for the read, so it costs no model call. A window with no closed day is truncated to
- * the newest messages instead.
+ * A window that fits is quoted verbatim. One that does not and covers more than one local day is given day by
+ * day: each **closed** day as the diary entry already written about it, today verbatim. Nothing is generated
+ * for the read, so it costs no model call. Anything else that does not fit is quoted a page at a time, each
+ * page naming the cursor that continues it.
  *
- * A text search never takes the diary path: an entry keeps what a day was about and drops exactly the one
- * message that named something.
+ * A search never takes the diary path: an entry keeps what a day was about and drops exactly the one message
+ * that named something. Every line a tool reads carries its message number, so the model can point at it.
  */
 class GroupLogReader(
     private val repository: GroupLogRepository,
@@ -29,54 +29,67 @@ class GroupLogReader(
     private val zone: ZoneId = repository.zone,
 ) {
 
-    suspend fun read(
-        chat: ChatRef,
-        window: Duration,
-        author: String? = null,
-        contains: String? = null,
-        now: Instant = Instant.now(),
-    ): String {
-        val from = now.minusSeconds(window.inWholeSeconds)
+    private val rowLimit = (budgetChars / MIN_LINE_COST).coerceIn(1, MAX_ROWS)
 
-        contains?.let { return searchResult(chat, from, now, author, it) }
+    /**
+     * The messages of [filter], or the page of them [cursor] continues. A window reaching today is paged from
+     * its newest end back, an earlier one from its start forward, the way each is usually asked about.
+     */
+    suspend fun read(filter: LogFilter, cursor: LogCursor? = null, now: Instant = Instant.now()): String {
+        val total = repository.count(filter)
 
-        val total = repository.countInWindow(chat, from, now, author)
+        if (total == 0L) return emptyResult(filter)
 
-        if (total == 0L) return emptyResult(from, now, author)
+        val forward = cursor?.newer ?: (LocalDate.ofInstant(filter.to, zone) < LocalDate.ofInstant(now, zone))
+        val entries = repository.page(filter, rowLimit, cursor, fromOldest = forward)
+        val rendered = renderGroupLog(entries, zone, LOG_LINE_CHARS, budgetChars, keepOldest = forward, detailFor(filter.chat, entries))
 
-        val rowLimit = (budgetChars / MIN_LINE_COST).coerceIn(1, MAX_ROWS)
-        val entries = repository.readWindow(chat, from, now, limit = rowLimit, author = author)
-        val rendered = renderGroupLog(entries, zone, LOG_LINE_CHARS, budgetChars)
-
-        if (rendered.includedCount.toLong() >= total) {
-            return header(from, now, total, author) + "\n\n" + block("transcript", rendered.text)
+        if (cursor == null && rendered.includedCount.toLong() >= total) {
+            return header(filter, total) + "\n\n" + block("transcript", rendered.text)
         }
 
-        // a diary entry is about the whole chat, so it cannot answer "what did this person say". a window
-        // inside today has no closed day, and the day split would only widen it: truncating is the honest
-        // answer.
-        if (author != null || diary == null || !reachesAClosedDay(from, now)) {
-            return truncatedResult(rendered, from, now, total, author)
-        }
+        // a diary entry is about the whole chat, so it cannot answer "what did this person say", and it opens a
+        // read rather than following a page of it
+        val chatDiary = diary?.takeIf { filter.author == null && cursor == null }
 
-        return rememberedResult(chat, from, now, diary)
+        if (chatDiary != null && spansDays(filter)) return rememberedResult(filter, now, chatDiary)
+
+        return pagedResult(filter, total, rendered, now, chatDiary)
     }
 
-    private suspend fun searchResult(chat: ChatRef, from: Instant, now: Instant, author: String?, needle: String): String {
-        val matches = repository.searchWindow(chat, from, now, needle, author)
+    /**
+     * The messages of [filter] matching its full-text query, each with the lines around it, newest first
+     * when they do not all fit; [cursor] continues to older or newer matches.
+     */
+    suspend fun search(filter: LogFilter, cursor: LogCursor? = null): String {
+        val query = requireNotNull(filter.match) { "a search needs a query" }
+        val total = repository.count(filter)
 
-        if (matches.isEmpty()) return emptyResult(from, now, author, needle)
+        if (total == 0L) return emptyResult(filter)
 
-        val rendered = renderGroupLog(matches, zone, LOG_LINE_CHARS, budgetChars)
+        val forward = cursor?.newer ?: false
+        val matches = repository.page(filter, rowLimit, cursor, fromOldest = forward)
+
+        val lines =
+            matches
+                .flatMap { repository.around(it, before = CONTEXT_BEFORE, after = CONTEXT_AFTER) }
+                .distinctBy { it.logId }
+                .sortedWith(compareBy({ it.sentAt }, { it.logId }))
+
+        val marked = matches.mapNotNullTo(mutableSetOf()) { it.logId }
+        val detail = LineDetail(topicsOf(filter.chat, lines), marked)
+        val rendered = renderGroupLog(lines, zone, LOG_LINE_CHARS, budgetChars, keepOldest = forward, detail)
+        val shown = rendered.included.filter { it.logId in marked }
 
         return buildString {
-            append(header(from, now, matches.size.toLong(), author, needle))
+            append(header(filter, total))
+            appendLine()
+            append("Lines starting with `*` are the matches; the rest are the messages around them. Query: `$query`.")
 
-            if (rendered.includedCount < matches.size) {
+            if (shown.size < total) {
                 appendLine()
-                append("Showing the newest ${rendered.includedCount} matches; the rest did not fit. ")
-                append("$COUNT_FROM_HEADER ")
-                append("Narrow the window to read the earlier ones.")
+                append("Shown are ${shown.size} of the matches. ")
+                append(continuations(filter, shown))
             }
 
             appendLine()
@@ -85,40 +98,110 @@ class GroupLogReader(
         }
     }
 
-    private fun reachesAClosedDay(from: Instant, now: Instant): Boolean =
-        LocalDate.ofInstant(from, zone) < LocalDate.ofInstant(now, zone)
+    /** Message [messageId] of [chat] with the messages before and after it, whoever wrote them. */
+    suspend fun around(chat: ChatRef, messageId: String): String {
+        val anchor =
+            repository.findMessage(chat, messageId)
+                ?: return "Message $messageId is not in this group's log: it may be the bot's own, or older than the log."
 
-    private suspend fun rememberedResult(chat: ChatRef, from: Instant, now: Instant, diary: RememberedDays): String {
+        val lines = repository.around(anchor, before = AROUND_BEFORE, after = AROUND_AFTER)
+        val detail = LineDetail(topicsOf(chat, lines), setOfNotNull(anchor.logId))
+        val rendered = renderGroupLog(lines, zone, LOG_LINE_CHARS, budgetChars, detail = detail)
+
+        return buildString {
+            append("Message $messageId in this group's log, with the messages before and after it; its line starts with `*`.")
+            appendLine()
+            appendLine()
+            append(block("transcript", rendered.text))
+        }
+    }
+
+    private suspend fun detailFor(chat: ChatRef, entries: List<GroupLogEntry>): LineDetail =
+        LineDetail(topicsOf(chat, entries))
+
+    private suspend fun topicsOf(chat: ChatRef, entries: List<GroupLogEntry>): Map<String, String> =
+        repository.topicNames(chat, entries.mapNotNullTo(mutableSetOf()) { it.threadId })
+
+    private fun spansDays(filter: LogFilter): Boolean =
+        LocalDate.ofInstant(filter.from, zone) < LocalDate.ofInstant(filter.to, zone)
+
+    private suspend fun pagedResult(filter: LogFilter, total: Long, rendered: RenderedGroupLog, now: Instant, chatDiary: RememberedDays?): String {
+        val day = LocalDate.ofInstant(filter.from, zone)
+        val closedDay = !spansDays(filter) && day < LocalDate.ofInstant(now, zone)
+
+        // the gist first, for a past day too long to quote: the pages then give its exact words
+        val remembered = chatDiary?.takeIf { closedDay }?.let { diaryBetween(filter.chat, it, day, day)[day] }
+
+        return buildString {
+            append(header(filter, total))
+            appendLine()
+            append("Too much to quote at once: shown are ${rendered.includedCount} messages. ")
+            append(continuations(filter, rendered.included))
+            append(" $COUNT_FROM_HEADER")
+
+            remembered?.let {
+                appendLine()
+                appendLine()
+                append(block("day date=\"$day\"", it.neutralizePromptBlocks(), closingTag = "day"))
+                appendLine()
+                append("That is your diary entry about the day: how you remembered it, not what was said.")
+            }
+
+            appendLine()
+            appendLine()
+            append(block("transcript", rendered.text))
+        }
+    }
+
+    // exact counts on both sides of what was shown, and the cursor for each side that has any
+    private suspend fun continuations(filter: LogFilter, shown: List<GroupLogEntry>): String {
+        val first = shown.firstOrNull()?.logId ?: return ""
+        val last = shown.last().logId ?: return ""
+
+        val earlier = LogCursor(first, newer = false)
+        val later = LogCursor(last, newer = true)
+        val earlierCount = repository.count(filter, earlier)
+        val laterCount = repository.count(filter, later)
+
+        return listOfNotNull(
+            "$earlierCount earlier: call again with `page` = `${earlier.token}`.".takeIf { earlierCount > 0 },
+            "$laterCount later: call again with `page` = `${later.token}`.".takeIf { laterCount > 0 },
+        ).joinToString(" ")
+    }
+
+    private suspend fun rememberedResult(filter: LogFilter, now: Instant, diary: RememberedDays): String {
         val today = LocalDate.ofInstant(now, zone)
 
         // snapping to a day boundary makes every past day whole, so each is told by its entry rather than an
         // entry plus a stray part of its transcript.
-        val firstDay = LocalDate.ofInstant(from, zone)
-        val windowStart = firstDay.startOfDay()
-        val closedDays = generateSequence(firstDay) { it.plusDays(1) }.takeWhile { it < today }.toList()
+        val firstDay = LocalDate.ofInstant(filter.from, zone)
+        val lastDay = LocalDate.ofInstant(filter.to, zone)
+        val snapped = filter.copy(from = firstDay.startOfDay())
+        val closedDays = generateSequence(firstDay) { it.plusDays(1) }.takeWhile { it <= lastDay && it < today }.toList()
 
         // snapping widened the window, so a count over the caller's narrower one would contradict this
         // header.
-        val total = repository.countInWindow(chat, windowStart, now, author = null)
+        val total = repository.count(snapped)
 
-        val todayStart = today.startOfDay()
-        val todayTotal = repository.countInWindow(chat, todayStart, now, author = null)
-
+        val todayFilter = filter.copy(from = maxOf(today.startOfDay(), filter.from)).takeIf { lastDay >= today }
+        val todayTotal = todayFilter?.let { repository.count(it) } ?: 0L
         val todayBudget = (budgetChars * TODAY_BUDGET_SHARE).toInt()
-        val todayEntries = repository.readWindow(chat, todayStart, now, limit = MAX_ROWS, author = null)
-        val todayRendered = renderGroupLog(todayEntries, zone, LOG_LINE_CHARS, todayBudget)
+        val todayEntries = todayFilter?.let { repository.page(it, MAX_ROWS) }.orEmpty()
+        val todayRendered = renderGroupLog(todayEntries, zone, LOG_LINE_CHARS, todayBudget, detail = detailFor(filter.chat, todayEntries))
 
-        val written = diaryBetween(chat, diary, firstDay, today.minusDays(1))
+        val written = closedDays.takeIf { it.isNotEmpty() }?.let { diaryBetween(filter.chat, diary, it.first(), it.last()) }.orEmpty()
         val entries = fitEntries(written, budgetChars - todayRendered.text.length)
         // a day nobody wrote in has nothing to remember
-        val unwritten = closedDays.filter { it !in written && hasMessages(chat, it) }
+        val unwritten = closedDays.filter { it !in written && hasMessages(filter.chat, it) }
 
         return buildString {
-            append(header(windowStart, now, total))
+            append(header(snapped, total))
             appendLine()
-            append("Too much to quote in full: today is quoted, and each closed day is given as your diary entry about it — ")
-            append("how you remembered the day, not what was said. ")
-            append("For exact words, a link, or who wrote something on those days, search with `contains` or read a narrower window. ")
+            append("Too much to quote in full: each closed day is given as your diary entry about it — ")
+            append("how you remembered the day, not what was said")
+            append(if (todayFilter != null) ", and today is quoted. " else ". ")
+            append("For exact words, a link, or who wrote something, read one day at a time (`from` = `yyyy-MM-dd`) ")
+            append("or search with `searchGroupLog`. ")
             append(COUNT_FROM_HEADER)
 
             if (entries.size < written.size) {
@@ -162,7 +245,7 @@ class GroupLogReader(
             }
 
     private suspend fun hasMessages(chat: ChatRef, day: LocalDate): Boolean =
-        repository.countInWindow(chat, day.startOfDay(), day.plusDays(1).startOfDay().minusMillis(1), author = null) > 0
+        repository.count(LogFilter(chat, day.startOfDay(), day.plusDays(1).startOfDay().minusMillis(1))) > 0
 
     // newest first so the recent days survive a tight budget, then back into reading order.
     private fun fitEntries(written: Map<LocalDate, String>, budget: Int): List<String> {
@@ -181,44 +264,26 @@ class GroupLogReader(
         return blocks.toList()
     }
 
-    private fun truncatedResult(
-        rendered: RenderedGroupLog,
-        from: Instant,
-        now: Instant,
-        total: Long,
-        author: String?,
-    ): String =
-        buildString {
-            append(header(from, now, total, author))
-            appendLine()
-            append("Showing the newest ${rendered.includedCount}; the rest of the window did not fit. ")
-            append("$COUNT_FROM_HEADER ")
-            append("Narrow the window to read the earlier part.")
-            appendLine()
-            appendLine()
-            append(block("transcript", rendered.text))
-        }
-
-    private fun emptyResult(from: Instant, now: Instant, author: String?, contains: String? = null): String =
+    private fun emptyResult(filter: LogFilter): String =
         buildString {
             append("No messages")
-            author?.let { append(" from `$it`") }
-            contains?.let { append(" mentioning `$it`") }
-            if (author == null && contains == null) append(" recorded")
-            append(" between ${stamp(from)} and ${stamp(now)}.")
+            filter.author?.let { append(" from `$it`") }
+            filter.match?.let { append(" matching `$it`") }
+            if (filter.author == null && filter.match == null) append(" recorded")
+            append(" between ${stamp(filter.from)} and ${stamp(filter.to)}.")
         }
 
     // the count spans the whole window while the transcript may be a subset, so it is labeled exact;
     // otherwise "how many" becomes a tally of visible lines.
-    private fun header(from: Instant, now: Instant, total: Long, author: String? = null, contains: String? = null): String =
+    private fun header(filter: LogFilter, total: Long): String =
         buildString {
             append("Chat log for this group.")
             appendLine()
-            append("Window: ${stamp(from)} .. ${stamp(now)} ${zone.id}.")
+            append("Window: ${stamp(filter.from)} .. ${stamp(filter.to)} ${zone.id}.")
             appendLine()
             append("Messages in this window: $total")
-            author?.let { append(" from `$it`") }
-            contains?.let { append(" mentioning `$it`") }
+            filter.author?.let { append(" from `$it`") }
+            filter.match?.let { append(" matching the query") }
             append(" (exact, for the whole window).")
         }
 
@@ -228,23 +293,32 @@ class GroupLogReader(
     private fun LocalDate.startOfDay(): Instant = atStartOfDay(zone).toInstant()
 
     private companion object {
-        // a floor for one rendered line, turning the character budget into a row limit so a month-wide window
-        // never leaves SQLite whole.
+        // a floor for one rendered line, turning the character budget into a row limit so a wide window never
+        // leaves SQLite whole.
         const val MIN_LINE_COST = 40
         const val MAX_ROWS = 1_000
 
         // share of the budget for quoting today, which most questions are about.
         const val TODAY_BUDGET_SHARE = 0.4
 
+        // a match is read with what led to it and what answered it
+        const val CONTEXT_BEFORE = 1
+        const val CONTEXT_AFTER = 1
+
+        // enough of a conversation around one message to see what it was part of
+        const val AROUND_BEFORE = 10
+        const val AROUND_AFTER = 10
+
         const val COUNT_FROM_HEADER = "Answer how many and how often from the count above, never by counting what is quoted."
 
-        val TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+        val TIMESTAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         val log = KotlinLogging.logger {}
     }
 }
 
+// only line breaks are trimmed: a tool's transcript lines open with a marker column of spaces
 private fun block(openTag: String, content: String, closingTag: String = openTag): String =
-    "<$openTag>\n${content.trim()}\n</$closingTag>"
+    "<$openTag>\n${content.trim('\n')}\n</$closingTag>"
 
 // one line of a rendered transcript, wherever quoted
 internal const val LOG_LINE_CHARS = 300
@@ -259,7 +333,7 @@ internal suspend fun GroupLogRepository.dayEntries(chat: ChatRef, day: LocalDate
     val start = day.atStartOfDay(zone).toInstant()
     val end = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
 
-    return readWindow(chat, start, end, limit = DAY_SOURCE_ROWS)
+    return page(LogFilter(chat, start, end), limit = DAY_SOURCE_ROWS)
 }
 
 internal fun List<GroupLogEntry>.renderedDay(zone: ZoneId): RenderedGroupLog =

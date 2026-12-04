@@ -1,63 +1,76 @@
 package com.helltar.vusan.tools.grouplog
 
+import com.helltar.vusan.agent.grouplog.GroupLogReader
+import com.helltar.vusan.agent.grouplog.LogCursor
+import com.helltar.vusan.agent.grouplog.LogFilter
+import com.helltar.vusan.agent.grouplog.fullTextQuery
+import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
-import com.helltar.vusan.agent.grouplog.GroupLogReader
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.request.RequestContext
-import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tools.requireToolText
 import com.helltar.vusan.tools.suspendToolGuard
-import kotlin.time.Duration.Companion.days
+import java.time.Instant
+import java.time.ZoneId
 
+/** The group's own record, kept for good: read by date, searched by words, and read around one message. */
 class GroupLogTools(
-    private val repository: GroupLogRepository,
     private val reader: GroupLogReader,
     private val context: RequestContext,
+    private val zone: ZoneId,
+    private val clock: () -> Instant = Instant::now,
 ) : ToolSet {
-
-    // a window past retention would read as an empty chat rather than a limit, so it is refused with the
-    // number.
-    private val maxWindow = repository.retentionDays.days
 
     @Tool(GroupLogToolDescriptions.READ_GROUP_LOG, readOnly = true)
     suspend fun readGroupLog(
-        @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_WINDOW) window: String,
-        @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_AUTHOR) author: String? = null,
-        @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_CONTAINS) contains: String? = null,
+        @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_FROM) from: String,
+        @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_TO) to: String? = null,
+        @Arg(GroupLogToolDescriptions.AUTHOR) author: String? = null,
+        @Arg(GroupLogToolDescriptions.PAGE) page: String? = null,
     ): String = suspendToolGuard {
         if (context.chat.isPrivate)
             return@suspendToolGuard "No group chat log in a private chat — this conversation is already your history."
 
-        val parsed =
-            Recurrence.parseInterval(window)
-                ?: return@suspendToolGuard "Unknown window=`$window`. Use a duration like `30m`, `2h`, `24h`, or `7d`."
+        val now = clock()
+        val (first, last) = logWindow(from, to, zone, now)
 
-        if (parsed > maxWindow) {
-            return@suspendToolGuard "Window `$window` is too long. " +
-                    "The chat log is kept for ${repository.retentionDays} days, so ask for at most `${repository.retentionDays}d`."
-        }
-
-        reader.read(
-            chat = context.chatRef,
-            window = parsed,
-            author = author?.trim()?.takeIf { it.isNotEmpty() },
-            contains = contains?.requireToolText("contains", MAX_CONTAINS_CHARS),
-        )
+        reader.read(LogFilter(context.chatRef, first, last, author.orNullIfBlank()), cursorOf(page), now)
     }
 
-    @Tool(GroupLogToolDescriptions.CLEAR_GROUP_LOG)
-    suspend fun clearGroupLog(): String = suspendToolGuard {
+    @Tool(GroupLogToolDescriptions.SEARCH_GROUP_LOG, readOnly = true)
+    suspend fun searchGroupLog(
+        @Arg(GroupLogToolDescriptions.SEARCH_GROUP_LOG_QUERY) query: String,
+        @Arg(GroupLogToolDescriptions.SEARCH_GROUP_LOG_FROM) from: String? = null,
+        @Arg(GroupLogToolDescriptions.SEARCH_GROUP_LOG_TO) to: String? = null,
+        @Arg(GroupLogToolDescriptions.AUTHOR) author: String? = null,
+        @Arg(GroupLogToolDescriptions.PAGE) page: String? = null,
+    ): String = suspendToolGuard {
         if (context.chat.isPrivate)
-            return@suspendToolGuard "No group chat log in a private chat — use `/clear` to wipe this conversation."
+            return@suspendToolGuard "No group chat log in a private chat — this conversation is already your history."
 
-        val removed = repository.clear(context.chatRef)
+        val match = requireNotNull(fullTextQuery(query.requireToolText("query", MAX_QUERY_CHARS))) { "`query` has no words to look for" }
+        val (first, last) = logWindow(from, to, zone, clock())
 
-        "Deleted this group's recorded messages ($removed) and your diary about it."
+        reader.search(LogFilter(context.chatRef, first, last, author.orNullIfBlank(), match), cursorOf(page))
     }
+
+    @Tool(GroupLogToolDescriptions.READ_AROUND_MESSAGE, readOnly = true)
+    suspend fun readAroundMessage(
+        @Arg(GroupLogToolDescriptions.READ_AROUND_MESSAGE_ID) messageId: String,
+    ): String = suspendToolGuard {
+        if (context.chat.isPrivate)
+            return@suspendToolGuard "No group chat log in a private chat — this conversation is already your history."
+
+        reader.around(context.chatRef, messageId.requireToolText("messageId", MAX_MESSAGE_ID_CHARS))
+    }
+
+    private fun cursorOf(page: String?): LogCursor? =
+        page.orNullIfBlank()?.let { requireNotNull(LogCursor.parse(it)) { "`page` must be the value a previous read gave, not `$it`" } }
+
+    private fun String?.orNullIfBlank(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
     private companion object {
-        const val MAX_CONTAINS_CHARS = 100
+        const val MAX_QUERY_CHARS = 200
+        const val MAX_MESSAGE_ID_CHARS = 32
     }
 }

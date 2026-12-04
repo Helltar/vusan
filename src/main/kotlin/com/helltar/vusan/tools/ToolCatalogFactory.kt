@@ -301,7 +301,7 @@ class ToolCatalogFactory(
             }
 
             if (groupLog != null && groupLogReader != null) {
-                tools(GroupLogTools(groupLog, groupLogReader, context))
+                tools(GroupLogTools(groupLogReader, context, groupLog.zone))
             }
 
             diary?.let { tools(DiaryTools(it, context, chatReadBudgetChars)) }
