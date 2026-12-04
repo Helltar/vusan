@@ -6,14 +6,21 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 /**
  * A queued [output] with the routing decision ([toPrivate]) made at enqueue. [delivered] marks one already in
  * the chat mid-turn: delivery records it without sending it again. [announcement] marks the plan a turn
- * promised before working: sent like anything else, but not an answer.
+ * promised before working: sent like anything else, but not an answer. [replyTo] is a message of the chat this
+ * item answers instead of the one the turn started from, opaque as every external reference.
  */
 data class OutboxItem(
     val output: BotOutput,
     val toPrivate: Boolean,
     val delivered: Boolean = false,
     val announcement: Boolean = false,
-)
+    val replyTo: String? = null,
+) {
+
+    init {
+        require(replyTo == null || (replyTo.isNotBlank() && !toPrivate)) { "a reply anchor is a message of the chat, never of a private redirect" }
+    }
+}
 
 /**
  * The queue a turn writes its answer into.
@@ -103,8 +110,11 @@ class BotOutbox(val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICT
     // small messages costs few sends; returns false once [MAX_TEXT_MESSAGES] bubbles are queued, so the model
     // can be told to stop.
     @Synchronized
-    fun enqueueText(text: String, announcement: Boolean = false): Boolean {
-        val last = items.lastOrNull()?.takeIf { it.toPrivate == redirectToPrivate && !it.delivered }
+    fun enqueueText(text: String, announcement: Boolean = false, replyTo: String? = null): Boolean {
+        // a message in the chat is not one of the private chat's, so a redirected reply answers as usual
+        val anchor = replyTo?.takeUnless { redirectToPrivate }
+        // text answering another message is a bubble of its own: merged, it would carry the wrong quote
+        val last = items.lastOrNull()?.takeIf { it.toPrivate == redirectToPrivate && !it.delivered && it.replyTo == anchor }
 
         if (last != null && last.output is BotOutput.Text) {
             val merged = last.output.text + TEXT_SEPARATOR + text
@@ -120,7 +130,7 @@ class BotOutbox(val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICT
         if (standaloneBubbleCount() >= MAX_TEXT_MESSAGES)
             return false
 
-        items += OutboxItem(BotOutput.Text(text), toPrivate = redirectToPrivate, announcement = announcement)
+        items += OutboxItem(BotOutput.Text(text), toPrivate = redirectToPrivate, announcement = announcement, replyTo = anchor)
 
         return true
     }

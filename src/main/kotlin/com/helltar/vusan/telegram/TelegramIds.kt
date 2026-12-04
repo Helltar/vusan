@@ -25,6 +25,10 @@ internal val UserRef.telegramUserId: Long
 internal val String.telegramMessageId: Long
     get() = requireNotNull(toLongOrNull()) { "Telegram message id is not numeric: [$this]" }
 
+/** A message reference the model wrote, in the Bot API's width, or `null` when it is no telegram message id. */
+internal val String.telegramMessageIdOrNull: Long?
+    get() = trim().toLongOrNull()?.takeIf { it > 0 }
+
 /** A forum topic id, an `Int` to the Bot API and opaque to the shared model. */
 internal fun telegramThreadId(threadId: String?): Int? =
     threadId?.let { requireNotNull(it.toIntOrNull()) { "Telegram topic id is not numeric: [$it]" } }

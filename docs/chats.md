@@ -74,7 +74,8 @@ With the [group log](configuration.md#group-log) on, Vusan records every message
   message for its words, whatever the case, a word's beginning or several words at once, and quotes
   each match with the messages around it. Words edited away are still found.
 - **Pointing at a message** — every line it reads carries the message's number and what it replied
-  to, so Vusan can read the conversation around a message it found.
+  to, so Vusan can read the conversation around a message it found, answer as a reply to that
+  message so a tap on the quote leads there, or, in a supergroup, give a link to it.
 - **Files on request** — a voice message, video note, photo, video, sticker or document from the log
   is opened only when someone asks about it: then Vusan transcribes it, looks at it or reads it in
   the sandbox, and keeps what it heard or saw beside the message, so a later search finds it.

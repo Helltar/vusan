@@ -4,7 +4,10 @@ Step 7 of the [request lifecycle](../architecture.md#request-lifecycle): how a t
 Before it: [running a turn](turn.md).
 
 7. **Deliver** — `TelegramDelivery.send` routes each `BotOutput` to the chat, or to the user's private chat when a tool
-   requested it, anchoring replies to the original message.
+   requested it, anchoring replies to the original message. Text queued with `sendMessage(replyTo = …)` carries its own
+   anchor (`OutboxItem.replyTo`), a message of the chat the model found in the group log, and hangs under that message
+   instead; it is a bubble of its own, never merged with text under another anchor, and a redirect to the private chat
+   drops it.
     - **Live progress** — an indicator runs through the whole turn (`telegram/TelegramProgress.kt`, `withLiveProgress`).
       The loop resolves each tool it is about to run to a neutral `ToolActivity` (`agent/ToolActivity.kt`, keyed
       by `@Tool` method references), and the Telegram layer renders it two ways: as a chat action (`chatActionFor`, e.g.
@@ -109,7 +112,7 @@ Before it: [running a turn](turn.md).
       for an answer instead of OkHttp's ten seconds, so this stays rare, and `LOCAL_BOT_API_IO_TIMEOUT` behind a local
       Bot API server, which answers an upload only once it has passed the file on to Telegram.
     - **Gone targets and blocked DMs** — a reply whose target no longer exists is retried without the anchor
-      (`DeliveryTarget.withoutReply`); a private chat the bot cannot write to produces a notice in the group instead. For a scheduled fire the notice is
+      (`DeliveryTarget.withoutReply`); a chosen anchor that is gone leaves the turn's own anchor in use for the rest; a private chat the bot cannot write to produces a notice in the group instead. For a scheduled fire the notice is
       the scheduler's to send: `OutputDelivery.deliver` and `notifyPrivately` only answer
       `DeliveryOutcome.PrivateChatClosed`, because whether the task goes on decides what the chat is told.
     - **Unreachable chats** — a chat that refuses the bot rather than the payload (kicked, left, blocked, deleted, write

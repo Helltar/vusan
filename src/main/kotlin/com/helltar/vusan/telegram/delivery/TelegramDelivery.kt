@@ -25,6 +25,7 @@ import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.telegramChatId
 import com.helltar.vusan.telegram.telegramThreadId
 import com.helltar.vusan.telegram.telegramMessageId
+import com.helltar.vusan.telegram.telegramMessageIdOrNull
 import com.helltar.vusan.telegram.telegramUserId
 import com.helltar.vusan.telegram.telegramChat
 import com.helltar.vusan.telegram.inbound.chatIdLong
@@ -407,7 +408,7 @@ class TelegramDelivery(
 
         // one output into the chat or the sender's DM, with a transcript row only for a send that happened;
         // false when nothing arrived, so the caption riding on it is not lost
-        suspend fun deliverOne(output: BotOutput, caption: String?, toPrivate: Boolean): Boolean {
+        suspend fun deliverOne(output: BotOutput, caption: String?, toPrivate: Boolean, replyTo: String? = null): Boolean {
             // pace only behind an attempted send: if the whole outbox went out mid-run, the comment is the
             // first thing sent here
             if (sentAnything) delay(INTER_MESSAGE_DELAY)
@@ -417,7 +418,14 @@ class TelegramDelivery(
             val privateTarget = senderPrivateChatId?.takeIf { toPrivate }?.let { DeliveryTarget(it) }
             val routedToPrivate = privateTarget != null
             val target = privateTarget ?: if (replyUnavailable) currentChatTarget else originTarget
-            val deliveryTarget = if (routedToPrivate || replyUnavailable) target.withoutReply() else target
+            // an item answering another message of the chat is anchored there, whatever became of the turn's own
+            val chosenAnchor = replyTo?.telegramMessageIdOrNull?.takeUnless { routedToPrivate }
+            val deliveryTarget =
+                when {
+                    chosenAnchor != null -> currentChatTarget.copy(replyToMessageId = chosenAnchor)
+                    routedToPrivate || replyUnavailable -> target.withoutReply()
+                    else -> target
+                }
 
             indicateAction(deliveryTarget.chat, botActionFor(output))
 
@@ -426,7 +434,8 @@ class TelegramDelivery(
             val pollRegistry = polls?.takeIf { !routedToPrivate && deliveryTarget.chatId != senderPrivateChatId }
             val outcome = deliverItem(output, deliveryTarget, caption, routedToPrivate, currentChatTarget, messages, pollRegistry)
 
-            if (outcome == ItemDeliveryOutcome.ReplyMissing) replyUnavailable = true
+            // a chosen message that is gone says nothing about the turn's own anchor
+            if (outcome == ItemDeliveryOutcome.ReplyMissing && chosenAnchor == null) replyUnavailable = true
 
             when (outcome) {
                 ItemDeliveryOutcome.Ok, ItemDeliveryOutcome.ReplyMissing -> {
@@ -473,7 +482,7 @@ class TelegramDelivery(
             if (item.delivered) continue
 
             val caption = comment?.takeIf { index == captionIndex }
-            val arrived = deliverOne(item.output, caption, item.toPrivate)
+            val arrived = deliverOne(item.output, caption, item.toPrivate, item.replyTo)
 
             if (caption != null && arrived) captionArrived = true
 

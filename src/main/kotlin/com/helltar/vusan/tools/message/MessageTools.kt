@@ -23,6 +23,8 @@ private const val MAX_INTERIM_MESSAGES = 3
 // a phrase for the log line, like an initiative look's reason
 private const val MAX_SILENCE_REASON_CHARS = 160
 
+private const val MAX_MESSAGE_ID_CHARS = 32
+
 private const val QUEUE_FULL =
     "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +
         "Do not send more; finish your turn now."
@@ -38,11 +40,14 @@ class MessageTools(
     suspend fun sendMessage(
         @Arg(MessageToolDescriptions.TEXT, takesReference = true)
         text: String,
+        @Arg(MessageToolDescriptions.REPLY_TO)
+        replyTo: String? = null,
     ): String = suspendToolGuard {
         val trimmed = text.requireToolText("Message text", MAX_MESSAGE_CHARS)
+        val anchor = replyTo?.trim()?.takeIf { it.isNotEmpty() }?.requireToolText("replyTo", MAX_MESSAGE_ID_CHARS)
 
-        if (outbox.enqueueText(trimmed)) {
-            "Delivered. The user has received this message. " +
+        if (outbox.enqueueText(trimmed, replyTo = anchor)) {
+            "Delivered" + anchor?.let { " as a reply to message $it" }.orEmpty() + ". The user has received this message. " +
                 "Only call sendMessage again if you have a distinct additional message to send for this user request."
         } else {
             "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +

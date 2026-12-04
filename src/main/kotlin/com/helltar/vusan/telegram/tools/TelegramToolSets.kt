@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.tools
 
+import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.PlatformLimits
@@ -19,7 +20,8 @@ import org.telegram.telegrambots.meta.generics.TelegramClient
 
 /**
  * What telegram adds to a turn's tools: its own `file_id`, the sticker sets this chat uses, a group's photo,
- * the group settings and forum topics the bot is an admin over, and HTML widgets. [stickers] is absent without
+ * the group settings and forum topics the bot is an admin over, HTML widgets, and links to a supergroup's
+ * messages. [stickers] is absent without
  * a vision model, since the catalog only holds described stickers and an undescribed one would be a random pick.
  * Telegram takes a bot's widget in a private chat only so far, so from a group the widget tools send to the
  * person's private chat.
@@ -31,6 +33,8 @@ class TelegramToolSets(
     private val widgets: WidgetRegistry,
     private val stickers: StickerCatalog? = null,
     private val limits: PlatformLimits = PlatformLimits.TELEGRAM,
+    // where a message's forum topic is read for its link
+    private val groupLog: GroupLogRepository? = null,
 ) : PlatformToolSets {
 
     override fun of(context: RequestContext, outbox: BotOutbox): List<PlatformToolSet> {
@@ -42,6 +46,7 @@ class TelegramToolSets(
             add(PlatformToolSet(ChatFileTools(client, outbox, limits)))
             if (chat.stickersAndAnimations) stickers?.let { add(PlatformToolSet(StickerTools(it, context, outbox))) }
             if (!context.chat.isPrivate) add(PlatformToolSet(ChatPhotoTools(client, context, outbox), ToolGroup.CHAT_PHOTO))
+            if (context.chat.type in LINKABLE_CHAT_TYPES) add(PlatformToolSet(MessageLinkTools(context, groupLog)))
             if (chat.chatInfo) add(PlatformToolSet(ChatSettingsTools(client, profiles, context), ToolGroup.CHAT_SETTINGS))
             if (chat.topics) add(PlatformToolSet(ForumTopicTools(client, delivery, context), ToolGroup.FORUM_TOPICS))
             // from a group the tools refuse until the turn has switched to the person's private chat

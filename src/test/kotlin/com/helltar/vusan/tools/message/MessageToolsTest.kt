@@ -28,6 +28,16 @@ class MessageToolsTest {
     // an announcement reaches the chat now and is recorded, so history and the group transcript still carry
     // it.
     @Test
+    fun `sendMessage answers the message it is told to`() = runBlocking {
+        val outbox = BotOutbox()
+
+        val result = MessageTools(outbox).sendMessage("this one", replyTo = " 40 ")
+
+        assertEquals("40", outbox.pending.single().replyTo)
+        assertTrue(result.startsWith("Delivered as a reply to message 40."), result)
+    }
+
+    @Test
     fun `announcePlan goes out through the live status and is recorded as delivered`() = runBlocking {
         val outbox = BotOutbox()
         val narrator = RecordingNarrator(reaches = true)

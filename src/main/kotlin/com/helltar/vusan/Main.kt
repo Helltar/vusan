@@ -246,7 +246,7 @@ suspend fun main() = coroutineScope {
 
         val toolCatalogFactory =
             ToolCatalogFactory(
-                http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.platformLimits), config,
+                http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.platformLimits, groupLog), config,
                 conversation, memory, tasks, leaveAlone, vision, groupLog, diaryRepository,
                 contextWindowPolicy.liveToolResultMaxChars, codexAuth, selfImage,
             )

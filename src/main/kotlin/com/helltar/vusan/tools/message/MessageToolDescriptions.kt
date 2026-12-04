@@ -13,6 +13,11 @@ internal object MessageToolDescriptions {
                 "Must be non-empty. " +
                 "A label (`#4`) or `sandbox:<path>` instead sends the whole text it names, such as a report written in the sandbox."
 
+    const val REPLY_TO =
+        "The number of an earlier message in this chat to answer instead of the one you were asked in, as a group log line shows it after `message`. " +
+                "Use it to point at a message you found, such as the link someone asked about, so a tap on the quote takes them there. " +
+                "Omit it to answer as usual."
+
     const val SEND_RICH_MESSAGE =
         "Sends a large, structured reply as a rich message. " +
                 "Use this ONLY when the content is genuinely large and structured: long multi-section explanations, comparison tables, detailed step-by-step guides, or documents with headings. " +

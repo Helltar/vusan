@@ -50,6 +50,31 @@ class BotOutboxTest {
     }
 
     @Test
+    fun `text answering another message is a bubble of its own`() {
+        val outbox = BotOutbox()
+
+        outbox.enqueueText("found it")
+        outbox.enqueueText("this one", replyTo = "40")
+        outbox.enqueueText("and this", replyTo = "40")
+        outbox.enqueueText("anything else?")
+
+        val bubbles = outbox.pending.map { it.replyTo to (it.output as BotOutput.Text).text }
+
+        assertEquals(listOf(null to "found it", "40" to "this one\n\nand this", null to "anything else?"), bubbles)
+    }
+
+    // a message of the group is not one of the private chat's
+    @Test
+    fun `a reply redirected to the private chat drops its anchor`() {
+        val outbox = BotOutbox()
+        outbox.useDirectMessages()
+
+        outbox.enqueueText("this one", replyTo = "40")
+
+        assertEquals(null, outbox.pending.single().replyTo)
+    }
+
+    @Test
     fun `coalesces consecutive text into one bubble separated by a blank line`() {
         val outbox = BotOutbox()
 

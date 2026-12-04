@@ -242,6 +242,24 @@ class TelegramDeliveryTest {
         assertEquals(77, client.replyTargets.single())
     }
 
+    @Test
+    fun `text answering a message it found hangs under that message, and the rest under the question`() = runBlocking {
+        val client = RecordingClient()
+        val outbox =
+            BotOutbox().apply {
+                enqueueText("found it")
+                enqueueText("this one", replyTo = "40")
+            }
+
+        TelegramDelivery(client.proxy).send(
+            message = choiceMessage(),
+            result = AgentResult(outputs = outbox.pending, comment = null),
+        )
+
+        assertEquals(listOf("found it", "this one"), client.sentTexts)
+        assertEquals(listOf<Int?>(77, 40), client.replyTargets)
+    }
+
     // the plan was already announced into the live status, so delivery owes only what is left.
     @Test
     fun `an announcement already in the chat is not sent again`() = runBlocking {
