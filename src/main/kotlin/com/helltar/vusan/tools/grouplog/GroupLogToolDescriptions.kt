@@ -7,7 +7,9 @@ internal object GroupLogToolDescriptions {
                 "The log keeps everything since you started recording this group, so any date may be asked for. " +
                 """Use it for recaps and TL;DRs, "what did I miss", "what was decided", "what did NAME write earlier", "what happened on 30 November", "was NAME in the chat". """ +
                 "Each line carries its date, its author, the number of its message and the message it replies to, its forum topic, the text before an edit, and joins, leaves, pins and renames. " +
-                "Media is recorded as a note of what arrived, not its content, and forwards name where they came from. " +
+                "Media is recorded as a note of what arrived, and forwards name where they came from. " +
+                "A line that says `has file` holds a file you can open: pass `message:<number>` wherever a tool takes a file, to transcribe a voice message, look at a photo or a video, or read a document in the sandbox, and do so only when someone asks about it. " +
+                "What a transcription or a look found is kept on the line after, under `read from its file`. " +
                 "A stretch too long to quote comes a page at a time, and the result names the `page` value that continues it; one spanning several days gives its past days as your diary entries instead, so read a single day for its exact words. " +
                 "The result header carries the exact message count for the stretch, so answer how many and how often from it and never by counting the quoted lines. " +
                 "To find whether, when or by whom something was mentioned, use `searchGroupLog` instead. " +
@@ -34,8 +36,8 @@ internal object GroupLogToolDescriptions {
     const val SEARCH_GROUP_LOG =
         "Searches everything this group has said since you started recording it for words, and quotes each match with the messages around it. " +
                 """Use it to find whether, when or by whom something was mentioned: "who sent the link to the hotel", "when did we talk about the trip", "find the message where NAME promised to pay". """ +
-                "It searches message text, captions, file names, sticker sets, forward sources and the text before an edit. " +
-                "Each line carries its date, author and message number; pass the number to `readAroundMessage` to read the conversation it was part of. " +
+                "It searches message text, captions, file names, sticker sets, forward sources, the text before an edit, and what was read from a file once someone asked. " +
+                "Each line carries its date, author and message number; pass the number to `readAroundMessage` to read the conversation it was part of, or open a line's file as `message:<number>`. " +
                 "The result header carries the exact number of matches."
 
     const val SEARCH_GROUP_LOG_QUERY =

@@ -7,6 +7,7 @@ import com.helltar.vusan.stt.OpenAiWhisperClient
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
+import com.helltar.vusan.tools.keepReadingQuietly
 import com.helltar.vusan.tools.suspendToolGuard
 import com.helltar.vusan.tools.vision.VideoSampler
 
@@ -42,6 +43,8 @@ class SpeechTools(
                 ?: return@suspendToolGuard "No sound could be read out of `${recording.name}`."
 
         val text = whisper.transcribe(audio, AUDIO_FILE_NAME, AUDIO_MIME_TYPE, code).trim()
+
+        if (text.isNotEmpty()) recording.keepReadingQuietly(text)
 
         if (text.isEmpty())
             "Nothing in `${recording.name}` was recognized as speech."

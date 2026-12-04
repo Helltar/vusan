@@ -75,19 +75,21 @@ internal object Schema {
             11 to listOf(
                 "ALTER TABLE group_log ADD COLUMN thread_id VARCHAR(64) NULL",
                 "ALTER TABLE group_log ADD COLUMN original_text TEXT NULL",
-                "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, " +
+                "ALTER TABLE group_log ADD COLUMN media TEXT NULL",
+                "ALTER TABLE group_log ADD COLUMN media_reading TEXT NULL",
+                "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, media_reading, " +
                         "content='group_log', content_rowid='id', tokenize='unicode61', prefix='2 3')",
                 "CREATE TRIGGER group_log_fts_insert AFTER INSERT ON group_log BEGIN " +
-                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
-                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text, new.media_reading); END",
                 "CREATE TRIGGER group_log_fts_delete AFTER DELETE ON group_log BEGIN " +
-                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
-                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); END",
+                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text, old.media_reading); END",
                 "CREATE TRIGGER group_log_fts_update AFTER UPDATE ON group_log BEGIN " +
-                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
-                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); " +
-                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
-                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                        "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                        "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text, old.media_reading); " +
+                        "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                        "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text, new.media_reading); END",
                 "INSERT INTO group_log_fts (group_log_fts) VALUES ('rebuild')",
             ),
         )
@@ -95,24 +97,24 @@ internal object Schema {
     /**
      * What [tables] cannot declare, run after them on a fresh database: the full-text index over the group log
      * and the triggers that keep it in step with every insert, edit and delete. It indexes the text, the media
-     * label, the forward source and the text before an edit; `unicode61` folds case in every script, which
+     * label, the forward source, the text before an edit and what a tool read out of the message's file; `unicode61` folds case in every script, which
      * SQLite's own `LIKE` does only for ASCII.
      */
     val fullText: List<String> =
         listOf(
-            "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, " +
+            "CREATE VIRTUAL TABLE group_log_fts USING fts5(text, descriptor, forward_from, original_text, media_reading, " +
                     "content='group_log', content_rowid='id', tokenize='unicode61', prefix='2 3')",
             "CREATE TRIGGER group_log_fts_insert AFTER INSERT ON group_log BEGIN " +
-                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
-                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text, new.media_reading); END",
             "CREATE TRIGGER group_log_fts_delete AFTER DELETE ON group_log BEGIN " +
-                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
-                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); END",
+                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text, old.media_reading); END",
             "CREATE TRIGGER group_log_fts_update AFTER UPDATE ON group_log BEGIN " +
-                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text) " +
-                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text); " +
-                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text) " +
-                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text); END",
+                    "INSERT INTO group_log_fts (group_log_fts, rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                    "VALUES ('delete', old.id, old.text, old.descriptor, old.forward_from, old.original_text, old.media_reading); " +
+                    "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text, media_reading) " +
+                    "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text, new.media_reading); END",
         )
 
     /** The oldest version [steps] can move forward; anything older was moved by hand. */

@@ -1,6 +1,8 @@
 package com.helltar.vusan.tools
 
+import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.AttachedFile
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.CoroutineContext
 
@@ -49,6 +51,9 @@ fun keptNotSent(what: String, label: String?): String =
 /** A reference into the person's sandbox, `sandbox:<path>`, wherever a file is taken. */
 const val SANDBOX_REFERENCE_PREFIX = "sandbox:"
 
+/** A reference to the file a message of the group log carried, `message:<number>`, wherever a file is taken. */
+const val MESSAGE_REFERENCE_PREFIX = "message:"
+
 /**
  * What a tool answers when asked to send [what] into a chat refusing that kind. Nothing is produced, since it
  * would be paid for and dropped at the send; the way to still get it is said.
@@ -56,3 +61,20 @@ const val SANDBOX_REFERENCE_PREFIX = "sandbox:"
 fun refusedByChat(what: String): String =
     "This chat does not accept $what, so nothing was produced for it. " +
             "Call again with `send` set to `false` to keep it for a later call instead, or answer another way."
+
+/**
+ * Keeps [reading] — what a tool read out of this file — where the file came from, if that place keeps one: a
+ * file opened from the group log has it noted beside its message. Best-effort, since the answer is already
+ * there for the turn either way.
+ */
+suspend fun AttachedFile.keepReadingQuietly(reading: String) {
+    val keep = keepReading ?: return
+
+    runCatching { keep(reading) }
+        .onFailure {
+            it.rethrowIfCancellation()
+            readingLog.warn(it) { "failed to keep what was read from name=[$name]" }
+        }
+}
+
+private val readingLog = KotlinLogging.logger("CallShelf")

@@ -9,6 +9,9 @@ import com.helltar.vusan.llm.RequestOptions
 import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.request.AttachedFile
 
+// how a video without a single readable frame is answered, which is no reading worth keeping
+internal const val NO_FRAME_READ = "No frame could be read out of"
+
 /**
  * Answers about a video the only way a chat model can: from sampled still frames, plus speech when
  * speech-to-text is configured.
@@ -25,8 +28,7 @@ class VideoVisionClient(
         val frames = sampler.sampleFrames(bytes, video.durationSeconds, MAX_FRAMES)
 
         if (frames.isEmpty()) {
-            return "No frame could be read out of `${video.name}`, " +
-                    "so it is either broken or in a format that cannot be opened."
+            return "$NO_FRAME_READ `${video.name}`, so it is either broken or in a format that cannot be opened."
         }
 
         // telegram serves a GIF as a video without audio, so extraction can only fail; skip the ffmpeg pass.

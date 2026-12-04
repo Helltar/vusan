@@ -66,6 +66,7 @@ class GroupLogRepository(
                 it[replyToMessageId] = entry.replyToMessageId
                 it[sentAt] = entry.sentAt
                 it[threadId] = entry.threadId
+                it[media] = entry.media
             }
         }
     }
@@ -95,6 +96,12 @@ class GroupLogRepository(
                 it[text] = entry.text
                 it[descriptor] = entry.descriptor.fitColumn(DESCRIPTOR_COLUMN_CHARS)
                 it[originalText] = original
+
+                // an edit may swap the file; one that only changes the words keeps the file and what was read
+                if (entry.media != null) {
+                    it[media] = entry.media
+                    it[mediaReading] = null
+                }
             } > 0
         }
     }
@@ -132,6 +139,18 @@ class GroupLogRepository(
                 .map { it.toEntry() }
 
         if (ascending) rows else rows.reversed()
+    }
+
+    /**
+     * Keeps [reading] — what a tool read out of the file of message [messageId] — beside it, replacing an
+     * earlier one. Whole: it is a transcript or a description, and the next search should find all of it.
+     */
+    suspend fun keepReading(chat: ChatRef, messageId: String, reading: String) {
+        dbTransaction {
+            GroupLogTable.update({ inChat(chat) and (GroupLogTable.messageId eq messageId) }) {
+                it[mediaReading] = reading
+            }
+        }
     }
 
     /** The row of [chat] that recorded message [messageId], if the log has it. */
@@ -345,6 +364,8 @@ private fun ResultRow.toEntry(): GroupLogEntry =
         forwardFrom = this[GroupLogTable.forwardFrom],
         replyToMessageId = this[GroupLogTable.replyToMessageId],
         threadId = this[GroupLogTable.threadId],
+        media = this[GroupLogTable.media],
         originalText = this[GroupLogTable.originalText],
+        mediaReading = this[GroupLogTable.mediaReading],
         logId = this[GroupLogTable.id].value,
     )

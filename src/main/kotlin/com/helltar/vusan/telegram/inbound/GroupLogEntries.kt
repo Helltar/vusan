@@ -49,6 +49,7 @@ internal fun Message.toGroupLogEntry(): GroupLogEntry? {
     if (text == null && descriptor == null && kind == "unknown") return null
 
     return logEntry(kind, text, descriptor, forwardFrom, replyToMessageIdOrNull()?.toString())
+        .copy(media = loggedMediaOrNull()?.encode())
 }
 
 private fun Message.logEntry(

@@ -169,6 +169,23 @@ class TurnShelfTest {
     }
 
     @Test
+    fun `a message reference opens the file the group log kept for it`() = runBlocking {
+        val asked = mutableListOf<String>()
+        val call = TurnShelf(loggedFile = { id -> asked += id; attachment("voice-$id.ogg") }).open()
+
+        assertEquals("voice-42.ogg", call.file("message:42").name)
+        assertEquals(listOf("42"), asked)
+        assertContains(assertFailsWith<IllegalArgumentException> { call.file("message: ") }.message.orEmpty(), "names no message")
+    }
+
+    @Test
+    fun `a message reference where no group log is kept says so`() = runBlocking {
+        val failure = assertFailsWith<IllegalArgumentException> { TurnShelf().open().file("message:42") }
+
+        assertContains(failure.message.orEmpty(), "no group log in this chat")
+    }
+
+    @Test
     fun `a sandbox path reads through the turn's sandbox, as a file or as text`() = runBlocking {
         val shelf = TurnShelf()
         val sandbox = FakeSandbox()

@@ -1,6 +1,7 @@
 package com.helltar.vusan.agent.grouplog
 
 import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,9 +25,10 @@ private val DATE_AND_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 internal data class RenderedGroupLog(val text: String, val includedCount: Int, val included: List<GroupLogEntry> = emptyList())
 
 /**
- * What a line shows when the model may point at the message: its number, what it replies to, its forum topic
- * by name from [topics], and the text before an edit. Lines of [marked] rows start with `*`, the matches of a
- * search among the lines around them.
+ * What a line shows when the model may point at the message: its number and whether its file can be opened,
+ * what it replies to, its forum topic by name from [topics], the text before an edit, and what a tool already
+ * read out of the file. Lines of [marked] rows start with `*`, the matches of a search among the lines around
+ * them.
  */
 internal class LineDetail(val topics: Map<String, String> = emptyMap(), val marked: Set<Long> = emptySet())
 
@@ -133,11 +135,12 @@ private fun GroupLogEntry.toLine(zone: ZoneId, formatter: DateTimeFormatter, max
         mediaMarker()?.let { append(" $it") }
         text?.let { append(": ${it.limitTo(maxTextChars)}") }
         if (detail != null) originalText?.let { append(" [before the edit: ${it.limitTo(maxTextChars)}]") }
+        if (detail != null) mediaReading?.let { append(" [read from its file: ${it.collapseWhitespaceAndCap(maxTextChars)}]") }
     }.neutralizePromptBlocks()
 
 private fun GroupLogEntry.references(detail: LineDetail): String? =
     listOfNotNull(
-        messageId?.let { "message $it" },
+        messageId?.let { if (media != null) "message $it, has file" else "message $it" },
         replyToMessageId?.let { "reply to $it" },
         threadId?.let { id -> detail.topics[id]?.let { "topic \"$it\"" } ?: "topic $id" },
     ).joinToString(", ").takeIf { it.isNotEmpty() }

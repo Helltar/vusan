@@ -1,5 +1,7 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.agent.grouplog.GroupLogFiles
+import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.agent.conversation.*
 import com.helltar.vusan.agent.memory.MemoryRepository
 import com.helltar.vusan.agent.memory.memoryOwner
@@ -46,6 +48,8 @@ class AgentRunner(
     // how long one person may keep a group to themselves; shared with the adapter, which reports the chat's
     // other lines
     private val floor: ChatFloor = ChatFloor(),
+    // the files of the group log's messages, which a group turn's tools take as `message:<number>`
+    private val groupLogFiles: GroupLogFiles? = null,
 ) {
 
     private val planner = ConversationPlanner(conversation, conversationCompactor)
@@ -180,7 +184,9 @@ class AgentRunner(
         if (request.replyPrivately) outbox.useDirectMessages()
 
         val toolBudget = TurnToolBudget(agentFactory.liveToolResultMaxTokens)
-        val shelf = TurnShelf(context.attachedFiles)
+        val loggedFile: (suspend (String) -> AttachedFile)? =
+            groupLogFiles?.takeUnless { context.chat.isPrivate }?.let { files -> { id -> files.file(context.chatRef, id) } }
+        val shelf = TurnShelf(context.attachedFiles, loggedFile = loggedFile)
         val toolCatalog = toolCatalogFactory.buildCatalog(context, outbox, toolBudget, shelf, narrator, request.toolGroups)
 
         val currentTurn =

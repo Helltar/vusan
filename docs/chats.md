@@ -75,6 +75,11 @@ With the [group log](configuration.md#group-log) on, Vusan records every message
   each match with the messages around it. Words edited away are still found.
 - **Pointing at a message** — every line it reads carries the message's number and what it replied
   to, so Vusan can read the conversation around a message it found.
+- **Files on request** — a voice message, video note, photo, video, sticker or document from the log
+  is opened only when someone asks about it: then Vusan transcribes it, looks at it or reads it in
+  the sandbox, and keeps what it heard or saw beside the message, so a later search finds it.
+  Nothing is sent to a model as it arrives. Files sent before Vusan began keeping them cannot be
+  opened, and Telegram serves a bot only files up to its download limit.
 - **What a row holds** — the text (up to 2,000 characters, 1,000 for a forwarded post), with the
   address of a link hidden behind words; sender and time; a short label for anything else
   (`🐤 UtyaDuck`, `0:14`, `report.pdf`); where a forward came from, what it replied to, its forum

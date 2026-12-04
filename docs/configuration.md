@@ -355,8 +355,10 @@ recorded. The record is kept for good: nothing expires and there is no limit on 
 
 - **Who is recorded** — in a group outside `ALLOWED_IDS`, only the people Vusan answers there. Never
   a [banned](#who-vusan-answers) sender.
-- **What a row holds** — the text, sender and time, and a short label for anything else; never the
-  media. Also who joined or left, what was pinned, and the chat's and its topics' new names.
+- **What a row holds** — the text, sender and time, and a short label for anything else. Of a file,
+  only the way to fetch it again from Telegram: it is opened, transcribed or looked at only when
+  someone asks about it, and what that found is kept beside it. Also who joined or left, what was
+  pinned, and the chat's and its topics' new names.
 - **Forgetting** — nobody can erase it from the chat: asking the agent to forget it does nothing,
   and `/clear` does not touch it. Turning the log off stops recording without deleting what is there.
 

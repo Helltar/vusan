@@ -206,6 +206,16 @@ class GroupLogRendererTest {
     }
 
     @Test
+    fun `a line with a kept file says so and carries what was read from it`() {
+        val voice = entry(text = null, kind = "voice", descriptor = "0:14").copy(media = "kept", mediaReading = "the ferry\nleaves at seven")
+
+        val line = renderGroupLog(listOf(voice), zone, 300, 10_000, detail = LineDetail()).text
+
+        assertEquals("  2026-08-04 12:00 olena (message 1, has file) [voice 0:14] [read from its file: the ferry leaves at seven]", line)
+        assertEquals("12:00 olena [voice 0:14]", render(listOf(voice)).text)
+    }
+
+    @Test
     fun `an overflowing page read forward keeps the oldest lines`() {
         val entries = (0 until 20).map { entry(text = "message $it", at = noon.plusSeconds(it.toLong())) }
 

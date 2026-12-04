@@ -8,6 +8,7 @@ import com.helltar.vusan.tools.ToolSet
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
+import com.helltar.vusan.tools.keepReadingQuietly
 import com.helltar.vusan.tools.suspendToolGuard
 import io.github.oshai.kotlinlogging.KotlinLogging
 
@@ -41,7 +42,7 @@ class VisionTools(
         if (bytes.size > MAX_IMAGE_BYTES)
             return@suspendToolGuard "The image is too large for vision (${bytes.size} bytes, limit $MAX_IMAGE_BYTES)."
 
-        client.describe(image, bytes, focus)
+        client.describe(image, bytes, focus).also { if (it != EMPTY_VISION_DESCRIPTION) image.keepReadingQuietly(it.focusedOn(focus)) }
     }
 
     @Tool(VisionToolDescriptions.DESCRIBE_VIDEO, readOnly = true, copiedToSandbox = true)
@@ -67,7 +68,10 @@ class VisionTools(
 
         if (!oversize) {
             downloadOrNull(video, video.loadBytes)
-                ?.let { return@suspendToolGuard videoClient.describe(video, it, focus) }
+                ?.let { bytes ->
+                    return@suspendToolGuard videoClient.describe(video, bytes, focus)
+                        .also { if (!it.startsWith(NO_FRAME_READ)) video.keepReadingQuietly(it.focusedOn(focus)) }
+                }
         }
 
         // an oversize video and a refused download both leave telegram's preview frame as the only thing
@@ -82,6 +86,10 @@ class VisionTools(
 
         videoClient.describePreviewFrame(video, preview, focus)
     }
+
+    // a reading made for one question says which, so whoever finds it later does not take it for the whole
+    private fun String.focusedOn(focus: String): String =
+        focus.trim().takeIf { it.isNotEmpty() }?.let { "Looked at for: $it\n$this" } ?: this
 
     private suspend fun downloadOrNull(video: AttachedFile, load: suspend () -> ByteArray): ByteArray? =
         runCatching { load() }

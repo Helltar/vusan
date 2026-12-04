@@ -4,11 +4,13 @@ import com.helltar.vusan.request.ChatRef
 import java.time.Instant
 
 /**
- * One message seen in a group chat. Media is reduced to [kind] plus a short human [descriptor]; neither the
- * file nor the telegram file ids that could fetch it are stored.
+ * One message seen in a group chat. Media is read as [kind] plus a short human [descriptor]; the file itself is
+ * never stored, only the way to fetch it again.
  *
- * [threadId] is the forum topic it was written in. [originalText] and [logId] are filled only on read: the
- * text before the message's first edit, and the row's own number, which pages a long read.
+ * [threadId] is the forum topic it was written in, and [media] the file it carried, as the messenger's adapter
+ * wrote it down to fetch it again: opaque outside the adapter. [originalText], [mediaReading] and [logId] are
+ * filled only on read: the text before the message's first edit, what a tool read out of the file, and the
+ * row's own number, which pages a long read.
  */
 data class GroupLogEntry(
     val chat: ChatRef,
@@ -23,7 +25,9 @@ data class GroupLogEntry(
     val forwardFrom: String? = null,
     val replyToMessageId: String? = null,
     val threadId: String? = null,
+    val media: String? = null,
     val originalText: String? = null,
+    val mediaReading: String? = null,
     val logId: Long? = null,
 ) {
 

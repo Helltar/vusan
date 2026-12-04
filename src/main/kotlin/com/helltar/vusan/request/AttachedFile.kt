@@ -21,6 +21,9 @@ class AttachedFile(
     // a GIF stays kind VIDEO, being one for sampling and size limits; this marks where it is not: it has no
     // audio, and is usually a reaction rather than something to review.
     val isAnimation: Boolean = false,
+    // set on a file opened from the group log: what a tool reads out of it — a transcript, a description — is
+    // kept beside the message there, so it is read once and found by a search after.
+    val keepReading: (suspend (String) -> Unit)? = null,
     val loadBytes: suspend () -> ByteArray,
 ) {
     init {

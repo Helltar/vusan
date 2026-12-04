@@ -40,6 +40,12 @@ object GroupLogTable : LongIdTable("group_log") {
     // what the message said before its first edit, kept so a search still finds words edited away.
     val originalText = text("original_text").nullable()
 
+    // the file the message carried, as the messenger's adapter wrote it down to fetch it again; opaque here.
+    val media = text("media").nullable()
+
+    // what a tool read out of that file when someone asked — a transcript, a description — kept whole.
+    val mediaReading = text("media_reading").nullable()
+
     init {
         index(false, platform, chatId, sentAt)
 

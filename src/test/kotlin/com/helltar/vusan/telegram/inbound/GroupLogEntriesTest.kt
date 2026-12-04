@@ -4,6 +4,7 @@ import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.agent.grouplog.GroupLogEntry
+import com.helltar.vusan.request.AttachedFileKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -262,6 +263,60 @@ class GroupLogEntriesTest {
             )
 
         assertEquals("map (https://example.com/map)", entry.text)
+    }
+
+    @Test
+    fun `a voice message keeps the way to fetch its file again, and a text message keeps none`() {
+        val voice =
+            assertNotNull(
+                message(""""voice": {"file_id": "voice-id", "file_unique_id": "v1", "duration": 14, "mime_type": "audio/ogg", "file_size": 2048}""")
+                    .toGroupLogEntry(),
+            )
+        val text = assertNotNull(message(""""text": "hello"""").toGroupLogEntry())
+
+        assertEquals(
+            LoggedMedia("voice-id", "voice-v1.ogg", AttachedFileKind.OTHER, "audio/ogg", 2048),
+            LoggedMedia.decodeOrNull(assertNotNull(voice.media)),
+        )
+        assertNull(text.media)
+    }
+
+    @Test
+    fun `a photo keeps its largest size and a video note its length and preview`() {
+        val photo =
+            message(
+                """"photo": [{"file_id": "small", "file_unique_id": "p1", "width": 90, "height": 90, "file_size": 100},
+                {"file_id": "large", "file_unique_id": "p2", "width": 1280, "height": 1280, "file_size": 90000}]""",
+            ).loggedMediaOrNull()
+        val note =
+            message(
+                """"video_note": {"file_id": "note-id", "file_unique_id": "n1", "length": 240, "duration": 31,
+                "thumbnail": {"file_id": "thumb-id", "file_unique_id": "t1", "width": 90, "height": 90}}""",
+            ).loggedMediaOrNull()
+
+        assertEquals("large" to AttachedFileKind.IMAGE, photo?.fileId to photo?.kind)
+        assertEquals(LoggedMedia("note-id", "video-note-n1.mp4", AttachedFileKind.VIDEO, "video/mp4", null, 31, "thumb-id"), note)
+    }
+
+    @Test
+    fun `a document is kept as the kind its name says and a still sticker as a picture`() {
+        val document =
+            message(""""document": {"file_id": "doc-id", "file_unique_id": "d1", "file_name": "plan.pdf", "mime_type": "application/pdf"}""")
+                .loggedMediaOrNull()
+        val sticker =
+            message(
+                """"sticker": {"file_id": "st-id", "file_unique_id": "s1", "type": "regular", "width": 512, "height": 512,
+                "is_animated": false, "is_video": false}""",
+            ).loggedMediaOrNull()
+
+        assertEquals("plan.pdf" to AttachedFileKind.OTHER, document?.name to document?.kind)
+        assertEquals("sticker-s1.webp" to AttachedFileKind.IMAGE, sticker?.name to sticker?.kind)
+    }
+
+    @Test
+    fun `a record that cannot be read is no file rather than an error`() {
+        assertNull(LoggedMedia.decodeOrNull("not json"))
+        assertEquals("id", LoggedMedia.decodeOrNull("""{"f": "id", "n": "a.ogg", "k": "OTHER", "x": 1}""")?.fileId)
     }
 
     // `date` must stay non-zero: the bot api models a zero date as InaccessibleMessage.

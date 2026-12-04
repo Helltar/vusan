@@ -85,7 +85,8 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    search, a page, a file read) run side by side; results are recorded in batch order either way. Every call also
    takes a place on the turn's shelf (`agent/TurnShelf.kt`) before its run starts, so what one call makes another can
    take: its result reaches the model under a label, `[#3]`, with the files it kept listed under it as `#3/1`, and the
-   request's attachments are `#0/1` on. An `AttachedFile` parameter takes a label or `sandbox:<path>`, and so does a
+   request's attachments are `#0/1` on. An `AttachedFile` parameter takes a label, `sandbox:<path>` or, in a group,
+   `message:<number>` for a logged message's file ([groups](groups.md)); a label or `sandbox:<path>` also goes to a
    text parameter that declares `@Arg(takesReference = true)` — opt-in, so a value that merely reads like a reference
    anywhere else arrives as written; the decoder in `tools/ToolSet.kt` resolves both through the call's `CallShelf`, and
    the text is the result whole, not the copy the budget cut for the model, which a cut result says. A call may only take

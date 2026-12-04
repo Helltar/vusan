@@ -390,6 +390,38 @@ class GroupLogRepositoryTest {
     }
 
     @Test
+    fun `a file's reading is kept beside its message and found by a search`() = runBlocking {
+        val repository = GroupLogRepository()
+
+        repository.record(entry("1", "", now.minusSeconds(60)).copy(kind = "voice", text = null, descriptor = "0:14", media = """{"f":"abc"}"""))
+        repository.keepReading(CHAT, "1", "the ferry leaves at seven")
+
+        val stored = repository.findMessage(CHAT, "1")!!
+        val found = repository.page(LogFilter(CHAT, now.minusSeconds(600), now, match = fullTextQuery("ferry")), 10)
+
+        assertEquals("""{"f":"abc"}""", stored.media)
+        assertEquals("the ferry leaves at seven", stored.mediaReading)
+        assertEquals(listOf("1"), found.map { it.messageId })
+    }
+
+    @Test
+    fun `an edit that swaps the file drops what was read from the old one, and one that keeps it does not`() = runBlocking {
+        val repository = GroupLogRepository()
+
+        repository.record(entry("1", "caption", now.minusSeconds(60)).copy(kind = "photo", media = "old"))
+        repository.keepReading(CHAT, "1", "a red boat")
+        repository.recordEdit(entry("1", "new caption", now.minusSeconds(60)).copy(kind = "photo"))
+
+        assertEquals("a red boat", repository.findMessage(CHAT, "1")!!.mediaReading)
+
+        repository.recordEdit(entry("1", "new caption", now.minusSeconds(60)).copy(kind = "photo", media = "new"))
+        val swapped = repository.findMessage(CHAT, "1")!!
+
+        assertEquals("new", swapped.media)
+        assertEquals(null, swapped.mediaReading)
+    }
+
+    @Test
     fun `an edit of a message the log never saw is not backfilled`() = runBlocking {
         val repository = GroupLogRepository()
 

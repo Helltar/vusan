@@ -9,6 +9,7 @@ import com.helltar.vusan.request.AttachedFileKind
 import com.helltar.vusan.request.attachedFileKindOf
 import com.helltar.vusan.request.isAnimationFile
 import com.helltar.vusan.tools.CallShelf
+import com.helltar.vusan.tools.MESSAGE_REFERENCE_PREFIX
 import com.helltar.vusan.tools.SANDBOX_REFERENCE_PREFIX
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
@@ -21,7 +22,8 @@ import java.time.format.DateTimeFormatter
 /**
  * Everything one turn's tools produced, under the labels the model reads, so one call can take what another
  * made: `#3` is the third call's text, `#5/1` the fifth call's first file, `#0/1` the request's own
- * attachment, `sandbox:<path>` a file in the person's sandbox.
+ * attachment, `sandbox:<path>` a file in the person's sandbox, `message:<number>` the file a message of the
+ * group log carried, opened through [loggedFile].
  *
  * The loop opens a [Call] per tool call in batch order and runs the tool inside it; the call is the
  * [CallShelf] the argument decoder resolves against. A call may only take what came before it, so parallel
@@ -35,6 +37,8 @@ import java.time.format.DateTimeFormatter
 class TurnShelf(
     private val attachments: List<AttachedFile> = emptyList(),
     startedAt: Instant = Instant.now(),
+    // the group log's files for this chat, where it keeps one
+    private val loggedFile: (suspend (messageId: String) -> AttachedFile)? = null,
 ) {
 
     private val calls = mutableListOf<Call>()
@@ -215,6 +219,14 @@ class TurnShelf(
             return keptFile(path.substringAfterLast('/'), sizeBytes = null) { sandbox.read(path, sandbox.fileLimitBytes()) }
         }
 
+        if (reference.startsWith(MESSAGE_REFERENCE_PREFIX)) {
+            val messageId = reference.removePrefix(MESSAGE_REFERENCE_PREFIX).trim()
+            val open = requireNotNull(loggedFile) { "there is no group log in this chat to take `$reference` from" }
+            require(messageId.isNotEmpty()) { "`$reference` names no message" }
+
+            return open(messageId)
+        }
+
         require(!RESULT.matches(reference)) { "`$reference` is the text of a result; a file is named like `$reference/1`" }
 
         // the attachment block shows a file by name, and a model copying the name back means that file
@@ -228,7 +240,7 @@ class TurnShelf(
 
         throw IllegalArgumentException(
             "`${reference.take(REFERENCE_PREVIEW_CHARS)}` is not a file: name one as `#N/1` (a file a call made, " +
-                    "`#0/1` for the request's own) or as `sandbox:<path>`",
+                    "`#0/1` for the request's own), as `sandbox:<path>`, or as `message:<number>` for a group log message's file",
         )
     }
 

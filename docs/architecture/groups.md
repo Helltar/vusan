@@ -8,7 +8,13 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   `TelegramBotRunner.recordGroupLog`, a detached write that runs before the mention filter and outside private chats;
   the bot's own group messages are recorded from `TelegramDelivery.dispatch` after a send succeeds, skipping anything
   redirected to a DM. Text is collapsed and capped on write (harder for a forwarded post), a link hidden behind words
-  gets its address written after them, media is reduced to a short label, and no file id is kept. A row also carries
+  gets its address written after them, and media is read as a short label. The file itself is never stored: the
+  adapter writes down how to fetch it again (`LoggedMedia`, Telegram's `file_id` with its kind, name and size, as
+  opaque JSON in `group_log.media`), and `GroupLogFiles` opens it, through the `LoggedFiles` port, when a turn's tool
+  names `message:<number>` — `TurnShelf` resolves that like `#3/1` or `sandbox:<path>`, in groups only. The opened
+  `AttachedFile` carries `keepReading`, so `transcribeAudio`, `describeImage` and `describeVideo` leave what they
+  found in `media_reading`, which the search index covers and a tool's line shows; an edit that swaps the file
+  drops it. A row also carries
   its forum topic (`forumTopicIdOrNull`, never a reply chain's id), and an edit keeps the text from before the first
   edit that changed it in `original_text`. Changes to the chat itself — joins, leaves, pins, a new title, a topic
   opened or renamed — are rows of their own kinds, so a topic's name is read back from its latest opening or renaming.

@@ -11,6 +11,7 @@ import com.helltar.vusan.agent.addressing.JevAddressingClassifier
 import com.helltar.vusan.agent.addressing.LlmAddressingClassifier
 import com.helltar.vusan.agent.conversation.ConversationRepository
 import com.helltar.vusan.agent.conversation.LlmConversationCompactor
+import com.helltar.vusan.agent.grouplog.GroupLogFiles
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.common.workingImageCodecs
 import com.helltar.vusan.agent.memory.MemoryRepository
@@ -49,6 +50,7 @@ import com.helltar.vusan.telegram.botProfile
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.TaskMenuHandler
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
+import com.helltar.vusan.telegram.inbound.TelegramLoggedFiles
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.profilePhotoReference
 import com.helltar.vusan.telegram.tools.TelegramToolSets
@@ -285,6 +287,7 @@ suspend fun main() = coroutineScope {
                 config.chatHistory,
                 TurnSurroundings(groupLog, diary?.let { it::blockFor }, stickerCatalog?.let { it::indexBlockFor }, leaveAlone),
                 { fallbackInUse()?.model }, config.maxConcurrentTurns, floor,
+                groupLog?.let { GroupLogFiles(it, TelegramLoggedFiles(telegramClient)) },
             )
 
         val voiceTranscriber = createVoiceTranscriber(http, config)
