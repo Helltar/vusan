@@ -65,10 +65,6 @@ performance:
 potential-bugs:
   CastToNullableType:
     active: true
-  CharArrayToStringCall:
-    active: true
-  DontDowncastCollectionTypes:
-    active: true
   MissingPackageDeclaration:
     active: true
   MissingSuperCall:
@@ -76,6 +72,26 @@ potential-bugs:
   NullCheckOnMutableProperty:
     active: true
   UnnecessaryNotNullCheck:
+    active: true
+
+standard-library:
+  CharArrayToStringCall:
+    active: true
+  DontDowncastCollectionTypes:
+    active: true
+  UnnecessaryAny:
+    active: true
+  UnnecessaryLet:
+    active: true
+  UnnecessaryReversed:
+    active: true
+  UseEmptyCounterpart:
+    active: true
+  UseIfEmptyOrIfBlank:
+    active: true
+  UseLet:
+    active: true
+  UseSumOfInsteadOfFlatMapSize:
     active: true
 
 style:
@@ -135,11 +151,13 @@ style:
     active: true
   RedundantVisibilityModifier:
     active: true
+  # a quote or a backslash reads better unescaped; line breaks keep a literal on one line
+  StringShouldBeRawString:
+    active: true
+    ignoredCharacters: ['\n', '\r', '\t']
   SpacingAfterPackageAndImports:
     active: true
   TrailingWhitespace:
-    active: true
-  UnnecessaryAny:
     active: true
   UnnecessaryBackticks:
     active: true
@@ -149,19 +167,7 @@ style:
     active: true
   UnnecessaryInnerClass:
     active: true
-  UnnecessaryLet:
-    active: true
-  UnnecessaryReversed:
-    active: true
   UnusedImport:
-    active: true
-  UseEmptyCounterpart:
-    active: true
-  UseIfEmptyOrIfBlank:
-    active: true
-  UseLet:
-    active: true
-  UseSumOfInsteadOfFlatMapSize:
     active: true
 
 # ktlint's whitespace and syntax rules stay on; what is off is its layout, which this codebase does

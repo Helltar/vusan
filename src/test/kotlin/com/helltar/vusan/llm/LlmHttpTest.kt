@@ -17,7 +17,12 @@ class LlmHttpTest {
     // line
     @Test
     fun `every data payload arrives whatever ends its line`() = runBlocking {
-        val body = "data: {\"n\":1}\n\ndata: {\"n\":2}\r\n\r\nevent: ping\rdata: {\"n\":3}\r\rdata: [DONE]\n\ndata: {\"n\":4}"
+        val body = """data: {"n":1}""" + "\n\n" +
+            """data: {"n":2}""" + "\r\n\r\n" +
+            "event: ping\r" +
+            """data: {"n":3}""" + "\r\r" +
+            "data: [DONE]\n\n" +
+            """data: {"n":4}"""
 
         assertEquals(listOf(1, 2, 3, 4), events(body).map { it.getValue("n").jsonPrimitive.content.toInt() })
     }

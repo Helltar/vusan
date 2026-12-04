@@ -34,7 +34,12 @@ class InitiativeMindTest {
 
     @Test
     fun `a decision wrapped in a code fence or in prose is still read`() {
-        val answer = "Here you go:\n```json\n{\"action\": \"say\", \"text\": \"take the ferry\"}\n```"
+        val answer = """
+            Here you go:
+            ```json
+            {"action": "say", "text": "take the ferry"}
+            ```
+        """.trimIndent()
 
         assertEquals(InitiativeDecision.Say(text = "take the ferry"), parseInitiativeDecision(answer))
     }
