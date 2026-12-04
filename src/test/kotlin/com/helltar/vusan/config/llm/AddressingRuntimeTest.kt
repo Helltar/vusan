@@ -119,6 +119,6 @@ class AddressingRuntimeTest {
         const val OK_REPLY =
             """{"id":"r","object":"response","status":"completed","model":"m","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}"""
 
-        val OK_STREAM = "data: {\"type\":\"response.completed\",\"response\":$OK_REPLY}\n\n"
+        val OK_STREAM = """data: {"type":"response.completed","response":$OK_REPLY}""" + "\n\n"
     }
 }

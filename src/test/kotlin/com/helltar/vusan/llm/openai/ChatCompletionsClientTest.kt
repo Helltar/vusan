@@ -191,7 +191,7 @@ class ChatCompletionsClientTest {
     // deepseek cuts an answer short when out of capacity: an overload to repeat, not a reply
     @Test
     fun `an answer cut for want of capacity is an overload`() = runBlocking {
-        val cut = COMPLETION_REPLY.replace("\"finish_reason\":\"tool_calls\"", "\"finish_reason\":\"insufficient_system_resource\"")
+        val cut = COMPLETION_REPLY.replace(""""finish_reason":"tool_calls"""", """"finish_reason":"insufficient_system_resource"""")
 
         val failure = assertFailsWith<LlmException> { client(reply = cut).complete(MODEL, request(*basic)) }
 

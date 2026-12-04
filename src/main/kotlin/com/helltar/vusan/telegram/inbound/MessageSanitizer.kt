@@ -57,7 +57,7 @@ private fun String.cleanupAfterMentionRemoval(): String =
         .replace(SPACES_AROUND_NEWLINE, "\n")
         .trim()
 
-private val SPACE_BEFORE_PUNCTUATION = Regex("[\\t ]+([,.;:!?])")
-private val LEADING_PUNCTUATION = Regex("(^|\\n)[\\t ]*[,.;:!?-]+[\\t ]*")
-private val RUNS_OF_SPACES = Regex("[\\t ]{2,}")
-private val SPACES_AROUND_NEWLINE = Regex(" *\\n *")
+private val SPACE_BEFORE_PUNCTUATION = Regex("""[\t ]+([,.;:!?])""")
+private val LEADING_PUNCTUATION = Regex("""(^|\n)[\t ]*[,.;:!?-]+[\t ]*""")
+private val RUNS_OF_SPACES = Regex("""[\t ]{2,}""")
+private val SPACES_AROUND_NEWLINE = Regex(""" *\n *""")
