@@ -101,7 +101,7 @@ class GroupLogRepository(
 
     /** How many rows [filter] covers, or only those past [beyond] in its direction; exact whatever a page shows. */
     suspend fun count(filter: LogFilter, beyond: LogCursor? = null): Long = dbTransaction {
-        val bound = beyond?.let { boundOf(it) ?: return@dbTransaction 0L }
+        val bound = beyond?.let { boundOf(it, filter.chat) ?: return@dbTransaction 0L }
 
         GroupLogTable
             .select(GroupLogTable.id)
@@ -120,7 +120,7 @@ class GroupLogRepository(
         fromOldest: Boolean = false,
     ): List<GroupLogEntry> = dbTransaction {
         val ascending = cursor?.newer ?: fromOldest
-        val bound = cursor?.let { boundOf(it) ?: return@dbTransaction emptyList() }
+        val bound = cursor?.let { boundOf(it, filter.chat) ?: return@dbTransaction emptyList() }
         val order = if (ascending) SortOrder.ASC else SortOrder.DESC
 
         val rows =
@@ -179,12 +179,13 @@ class GroupLogRepository(
     }
 
     // a cursor names a row, and ties on the send time fall back to the row number, the same order a page
-    // walks. a row that is gone leaves nothing to continue from.
-    private fun boundOf(cursor: LogCursor): Op<Boolean>? {
+    // walks. a row that is gone, or another chat's, leaves nothing to continue from: the model writes the
+    // cursor back, and one chat's row must not even lend its time to another's read.
+    private fun boundOf(cursor: LogCursor, chat: ChatRef): Op<Boolean>? {
         val at =
             GroupLogTable
                 .select(GroupLogTable.sentAt)
-                .where { GroupLogTable.id eq cursor.logId }
+                .where { (GroupLogTable.id eq cursor.logId) and inChat(chat) }
                 .firstOrNull()
                 ?.get(GroupLogTable.sentAt) ?: return null
 

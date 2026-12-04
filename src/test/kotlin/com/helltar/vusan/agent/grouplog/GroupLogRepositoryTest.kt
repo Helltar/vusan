@@ -349,6 +349,21 @@ class GroupLogRepositoryTest {
     }
 
     @Test
+    fun `a cursor naming another chat's row reads and counts nothing`() = runBlocking {
+        val repository = GroupLogRepository()
+        val other = testChat(-300)
+
+        repository.record(entry(messageId = "1", text = "ours", at = now.minusSeconds(100)))
+        repository.record(entry(messageId = "1", text = "theirs", at = now.minusSeconds(50)).copy(chat = other))
+
+        val foreign = LogCursor(repository.findMessage(other, "1")!!.logId!!, newer = false)
+        val filter = LogFilter(CHAT, now.minusSeconds(600), now)
+
+        assertTrue(repository.page(filter, 10, foreign).isEmpty())
+        assertEquals(0L, repository.count(filter, foreign))
+    }
+
+    @Test
     fun `around reads a message with its neighbors whoever wrote them`() = runBlocking {
         val repository = GroupLogRepository()
 
