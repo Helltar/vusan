@@ -14,7 +14,7 @@ internal object GroupLogToolDescriptions {
                 "The result header carries the exact message count for the stretch, so answer how many and how often from it and never by counting the quoted lines. " +
                 "To find whether, when or by whom something was mentioned, use `searchGroupLog` instead. " +
                 "Use these messages as your evidence and answer from them; do not paste the transcript back to the user, and name a message by its number only when someone needs to find it. " +
-                "You cannot erase this log, so when asked to forget what the group said, say that it stays."
+                "You cannot erase this log: when asked to forget what the group said, say that only the bot's owner can."
 
     const val READ_GROUP_LOG_FROM =
         "Where to start: a duration back from now (`30m`, `2h`, `7d`), a day (`yyyy-MM-dd`), a month (`yyyy-MM`) or a minute (`yyyy-MM-dd HH:mm`), in the chat's time zone. " +

@@ -1,5 +1,6 @@
 package com.helltar.vusan.i18n
 
+import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.ToolActivity
 import com.helltar.vusan.common.escapeHtml
 import kotlin.time.Duration
@@ -80,10 +81,43 @@ internal object UkrainianMessages : Messages {
 
     override val ownViewFailedAlert = "Не вдалося показати — спробуй ще раз."
 
+    override val forgetCommandDescription = "Забути групу"
+    override val forgetMenuTitle = "Яку групу забути?"
+    override val forgetMenuEmpty = "Я не маю записів про жодну групу."
+    override val forgetLogButton = "Лог і щоденник"
+    override val forgetEverythingButton = "Усе про групу"
+    override val forgetConfirmButton = "Так, забути"
+    override val forgetCancelButton = "Скасувати"
+    override val forgetCancelledReply = "Нічого не забуто."
+    override val forgetUnavailableAlert = "Це меню застаріло — надішли /forget ще раз."
+
     override val ephemeralChatReply =
         "Це бачимо лише ми з тобою, а відповідаю я всім. Напиши мені звичайним повідомленням"
 
     override val taskRecurrenceOnce = "один раз"
+
+    override fun forgetChatSummary(title: String, messages: Long, from: String?, to: String?, diaryDays: Long): String =
+        buildString {
+            append("«$title»: повідомлень — $messages")
+            if (from != null && to != null) append(", з $from до $to")
+            append(", щоденник — днів: $diaryDays.\n\n")
+            append("Лог і щоденник: усі повідомлення, пошук по них, прочитане з їхніх файлів і щоденник.\n")
+            append("Усе: ще й те, що я пам'ятаю про групу, і розмови кожного зі мною в ній.\n\n")
+            append("Заплановані завдання лишаються в обох випадках.")
+        }
+
+    override fun forgetConfirmation(title: String, everything: Boolean): String =
+        if (everything) "Забути все про «$title»? Це не скасувати." else "Забути лог і щоденник «$title»? Це не скасувати."
+
+    override fun forgetDone(title: String, erased: ChatErasure.Erased): String =
+        buildString {
+            append("Стерто для «$title»: повідомлень — ${erased.messages}, записів щоденника — ${erased.diaryEntries}")
+            if (erased.memories > 0 || erased.conversationMessages > 0) {
+                append(", спогадів — ${erased.memories}, повідомлень у розмовах — ${erased.conversationMessages} (людей: ${erased.people})")
+            }
+            append(".\n\n")
+            append("Копії бази, зроблені раніше, усе ще це містять, а те, що вже пішло до моделі, лишилося в її провайдера.")
+        }
 
     override fun voiceTooLongReply(durationSeconds: Long, maxSeconds: Long): String =
         "Це голосове на ${durationSeconds}с, а я слухаю до ${maxSeconds}с. Надішли коротше або напиши текстом"

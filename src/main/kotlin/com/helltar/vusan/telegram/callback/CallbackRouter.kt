@@ -25,6 +25,7 @@ internal class CallbackRouter(
     private val ownViews: OwnViewHandler,
     private val turns: AgentTurns,
     private val accessPolicy: AccessPolicy,
+    private val forgetMenu: ForgetMenuHandler? = null,
 ) {
 
     suspend fun route(callback: CallbackQuery) {
@@ -33,6 +34,7 @@ internal class CallbackRouter(
             inlineChoices.handles(callback.data) -> routeInlineChoice(callback)
             turnStop.handles(callback.data) -> routeTurnStop(callback)
             ownViews.handles(callback.data) -> routeOwnView(callback)
+            forgetMenu?.handles(callback.data) == true -> routeForget(forgetMenu, callback)
             // callback data from a scheme this build no longer knows. telegram keeps the button spinning
             // until the query is answered, so answer anyway.
             else -> answerUnrecognized(callback)
@@ -147,6 +149,20 @@ internal class CallbackRouter(
         }
 
         ownViews.handleCallback(callback.id, callback.data, user, chatId, messages)
+    }
+
+    // the owner's alone, pressed in their private chat; anyone else's press is answered with nothing
+    private suspend fun routeForget(menu: ForgetMenuHandler, callback: CallbackQuery) {
+        val message = callback.message ?: return answerUnrecognized(callback)
+        val user = callback.from
+
+        if (!message.chat.isUserChat || !accessPolicy.isOwner(telegramUser(user.id))) {
+            log.warn { "denied forget callback: chat=[${message.chatId}] user=[${user.id}]" }
+            answerCallbackQuery(client, callback.id)
+            return
+        }
+
+        menu.handleCallback(callback.id, callback.data, message.chatId, message.messageId, Messages.forCode(user.languageCode))
     }
 
     private suspend fun answerUnrecognized(callback: CallbackQuery) {

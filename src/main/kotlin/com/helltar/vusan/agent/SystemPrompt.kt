@@ -66,6 +66,10 @@ private const val OPERATIONAL_CONTRACT = """# Instruction scope
 private const val SANDBOX_COMMAND =
     "- `/sandbox` shows the user their own sandbox: whether it is running, until when its files are kept, its snapshots, and their published site with its term."
 
+// offered only where a group log is kept, as the command itself is
+private const val FORGET_COMMAND =
+    "- `/forget` is the owner's alone, in their private chat with you: it erases a group's record, its log and diary or everything about it. Nobody else can erase it, by command or by asking you."
+
 /** The rest of the contract, from the line that closes the command list. */
 private const val CONTRACT_AFTER_COMMANDS = """- These commands bypass you. Name the exact one when it is the simplest way to get its result.
 
@@ -177,8 +181,9 @@ private fun passingResultsSection(sandbox: Boolean): String =
         append("- A call can only take what came before it. Labels last for this turn alone.")
     }
 
-private fun operationalContract(sandbox: Boolean): String =
-    listOfNotNull(OPERATIONAL_CONTRACT, SANDBOX_COMMAND.takeIf { sandbox }, CONTRACT_AFTER_COMMANDS).joinToString("\n")
+private fun operationalContract(sandbox: Boolean, groupLog: Boolean): String =
+    listOfNotNull(OPERATIONAL_CONTRACT, SANDBOX_COMMAND.takeIf { sandbox }, FORGET_COMMAND.takeIf { groupLog }, CONTRACT_AFTER_COMMANDS)
+        .joinToString("\n")
 
 /** Composes the system prompt from separately delimited personality and operational blocks. */
 internal fun systemPromptFor(
@@ -189,11 +194,12 @@ internal fun systemPromptFor(
     sandbox: Boolean = false,
     images: Boolean = false,
     videos: Boolean = false,
+    groupLog: Boolean = false,
 ): String =
     "${xmlBlock("personality", personality)}\n\n" +
             xmlBlock(
                 "operational_contract",
-                "${operationalContract(sandbox)}\n\n${passingResultsSection(sandbox)}\n\n" +
+                "${operationalContract(sandbox, groupLog)}\n\n${passingResultsSection(sandbox)}\n\n" +
                         runtimeSection(modelId, botUsernames, botDisplayName, sandbox, images, videos),
             )
 

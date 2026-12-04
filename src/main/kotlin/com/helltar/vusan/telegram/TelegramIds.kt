@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.UserRef
@@ -28,6 +29,12 @@ internal val String.telegramMessageId: Long
 /** A message reference the model wrote, in the Bot API's width, or `null` when it is no telegram message id. */
 internal val String.telegramMessageIdOrNull: Long?
     get() = trim().toLongOrNull()?.takeIf { it > 0 }
+
+/** The owner's telegram user id, which is also their private chat's, or `null` for an owner on another platform. */
+internal val AccessPolicy.telegramOwnerId: Long?
+    get() = owner?.takeIf { it.startsWith(TELEGRAM_KEY_PREFIX) }?.removePrefix(TELEGRAM_KEY_PREFIX)?.toLongOrNull()
+
+private val TELEGRAM_KEY_PREFIX = "${Platform.TELEGRAM.name.lowercase()}:"
 
 /** A forum topic id, an `Int` to the Bot API and opaque to the shared model. */
 internal fun telegramThreadId(threadId: String?): Int? =

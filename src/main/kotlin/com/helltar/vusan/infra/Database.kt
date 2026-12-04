@@ -66,6 +66,9 @@ object Db {
                         stmt.execute("PRAGMA journal_mode=WAL")
                         stmt.execute("PRAGMA busy_timeout=5000")
                         stmt.execute("PRAGMA synchronous=NORMAL")
+                        // a deleted row is overwritten with zeros rather than left in a free page, so what the
+                        // owner had forgotten cannot be read back out of the file
+                        stmt.execute("PRAGMA secure_delete=ON")
                     }
                 },
             )
@@ -159,6 +162,25 @@ object Db {
 
     private fun <T> JdbcTransaction.rawStatement(block: (Statement) -> T): T =
         (connection.connection as Connection).createStatement().use(block)
+
+    /**
+     * Folds the write-ahead log into the database and empties it, after an erasure: until then the WAL still
+     * holds the pages as they were before the delete. Its own connection, as a checkpoint cannot run in a
+     * transaction; a reader still in the WAL leaves part of it for the next checkpoint, which is logged.
+     */
+    suspend fun checkpoint() {
+        val spec = connectMutex.withLock { checkNotNull(connectionSpec) { "Database is not connected" } }
+
+        withContext(Dispatchers.IO) {
+            DriverManager.getConnection(spec.url).use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { rows ->
+                        if (rows.next() && rows.getInt(1) != 0) log.warn { "the WAL checkpoint after an erasure was blocked by a reader" }
+                    }
+                }
+            }
+        }
+    }
 
     suspend fun disconnect() {
         connectMutex.withLock {

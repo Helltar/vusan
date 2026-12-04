@@ -163,6 +163,11 @@ class AgentRunner(
         }
     }
 
+    /** Drops the requests kept for every conversation in [chat], after what they carried was erased. */
+    fun forgetSentRequestsIn(chat: ChatRef) {
+        sentConversations?.forgetChat(chat)
+    }
+
     private suspend fun runAgent(
         request: AgentRequest,
         onToolStarting: (activity: ToolActivity?) -> Unit,

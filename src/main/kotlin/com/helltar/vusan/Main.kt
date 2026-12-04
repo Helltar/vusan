@@ -11,6 +11,7 @@ import com.helltar.vusan.agent.addressing.JevAddressingClassifier
 import com.helltar.vusan.agent.addressing.LlmAddressingClassifier
 import com.helltar.vusan.agent.conversation.ConversationRepository
 import com.helltar.vusan.agent.conversation.LlmConversationCompactor
+import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.grouplog.GroupLogFiles
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.common.workingImageCodecs
@@ -258,6 +259,7 @@ suspend fun main() = coroutineScope {
                 sandbox = config.regolithUrl != null,
                 images = config.image != null,
                 videos = config.xaiVideo != null,
+                groupLog = groupLog != null,
                 maxModelCalls = config.agentMaxModelCalls,
                 contextWindowPolicy = contextWindowPolicy,
             )
@@ -321,6 +323,7 @@ suspend fun main() = coroutineScope {
                 telegramUrl = telegramUrl,
                 icons = interfaceIcons,
                 widgets = widgets,
+                erasure = groupLog?.let { ChatErasure(it, memory, conversation, agentRunner::forgetSentRequestsIn) },
             )
 
         // retention runs on its own clock, since what most needs clearing is what nobody writes to. the steps

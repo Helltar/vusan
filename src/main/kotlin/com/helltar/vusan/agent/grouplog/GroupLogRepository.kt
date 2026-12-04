@@ -25,6 +25,7 @@ import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.max
+import org.jetbrains.exposed.v1.core.min
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -286,17 +287,56 @@ class GroupLogRepository(
             }
     }
 
-    /** Drops everything recorded for [chat]: the transcript and the diary written from it. */
-    suspend fun clear(chat: ChatRef): Int = dbTransaction {
-        ChatDiaryTable.deleteWhere {
-            (ChatDiaryTable.platform eq chat.platform) and (ChatDiaryTable.chatId eq chat.id)
-        }
+    /**
+     * Every chat with a record: its messages, when they run from and to, and the days its diary covers. A chat
+     * whose messages went under the retention there once was can have a diary and no messages.
+     */
+    suspend fun recordedChats(): List<RecordedChat> = dbTransaction {
+        val messages = GroupLogTable.id.count()
+        val first = GroupLogTable.sentAt.min()
+        val last = GroupLogTable.sentAt.max()
+        val days = ChatDiaryTable.day.count()
 
-        ChatDiaryLookBackTable.deleteWhere {
-            (ChatDiaryLookBackTable.platform eq chat.platform) and (ChatDiaryLookBackTable.chatId eq chat.id)
-        }
+        val logged =
+            GroupLogTable
+                .select(GroupLogTable.platform, GroupLogTable.chatId, messages, first, last)
+                .groupBy(GroupLogTable.platform, GroupLogTable.chatId)
+                .associate { ChatRef(it[GroupLogTable.platform], it[GroupLogTable.chatId]) to Triple(it[messages], it[first], it[last]) }
 
-        GroupLogTable.deleteWhere { inChat(chat) }
+        val diaries =
+            ChatDiaryTable
+                .select(ChatDiaryTable.platform, ChatDiaryTable.chatId, days)
+                .groupBy(ChatDiaryTable.platform, ChatDiaryTable.chatId)
+                .associate { ChatRef(it[ChatDiaryTable.platform], it[ChatDiaryTable.chatId]) to it[days] }
+
+        (logged.keys + diaries.keys).map { chat ->
+            val log = logged[chat]
+
+            RecordedChat(chat, log?.first ?: 0L, log?.second, log?.third, diaries[chat] ?: 0L)
+        }
+    }
+
+    /**
+     * Drops everything recorded for [chat]: the transcript, with what the search index and the readings of its
+     * files held, and the diary written from it. The index is merged after, so the words it held do not linger
+     * in its older segments.
+     */
+    suspend fun clear(chat: ChatRef): ClearedLog = dbTransaction {
+        val entries =
+            ChatDiaryTable.deleteWhere {
+                (ChatDiaryTable.platform eq chat.platform) and (ChatDiaryTable.chatId eq chat.id)
+            }
+
+        val lookBacks =
+            ChatDiaryLookBackTable.deleteWhere {
+                (ChatDiaryLookBackTable.platform eq chat.platform) and (ChatDiaryLookBackTable.chatId eq chat.id)
+            }
+
+        val messages = GroupLogTable.deleteWhere { inChat(chat) }
+
+        exec("INSERT INTO group_log_fts (group_log_fts) VALUES ('optimize')")
+
+        ClearedLog(messages, entries + lookBacks)
     }
 }
 
@@ -369,3 +409,15 @@ private fun ResultRow.toEntry(): GroupLogEntry =
         mediaReading = this[GroupLogTable.mediaReading],
         logId = this[GroupLogTable.id].value,
     )
+
+/** A chat with a record, as [GroupLogRepository.recordedChats] lists it. */
+data class RecordedChat(
+    val chat: ChatRef,
+    val messages: Long,
+    val firstAt: Instant?,
+    val lastAt: Instant?,
+    val diaryDays: Long,
+)
+
+/** What [GroupLogRepository.clear] removed: transcript rows, and diary entries with look-backs. */
+data class ClearedLog(val messages: Int, val diaryEntries: Int)

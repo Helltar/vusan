@@ -87,8 +87,11 @@ With the [group log](configuration.md#group-log) on, Vusan records every message
   topic, and the text before an edit. Who joined or left, what was pinned and new names of the chat
   and its topics are recorded too. Vusan's own replies are recorded; replies sent to someone's DMs
   are not.
-- **Forgetting** — nobody can erase the log from the chat: asking Vusan to forget it does nothing,
-  and `/clear` does not touch it, since the log belongs to the group, not to whoever ran the command.
+- **Forgetting** — only the bot's owner can erase it, with `/forget` in their private chat: either
+  the group's log and diary, or everything about the group, its memory and every person's
+  conversation with Vusan there included. Scheduled tasks stay. Asking Vusan to forget does
+  nothing, and `/clear` does not touch the log, since it belongs to the group, not to whoever ran
+  the command.
 
 ### Answering without a mention
 

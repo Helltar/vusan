@@ -1,5 +1,8 @@
 package com.helltar.vusan.telegram
 
+import java.time.ZoneId
+import com.helltar.vusan.telegram.callback.ForgetMenuHandler
+import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.VIDEO_NOTE_ONLY_PROMPT
 import com.helltar.vusan.agent.MENTION_ONLY_PROMPT
 import com.helltar.vusan.agent.MEDIA_ONLY_PROMPT
@@ -111,9 +114,13 @@ internal class TelegramBotRunner(
     // shared with the task menu, so what one status learns about custom emoji holds for every button
     private val icons: InterfaceIcons = InterfaceIcons(),
     private val widgets: WidgetRegistry = WidgetRegistry(),
+    // what `/forget` erases with, where a group log is kept
+    erasure: ChatErasure? = null,
 ) {
 
     private val sandbox = sandboxClient != null
+
+    private val forgetMenu = erasure?.let { ForgetMenuHandler(client, it, groupLog?.zone ?: ZoneId.systemDefault()) }
 
     private val heartbeat = Heartbeat()
 
@@ -124,8 +131,8 @@ internal class TelegramBotRunner(
 
     private val turnStop = TurnStopHandler(client, agent)
     private val ownViews = OwnViewHandler(client, taskMenu, sandboxClient)
-    private val callbacks = CallbackRouter(client, taskMenu, inlineChoices, turnStop, ownViews, turns, accessPolicy)
-    private val commands = TelegramCommands(delivery, agent, taskMenu, ownViews, sandboxClient)
+    private val callbacks = CallbackRouter(client, taskMenu, inlineChoices, turnStop, ownViews, turns, accessPolicy, forgetMenu)
+    private val commands = TelegramCommands(delivery, agent, taskMenu, ownViews, sandboxClient, forgetMenu, accessPolicy)
     private val widgetQueries = WidgetQueryHandler(client, widgets, accessPolicy, turns::dispatchWidgetRequest)
 
     private val answeredMessages = AnsweredMessages(ANSWERED_MEMORY)
@@ -191,7 +198,7 @@ internal class TelegramBotRunner(
         return scope.launch(Dispatchers.Default) {
             heartbeat.start()
 
-            client.publishCommandMenu(sandbox)
+            client.publishCommandMenu(sandbox, accessPolicy.telegramOwnerId.takeIf { forgetMenu != null })
 
             // what the last run received and never handled. it queues behind the first poll, which only
             // affects answer order: a message seen on both paths is still claimed once, by

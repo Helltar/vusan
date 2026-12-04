@@ -8,6 +8,7 @@ import org.telegram.telegrambots.meta.api.methods.commands.SetMyCommands
 import org.telegram.telegrambots.meta.api.objects.commands.BotCommand
 import org.telegram.telegrambots.meta.api.objects.commands.scope.BotCommandScopeAllGroupChats
 import org.telegram.telegrambots.meta.api.objects.commands.scope.BotCommandScopeAllPrivateChats
+import org.telegram.telegrambots.meta.api.objects.commands.scope.BotCommandScopeChat
 import org.telegram.telegrambots.meta.api.objects.commands.scope.BotCommandScopeDefault
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
@@ -20,6 +21,7 @@ internal const val TASKS_COMMAND = "tasks"
 internal const val CLEAR_COMMAND = "clear"
 internal const val STOP_COMMAND = "stop"
 internal const val SANDBOX_COMMAND = "sandbox"
+internal const val FORGET_COMMAND = "forget"
 
 /**
  * Publishes the command menu telegram shows beside the input field, one list per [Language].
@@ -28,9 +30,11 @@ internal const val SANDBOX_COMMAND = "sandbox"
  * edit lasts only until the next one.
  *
  * `/start` is left out on purpose: telegram opens a fresh chat with it anyway. `/sandbox` is listed only
- * where [sandbox] says a server is configured, which is where `TelegramCommands` answers it.
+ * where [sandbox] says a server is configured, which is where `TelegramCommands` answers it. `/forget` is the
+ * owner's alone, so it is listed only in the private chat of [ownerChatId], where it is answered; nobody else
+ * learns it exists.
  */
-internal suspend fun TelegramClient.publishCommandMenu(sandbox: Boolean) {
+internal suspend fun TelegramClient.publishCommandMenu(sandbox: Boolean, ownerChatId: Long? = null) {
     Language.entries.forEach { language ->
         val messages = Messages.of(language)
 
@@ -51,11 +55,12 @@ internal suspend fun TelegramClient.publishCommandMenu(sandbox: Boolean) {
         val ephemeral = commands(::ephemeralCommand)
 
         // a private chat reads its own scope before the default, a group its own; the default covers
-        // everything else
-        listOf(
+        // everything else, and one chat's own list comes before all of them
+        listOfNotNull(
             BotCommandScopeAllPrivateChats() to plain,
             BotCommandScopeAllGroupChats() to ephemeral,
             BotCommandScopeDefault() to plain,
+            ownerChatId?.let { BotCommandScopeChat(it.toString()) to plain + BotCommand(FORGET_COMMAND, messages.forgetCommandDescription) },
         ).forEach { (scope, list) ->
             runCatching {
                 api { executeAsync(SetMyCommands.builder().commands(list).scope(scope).languageCode(languageCode).build()) }

@@ -38,6 +38,8 @@ class AgentFactory(
     // on reads as a live capability
     private val images: Boolean = false,
     private val videos: Boolean = false,
+    // whether a group log is kept, which is where `/forget` exists
+    private val groupLog: Boolean = false,
     // model calls per turn, the last reserved for landing a long turn
     private val maxModelCalls: Int,
     private val contextWindowPolicy: ContextWindowPolicy = ContextWindowPolicy(model),
@@ -62,7 +64,7 @@ class AgentFactory(
     // and the budget must weigh the finished prompt.
     fun prepare(toolCatalog: ToolCatalog, currentTurn: String): AgentPromptPreparation {
         val systemPrompt =
-            systemPromptFor(personality ?: DEFAULT_PERSONALITY, model.id, botUsernames, botDisplayName, sandbox, images, videos)
+            systemPromptFor(personality ?: DEFAULT_PERSONALITY, model.id, botUsernames, botDisplayName, sandbox, images, videos, groupLog)
 
         return AgentPromptPreparation(
             toolCatalog = toolCatalog,

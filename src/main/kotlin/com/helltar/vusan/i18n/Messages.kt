@@ -1,5 +1,6 @@
 package com.helltar.vusan.i18n
 
+import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.ToolActivity
 import kotlin.time.Duration
 
@@ -57,12 +58,32 @@ interface Messages {
     val ownViewFailedAlert: String
 
     /**
+     * `/forget`, the owner's alone and only in the private chat: a group picked from those with a record, then
+     * how much of it, then a confirmation. Plain text, since a group's title goes in as written.
+     */
+    val forgetCommandDescription: String
+    val forgetMenuTitle: String
+    val forgetMenuEmpty: String
+    val forgetLogButton: String
+    val forgetEverythingButton: String
+    val forgetConfirmButton: String
+    val forgetCancelButton: String
+    val forgetCancelledReply: String
+    val forgetUnavailableAlert: String
+
+    /**
      * A reply to one of the bot's ephemeral answers, visible to the two of them only: the bot answers in the
      * open.
      */
     val ephemeralChatReply: String
 
     val taskRecurrenceOnce: String
+
+    fun forgetChatSummary(title: String, messages: Long, from: String?, to: String?, diaryDays: Long): String
+
+    fun forgetConfirmation(title: String, everything: Boolean): String
+
+    fun forgetDone(title: String, erased: ChatErasure.Erased): String
 
     fun voiceTooLongReply(durationSeconds: Long, maxSeconds: Long): String
 

@@ -88,6 +88,7 @@ internal fun exportPrompt(options: PromptExportOptions): JsonObject {
             sandbox = options.sandbox,
             images = options.images,
             videos = options.videos,
+            groupLog = true,
         )
 
     val catalog = catalogFactory(options).buildCatalog(exportContext(options), BotOutbox(), TurnToolBudget(0), TurnShelf())

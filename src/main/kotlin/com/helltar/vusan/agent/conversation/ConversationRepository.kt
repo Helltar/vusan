@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
 import java.time.Instant
 import java.util.UUID
@@ -258,6 +259,31 @@ class ConversationRepository {
         }
     }
 
+    /**
+     * [clear] for every person's conversation in [chat] at once: their exchanges there and their recaps go,
+     * and each revision counts the wipe. Answers how many messages went, and from how many people.
+     */
+    suspend fun clearChat(chat: ChatRef): ClearedConversations = dbTransaction {
+        val inChat = (ConversationMessagesTable.platform eq chat.platform) and (ConversationMessagesTable.chatId eq chat.id)
+
+        val people =
+            ConversationMessagesTable
+                .select(ConversationMessagesTable.userId)
+                .where { inChat }
+                .withDistinct()
+                .count()
+
+        val messages = ConversationMessagesTable.deleteWhere { inChat }
+
+        ConversationsTable.update({ (ConversationsTable.platform eq chat.platform) and (ConversationsTable.chatId eq chat.id) }) {
+            it[ConversationsTable.revision] = ConversationsTable.revision + 1L
+            it[ConversationsTable.summary] = null
+            it[ConversationsTable.summarizedThroughMessageId] = 0L
+        }
+
+        ClearedConversations(messages, people)
+    }
+
     private fun loadRows(scope: ConversationScope): List<StoredRow> =
         ConversationMessagesTable
             .selectAll()
@@ -334,3 +360,6 @@ private fun List<StoredRow>.toInteractions(): List<ConversationInteraction> =
             )
         }
         .sortedBy { it.lastMessageId }
+
+/** What [ConversationRepository.clearChat] removed. */
+data class ClearedConversations(val messages: Int, val people: Long)

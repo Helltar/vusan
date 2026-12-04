@@ -359,8 +359,10 @@ recorded. The record is kept for good: nothing expires and there is no limit on 
   only the way to fetch it again from Telegram: it is opened, transcribed or looked at only when
   someone asks about it, and what that found is kept beside it. Also who joined or left, what was
   pinned, and the chat's and its topics' new names.
-- **Forgetting** — nobody can erase it from the chat: asking the agent to forget it does nothing,
-  and `/clear` does not touch it. Turning the log off stops recording without deleting what is there.
+- **Forgetting** — only `OWNER_ID` can erase it, with `/forget` in the private chat: a group's log
+  and diary, or everything about it. Deleted rows are overwritten in the database file, but copies
+  of it made earlier keep them. Asking the agent does nothing, and `/clear` does not touch it.
+  Turning the log off stops recording without deleting what is there.
 
 ## Answering without a mention
 

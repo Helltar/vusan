@@ -1,5 +1,6 @@
 package com.helltar.vusan.i18n
 
+import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.ToolActivity
 import com.helltar.vusan.common.escapeHtml
 import kotlin.time.Duration
@@ -79,10 +80,43 @@ internal object EnglishMessages : Messages {
 
     override val ownViewFailedAlert = "Couldn't show it to you — try again."
 
+    override val forgetCommandDescription = "Forget a group"
+    override val forgetMenuTitle = "Which group should I forget?"
+    override val forgetMenuEmpty = "I have no record of any group."
+    override val forgetLogButton = "Log and diary"
+    override val forgetEverythingButton = "Everything about the group"
+    override val forgetConfirmButton = "Yes, forget"
+    override val forgetCancelButton = "Cancel"
+    override val forgetCancelledReply = "Nothing was forgotten."
+    override val forgetUnavailableAlert = "This menu is out of date — send /forget again."
+
     override val ephemeralChatReply =
         "Only the two of us can see this, and I answer in the open. Write me a regular message"
 
     override val taskRecurrenceOnce = "once"
+
+    override fun forgetChatSummary(title: String, messages: Long, from: String?, to: String?, diaryDays: Long): String =
+        buildString {
+            append("«$title»: $messages messages")
+            if (from != null && to != null) append(", from $from to $to")
+            append(", a diary of $diaryDays days.\n\n")
+            append("Log and diary: every message, the search over them, what was read from their files, and the diary.\n")
+            append("Everything: also what I remember about the group and each person's conversation with me there.\n\n")
+            append("Scheduled tasks stay either way.")
+        }
+
+    override fun forgetConfirmation(title: String, everything: Boolean): String =
+        if (everything) "Forget everything about «$title»? This cannot be undone." else "Forget the log and diary of «$title»? This cannot be undone."
+
+    override fun forgetDone(title: String, erased: ChatErasure.Erased): String =
+        buildString {
+            append("Forgot «$title»: ${erased.messages} messages and ${erased.diaryEntries} diary entries")
+            if (erased.memories > 0 || erased.conversationMessages > 0) {
+                append(", ${erased.memories} memories and ${erased.conversationMessages} messages of conversations with ${erased.people} people")
+            }
+            append(".\n\n")
+            append("Copies of the database made earlier still hold it, and what was already sent to the model stays with its provider.")
+        }
 
     override fun voiceTooLongReply(durationSeconds: Long, maxSeconds: Long): String =
         "That voice message is ${durationSeconds}s, I listen up to ${maxSeconds}s. Send a shorter one or type it"

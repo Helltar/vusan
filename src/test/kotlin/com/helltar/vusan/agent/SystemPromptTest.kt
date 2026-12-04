@@ -126,6 +126,14 @@ class SystemPromptTest {
         assertContains(without, "current turn.\n- These commands bypass you")
     }
 
+    @Test
+    fun `the forget command is named only where a group log is kept`() {
+        val line = "- `/forget` is the owner's alone"
+
+        assertContains(systemPromptFor("Custom personality", MODEL_ID, groupLog = true), line)
+        assertFalse(line in systemPromptFor("Custom personality", MODEL_ID))
+    }
+
     // said outright: a model told only to format in html answered in markdown fences with a bare `<`, which
     // the parse mode refuses
     @Test

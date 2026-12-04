@@ -1,7 +1,7 @@
 # Commands and buttons
 
-Flows that bypass the model or come back from a pressed button: `/tasks`, `/stop`, `/clear`, `/sandbox` and the agent's own
-inline choices. Part of the [architecture index](../architecture.md).
+Flows that bypass the model or come back from a pressed button: `/tasks`, `/stop`, `/clear`, `/sandbox`, `/forget` and the
+agent's own inline choices. Part of the [architecture index](../architecture.md).
 
 - **Task menu** — `/tasks` bypasses the LLM and asks `TaskMenuHandler` to render the caller's enabled tasks. Private
   chats show all of that user's tasks; a task is marked only when it writes somewhere other than the chat showing the
@@ -51,6 +51,18 @@ inline choices. Part of the [architecture index](../architecture.md).
   choices created before it. The command goes through `AgentRunner.clearConversation` so it waits for the
   conversation's turn lock; a turn already running would otherwise persist itself after the wipe. The persisted
   semantic recap is deleted with the raw transcript.
+- **Forgetting a group** — `/forget` is the owner's alone (`AccessPolicy.isOwner`) and only in their private chat; it
+  exists where a group log is kept. The command menu lists it only in that chat (`BotCommandScopeChat` for the owner's
+  id), and from anyone else, or from a group, it is logged and answered with nothing. `callback/ForgetMenuHandler.kt`
+  sends one message and edits it through three steps — the groups with a record (`GroupLogRepository.recordedChats`,
+  a diary without messages included, titles read with `getChat` or the id where the bot is gone), how much to forget,
+  a confirmation — carrying the state in the button data (`forget:pick:<id>`, `forget:all:<id>`, `forget:yes-all:<id>`),
+  so a restart loses nothing. `CallbackRouter` checks the owner and the private chat on every press, and every press
+  is answered once. `ChatErasure` does the work: the log with its index and readings and the diary, or with
+  everything also the group's memory and every person's conversation there (`ConversationRepository.clearChat`,
+  revisions counted up as `/clear` does); the kept requests of the chat go (`AgentRunner.forgetSentRequestsIn`), and
+  scheduled tasks stay. The rows go with `secure_delete` on every connection, the index is merged, and
+  `Db.checkpoint` empties the WAL, so the file holds nothing of it; copies elsewhere do, which the report says.
 - **Sandbox at a glance** — `/sandbox` bypasses the LLM and answers with the caller's own sandbox as the server
   reports it: whether it is running and how many of their commands still are, the day its files go unless it is used
   first, its snapshots with their notes, and their published site with its term. `SandboxClient.overviewReply` in

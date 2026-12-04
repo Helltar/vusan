@@ -3,6 +3,8 @@ package com.helltar.vusan.telegram
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.telegram.callback.ForgetMenuHandler
 import com.helltar.vusan.telegram.callback.OwnView
 import com.helltar.vusan.telegram.callback.OwnViewHandler
 import com.helltar.vusan.telegram.callback.TaskMenuHandler
@@ -28,8 +30,8 @@ import org.telegram.telegrambots.meta.api.objects.ephemeral.EphemeralMessagePara
 import org.telegram.telegrambots.meta.api.objects.message.Message
 
 /**
- * The slash commands that skip the agent loop: `/start`, `/tasks`, `/clear`, `/stop` and, where a sandbox
- * server is configured, `/sandbox`. The runner hands over a message already accepted (allowlisted, addressed,
+ * The slash commands that skip the agent loop: `/start`, `/tasks`, `/clear`, `/stop`, where a sandbox server
+ * is configured `/sandbox`, and where a group log is kept `/forget`, the owner's alone. The runner hands over a message already accepted (allowlisted, addressed,
  * claimed), so this only does what the command says.
  *
  * The source of truth for which commands exist: the menu [publishCommandMenu] writes and the system prompt's
@@ -43,9 +45,12 @@ internal class TelegramCommands(
     // null where no sandbox server is configured: `/sandbox` is then no command at all, and reaches the agent
     // as any other text
     private val sandbox: SandboxClient? = null,
+    // null where no group log is kept: there is nothing for `/forget` to forget
+    private val forgetMenu: ForgetMenuHandler? = null,
+    private val accessPolicy: AccessPolicy = AccessPolicy(),
 ) {
 
-    private val names = NAMES + listOfNotNull(SANDBOX_COMMAND.takeIf { sandbox != null })
+    private val names = NAMES + listOfNotNull(SANDBOX_COMMAND.takeIf { sandbox != null }, FORGET_COMMAND.takeIf { forgetMenu != null })
 
     /** Whether [command] is one of these and for this bot: `/stop@other_bot` in a group is not. */
     fun recognizes(command: BotCommand, profile: BotProfile): Boolean =
@@ -66,7 +71,20 @@ internal class TelegramCommands(
             CLEAR_COMMAND -> clear(message)
             STOP_COMMAND -> stop(message)
             SANDBOX_COMMAND -> sandbox?.let { sendSandboxOverview(it, message) }
+            FORGET_COMMAND -> forgetMenu?.let { forget(it, message) }
         }
+    }
+
+    // anyone else gets no answer at all, so the command does not even show that it exists
+    private suspend fun forget(menu: ForgetMenuHandler, message: Message) {
+        val sender = message.senderIdOrNull()
+
+        if (!message.isPrivateChat || sender == null || !accessPolicy.isOwner(telegramUser(sender))) {
+            log.warn { "ignored /forget from someone other than the owner in private: chat=[${message.chatIdLong}] user=[$sender]" }
+            return
+        }
+
+        menu.sendMenu(message.chatIdLong, Messages.of(message.language))
     }
 
     private suspend fun sendTaskMenu(message: Message) {
