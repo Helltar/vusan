@@ -1,6 +1,7 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramPollsTable
 import com.helltar.vusan.outbox.BotOutput
@@ -65,7 +66,7 @@ class PollRegistry(private val retention: Duration = DEFAULT_RETENTION) {
 
     suspend fun find(pollId: String): SentPoll? =
         runCatching {
-            dbTransaction {
+            dbRead {
                 TelegramPollsTable
                     .select(TelegramPollsTable.chatId, TelegramPollsTable.optionList, TelegramPollsTable.correctOptionIndex)
                     .where { TelegramPollsTable.pollId eq pollId }

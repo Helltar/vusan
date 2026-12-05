@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent.conversation
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ConversationMessagesTable
 import com.helltar.vusan.infra.tables.ConversationsTable
@@ -60,7 +61,7 @@ data class ConversationStats(
  */
 class ConversationRepository {
 
-    suspend fun load(scope: ConversationScope): ConversationSnapshot = dbTransaction {
+    suspend fun load(scope: ConversationScope): ConversationSnapshot = dbRead {
         val summary = loadSummary(scope)
         val rows = loadRows(scope)
         val allInteractions = rows.toInteractions()
@@ -194,7 +195,7 @@ class ConversationRepository {
         maxConversations: Int,
     ): Int {
         val expired =
-            dbTransaction {
+            dbRead {
                 ConversationMessagesTable
                     .select(
                         ConversationMessagesTable.platform,
@@ -219,7 +220,7 @@ class ConversationRepository {
 
     // the last exchange with this user in this chat. rows are inserted in order, so the newest id has the
     // newest time. the current turn is stored after the run, so during a turn this is the previous exchange.
-    suspend fun lastInteractionAt(scope: ConversationScope): Instant? = dbTransaction {
+    suspend fun lastInteractionAt(scope: ConversationScope): Instant? = dbRead {
         ConversationMessagesTable
             .select(ConversationMessagesTable.createdAt)
             .where { conversationIs(scope) }
@@ -229,7 +230,7 @@ class ConversationRepository {
             ?.get(ConversationMessagesTable.createdAt)
     }
 
-    suspend fun revision(scope: ConversationScope): Long = dbTransaction {
+    suspend fun revision(scope: ConversationScope): Long = dbRead {
         ConversationsTable
             .select(ConversationsTable.revision)
             .where { conversationRowIs(scope) }

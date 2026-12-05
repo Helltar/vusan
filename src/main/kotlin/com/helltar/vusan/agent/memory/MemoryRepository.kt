@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent.memory
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.MemoryTable
 import com.helltar.vusan.request.ChatRef
@@ -21,7 +22,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
  */
 class MemoryRepository(private val maxEntriesPerScope: Int = MAX_ENTRIES_PER_SCOPE) {
 
-    suspend fun load(owner: MemoryOwner): List<MemoryEntry> = dbTransaction {
+    suspend fun load(owner: MemoryOwner): List<MemoryEntry> = dbRead {
         MemoryTable
             .selectAll()
             .where { ownedBy(owner) }

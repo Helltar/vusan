@@ -7,6 +7,7 @@ heartbeat = "0.1.0"
 lombok = "1.18.48"
 dotenv = "6.5.1"
 sqlite-jdbc = "3.54.1.0"
+hikaricp = "7.1.0"
 jsoup = "1.24.1"
 twelvemonkeys = "3.15.3"
 kotlin-logging = "8.0.7"
@@ -24,6 +25,7 @@ heartbeat = { module = "com.helltar:heartbeat", version.ref = "heartbeat" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 dotenv-kotlin = { module = "io.github.cdimascio:dotenv-kotlin", version.ref = "dotenv" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
+hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
 exposed-java-time = { module = "org.jetbrains.exposed:exposed-java-time", version.ref = "exposed" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

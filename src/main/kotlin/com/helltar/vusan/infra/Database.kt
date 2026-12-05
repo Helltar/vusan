@@ -1,6 +1,8 @@
 package com.helltar.vusan.infra
 
 import com.helltar.vusan.config.AppConfig
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -29,25 +31,40 @@ private data class DbConnectionSpec(val url: String, val absolutePath: Path) {
     }
 }
 
+/**
+ * The one way into the SQLite file: [dbTransaction] for anything that writes, [dbRead] for what only reads.
+ *
+ * SQLite takes one writer at a time, and its own wait for the write lock is a retry loop with growing
+ * sleeps, not a queue: under a burst of writers one of them can lose every round until `busy_timeout`
+ * runs out. So writers queue here instead, in a fair [Mutex], on a single pooled connection that opens each
+ * transaction with `BEGIN IMMEDIATE`; SQLite never sees two writers from this process. Readers do not take
+ * part: in WAL mode they read their own snapshot beside the writer, on a pool of connections that refuse
+ * to write (`query_only`), so a write sent the wrong way fails loudly instead of slipping past the queue.
+ *
+ * The pools keep their connections open. Without that every transaction opened the file afresh, and
+ * whichever closed last folded the WAL back and deleted it under an exclusive lock, again and again.
+ */
 object Db {
     private const val SCHEMA_LABEL = "schema version ${Schema.VERSION}"
+    private const val READERS = 4
+    private const val BUSY_TIMEOUT_MILLIS = 5_000
 
     private val log = KotlinLogging.logger {}
     private val connectMutex = Mutex()
-    private var database: Database? = null
-    private var connectionSpec: DbConnectionSpec? = null
+    private val writeMutex = Mutex()
+
+    @Volatile
+    private var connected: Connected? = null
 
     suspend fun connect(config: AppConfig) {
         val requestedSpec = DbConnectionSpec.fromConfig(config)
 
         connectMutex.withLock {
-            val currentDatabase = database
+            val current = connected
 
-            if (currentDatabase != null) {
-                val currentSpec = checkNotNull(connectionSpec)
-
-                check(currentSpec == requestedSpec) {
-                    "Database is already connected to ${currentSpec.absolutePath}, " +
+            if (current != null) {
+                check(current.spec == requestedSpec) {
+                    "Database is already connected to ${current.spec.absolutePath}, " +
                             "refusing reconnect to ${requestedSpec.absolutePath}"
                 }
 
@@ -56,27 +73,18 @@ object Db {
 
             requestedSpec.absolutePath.parent?.createDirectories()
 
-            val newDatabase = Database.connect(
-                url = requestedSpec.url,
-                setupConnection = { connection ->
-                    connection.createStatement().use { stmt ->
-                        // WAL lets readers and writers proceed concurrently and sticks once set (it lives in
-                        // the file header). busy_timeout makes writers wait instead of failing on contention.
-                        // synchronous=NORMAL trims fsyncs without losing committed transactions in WAL mode.
-                        stmt.execute("PRAGMA journal_mode=WAL")
-                        stmt.execute("PRAGMA busy_timeout=5000")
-                        stmt.execute("PRAGMA synchronous=NORMAL")
-                        // a deleted row is overwritten with zeros rather than left in a free page, so what the
-                        // owner had forgotten cannot be read back out of the file
-                        stmt.execute("PRAGMA secure_delete=ON")
-                    }
-                },
-            )
+            val writerPool = pool(requestedSpec, name = "db-writer", size = 1, writes = true)
 
-            suspendTransaction(newDatabase) { prepareSchema(requestedSpec.absolutePath) }
+            val opened =
+                runCatching {
+                    // readers open only once the schema is in place, so none can read a half-moved database
+                    val writer = Database.connect(writerPool)
+                    withContext(Dispatchers.IO) { suspendTransaction(writer) { prepareSchema(requestedSpec.absolutePath) } }
+                    val readerPool = pool(requestedSpec, name = "db-reader", size = READERS, writes = false)
+                    Connected(requestedSpec, writerPool, readerPool, writer, Database.connect(readerPool))
+                }.onFailure { writerPool.close() }.getOrThrow()
 
-            database = newDatabase
-            connectionSpec = requestedSpec
+            connected = opened
         }
     }
 
@@ -165,17 +173,20 @@ object Db {
 
     /**
      * Folds the write-ahead log into the database and empties it, after an erasure: until then the WAL still
-     * holds the pages as they were before the delete. Its own connection, as a checkpoint cannot run in a
-     * transaction; a reader still in the WAL leaves part of it for the next checkpoint, which is logged.
+     * holds the pages as they were before the delete. In the writers' queue, on the writer's connection
+     * outside a transaction, as a checkpoint cannot run in one; a reader still in the WAL leaves part of it
+     * for the next checkpoint, which is logged.
      */
     suspend fun checkpoint() {
-        val spec = connectMutex.withLock { checkNotNull(connectionSpec) { "Database is not connected" } }
+        val current = checkNotNull(connected) { "Database is not connected" }
 
-        withContext(Dispatchers.IO) {
-            DriverManager.getConnection(spec.url).use { connection ->
-                connection.createStatement().use { statement ->
-                    statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { rows ->
-                        if (rows.next() && rows.getInt(1) != 0) log.warn { "the WAL checkpoint after an erasure was blocked by a reader" }
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                current.writerPool.connection.use { connection ->
+                    connection.createStatement().use { statement ->
+                        statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { rows ->
+                            if (rows.next() && rows.getInt(1) != 0) log.warn { "the WAL checkpoint after an erasure was blocked by a reader" }
+                        }
                     }
                 }
             }
@@ -184,18 +195,66 @@ object Db {
 
     suspend fun disconnect() {
         connectMutex.withLock {
-            val currentDatabase = database ?: return
-            TransactionManager.closeAndUnregister(currentDatabase)
-            database = null
-            connectionSpec = null
+            val current = connected ?: return
+            connected = null
+            TransactionManager.closeAndUnregister(current.reader)
+            TransactionManager.closeAndUnregister(current.writer)
+            current.readerPool.close()
+            current.writerPool.close()
         }
     }
 
-    // exposed's JDBC suspendTransaction runs blocking driver calls on the caller's dispatcher; IO keeps a
-    // contended write (busy_timeout up to 5s) from stalling the polling or agent coroutines.
-    suspend fun <T> dbTransaction(block: suspend JdbcTransaction.() -> T): T {
-        val currentDatabase = checkNotNull(database) { "Database is not connected" }
+    /**
+     * Runs [block] as a write transaction, after every write queued before it. The block cannot suspend, so
+     * the queue is never held across a network call or a nested transaction.
+     */
+    suspend fun <T> dbTransaction(block: JdbcTransaction.() -> T): T {
+        val current = checkNotNull(connected) { "Database is not connected" }
 
-        return withContext(Dispatchers.IO) { suspendTransaction(currentDatabase) { block() } }
+        return writeMutex.withLock {
+            withContext(Dispatchers.IO) { suspendTransaction(current.writer) { block() } }
+        }
     }
+
+    /**
+     * Runs [block] as a read transaction beside any write, seeing what was committed when it began. A write
+     * in it fails: the connection is `query_only`.
+     */
+    suspend fun <T> dbRead(block: JdbcTransaction.() -> T): T {
+        val current = checkNotNull(connected) { "Database is not connected" }
+
+        // exposed's JDBC suspendTransaction runs blocking driver calls on the caller's dispatcher
+        return withContext(Dispatchers.IO) { suspendTransaction(current.reader) { block() } }
+    }
+
+    // the pragmas are driver properties, applied once when a connection opens. synchronous=NORMAL trims
+    // fsyncs without losing a committed transaction in WAL mode. secure_delete zeroes a deleted row rather
+    // than leaving it in a free page, so what the owner had forgotten cannot be read back out of the file.
+    // busy_timeout is left only for other processes, such as a backup reading the file.
+    private fun pool(spec: DbConnectionSpec, name: String, size: Int, writes: Boolean): HikariDataSource =
+        HikariDataSource(
+            HikariConfig().apply {
+                poolName = name
+                jdbcUrl = spec.url
+                maximumPoolSize = size
+                addDataSourceProperty("journal_mode", "WAL")
+                addDataSourceProperty("synchronous", "NORMAL")
+                addDataSourceProperty("busy_timeout", BUSY_TIMEOUT_MILLIS.toString())
+                addDataSourceProperty("secure_delete", "true")
+
+                if (writes) {
+                    addDataSourceProperty("transaction_mode", "IMMEDIATE")
+                } else {
+                    connectionInitSql = "PRAGMA query_only = ON"
+                }
+            },
+        )
+
+    private class Connected(
+        val spec: DbConnectionSpec,
+        val writerPool: HikariDataSource,
+        val readerPool: HikariDataSource,
+        val writer: Database,
+        val reader: Database,
+    )
 }

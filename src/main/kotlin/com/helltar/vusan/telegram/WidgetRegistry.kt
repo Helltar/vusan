@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramWidgetVotesTable
 import com.helltar.vusan.infra.tables.TelegramWidgetsTable
@@ -97,13 +98,13 @@ class WidgetRegistry(private val retention: Duration = DEFAULT_RETENTION) {
         }
     }
 
-    suspend fun find(chatId: Long, messageId: Int): WidgetRecord? = dbTransaction { row(chatId, messageId) }
+    suspend fun find(chatId: Long, messageId: Int): WidgetRecord? = dbRead { row(chatId, messageId) }
 
     /** The first message that showed shared widget [widgetId], which holds its votes and counts. */
-    suspend fun origin(widgetId: String): WidgetRecord? = dbTransaction { originRow(widgetId) }
+    suspend fun origin(widgetId: String): WidgetRecord? = dbRead { originRow(widgetId) }
 
     /** This chat's latest widgets, newest first; in a forum, the topic's. */
-    suspend fun recent(chatId: Long, threadId: Int?, limit: Int): List<WidgetRecord> = dbTransaction {
+    suspend fun recent(chatId: Long, threadId: Int?, limit: Int): List<WidgetRecord> = dbRead {
         TelegramWidgetsTable.selectAll()
             .where {
                 val inChat = TelegramWidgetsTable.chatId eq chatId

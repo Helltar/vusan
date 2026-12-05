@@ -116,15 +116,15 @@ style:
   # properties and initializer blocks, secondary constructors, methods, the companion object last
   ClassOrdering:
     active: true
-  # the database is reached through Db.dbTransaction alone
+  # the database is reached through Db.dbTransaction and Db.dbRead alone
   ForbiddenImport:
     active: true
     excludes: ['**/infra/Database.kt']
     forbiddenImports:
       - value: 'org.jetbrains.exposed.v1.jdbc.transactions.transaction'
-        reason: 'Use Db.dbTransaction from infra/Database.kt.'
+        reason: 'Use Db.dbTransaction or Db.dbRead from infra/Database.kt.'
       - value: 'org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction'
-        reason: 'Use Db.dbTransaction from infra/Database.kt.'
+        reason: 'Use Db.dbTransaction or Db.dbRead from infra/Database.kt.'
   CollapsibleIfStatements:
     active: true
   DataClassShouldBeImmutable:

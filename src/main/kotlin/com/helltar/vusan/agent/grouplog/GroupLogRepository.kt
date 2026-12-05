@@ -1,6 +1,7 @@
 package com.helltar.vusan.agent.grouplog
 
 import com.helltar.vusan.common.limitTo
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
@@ -108,8 +109,8 @@ class GroupLogRepository(
     }
 
     /** How many rows [filter] covers, or only those past [beyond] in its direction; exact whatever a page shows. */
-    suspend fun count(filter: LogFilter, beyond: LogCursor? = null): Long = dbTransaction {
-        val bound = beyond?.let { boundOf(it, filter.chat) ?: return@dbTransaction 0L }
+    suspend fun count(filter: LogFilter, beyond: LogCursor? = null): Long = dbRead {
+        val bound = beyond?.let { boundOf(it, filter.chat) ?: return@dbRead 0L }
 
         GroupLogTable
             .select(GroupLogTable.id)
@@ -126,9 +127,9 @@ class GroupLogRepository(
         limit: Int,
         cursor: LogCursor? = null,
         fromOldest: Boolean = false,
-    ): List<GroupLogEntry> = dbTransaction {
+    ): List<GroupLogEntry> = dbRead {
         val ascending = cursor?.newer ?: fromOldest
-        val bound = cursor?.let { boundOf(it, filter.chat) ?: return@dbTransaction emptyList() }
+        val bound = cursor?.let { boundOf(it, filter.chat) ?: return@dbRead emptyList() }
         val order = if (ascending) SortOrder.ASC else SortOrder.DESC
 
         val rows =
@@ -155,7 +156,7 @@ class GroupLogRepository(
     }
 
     /** The row of [chat] that recorded message [messageId], if the log has it. */
-    suspend fun findMessage(chat: ChatRef, messageId: String): GroupLogEntry? = dbTransaction {
+    suspend fun findMessage(chat: ChatRef, messageId: String): GroupLogEntry? = dbRead {
         GroupLogTable
             .selectAll()
             .where { inChat(chat) and (GroupLogTable.messageId eq messageId) }
@@ -184,7 +185,7 @@ class GroupLogRepository(
     suspend fun topicNames(chat: ChatRef, threadIds: Set<String>): Map<String, String> {
         if (threadIds.isEmpty()) return emptyMap()
 
-        return dbTransaction {
+        return dbRead {
             GroupLogTable
                 .select(GroupLogTable.threadId, GroupLogTable.text)
                 .where {
@@ -225,7 +226,7 @@ class GroupLogRepository(
         limit: Int,
         since: Instant,
         excludeMessageId: String? = null,
-    ): List<GroupLogEntry> = dbTransaction {
+    ): List<GroupLogEntry> = dbRead {
         GroupLogTable
             .selectAll()
             .where {
@@ -246,7 +247,7 @@ class GroupLogRepository(
     }
 
     /** The chats people wrote in between [from] and [to]; the bot's own lines do not count. */
-    suspend fun activeChats(from: Instant, to: Instant): List<ChatRef> = dbTransaction {
+    suspend fun activeChats(from: Instant, to: Instant): List<ChatRef> = dbRead {
         GroupLogTable
             .select(GroupLogTable.platform, GroupLogTable.chatId)
             .where {
@@ -262,7 +263,7 @@ class GroupLogRepository(
      * Who wrote in [chat] since [since], how much and when last. Senders without an id of their own (an
      * anonymous admin, a linked channel) are left out, as they are not one person.
      */
-    suspend fun authorActivity(chat: ChatRef, since: Instant): List<AuthorActivity> = dbTransaction {
+    suspend fun authorActivity(chat: ChatRef, since: Instant): List<AuthorActivity> = dbRead {
         val messages = GroupLogTable.id.count()
         val lastSeenAt = GroupLogTable.sentAt.max()
         val username = GroupLogTable.senderUsername.max()
@@ -291,7 +292,7 @@ class GroupLogRepository(
      * Every chat with a record: its messages, when they run from and to, and the days its diary covers. A chat
      * whose messages went under the retention there once was can have a diary and no messages.
      */
-    suspend fun recordedChats(): List<RecordedChat> = dbTransaction {
+    suspend fun recordedChats(): List<RecordedChat> = dbRead {
         val messages = GroupLogTable.id.count()
         val first = GroupLogTable.sentAt.min()
         val last = GroupLogTable.sentAt.max()

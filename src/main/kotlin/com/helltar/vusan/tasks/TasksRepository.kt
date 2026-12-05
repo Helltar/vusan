@@ -2,6 +2,7 @@ package com.helltar.vusan.tasks
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ScheduledTasksTable
 import com.helltar.vusan.request.ChatRef
@@ -41,7 +42,7 @@ class TasksRepository {
 
     // user tasks and the bot's own follow-ups have separate limits, so the bot never eats the user's quota.
     // [selfInitiated] null counts both, the task menu's total.
-    suspend fun countForUser(owner: UserRef, selfInitiated: Boolean? = null): Int = dbTransaction {
+    suspend fun countForUser(owner: UserRef, selfInitiated: Boolean? = null): Int = dbRead {
         var condition = ownedBy(owner)
 
         selfInitiated?.let { condition = condition and (ScheduledTasksTable.selfInitiated eq it) }
@@ -49,7 +50,7 @@ class TasksRepository {
         ScheduledTasksTable.selectAll().where { condition }.count().toInt()
     }
 
-    suspend fun listForUser(owner: UserRef, chat: ChatRef? = null): List<ScheduledTask> = dbTransaction {
+    suspend fun listForUser(owner: UserRef, chat: ChatRef? = null): List<ScheduledTask> = dbRead {
         ScheduledTasksTable
             .selectAll()
             .where { taskCondition(owner, chat = chat) }
@@ -57,7 +58,7 @@ class TasksRepository {
             .map { it.toScheduledTask() }
     }
 
-    suspend fun findDue(now: Instant): List<ScheduledTask> = dbTransaction {
+    suspend fun findDue(now: Instant): List<ScheduledTask> = dbRead {
         ScheduledTasksTable
             .selectAll()
             .where { dueCondition(now) }
@@ -69,7 +70,7 @@ class TasksRepository {
      * One task as it stands, only while still due. A tick reads all due tasks at once and fires them in
      * sequence, so an owner can still pause, retime or delete a task waiting behind a long fire.
      */
-    suspend fun findDue(id: Long, now: Instant): ScheduledTask? = dbTransaction {
+    suspend fun findDue(id: Long, now: Instant): ScheduledTask? = dbRead {
         ScheduledTasksTable
             .selectAll()
             .where { (ScheduledTasksTable.id eq id) and dueCondition(now) }
@@ -77,7 +78,7 @@ class TasksRepository {
             ?.dueTaskOrNull()
     }
 
-    suspend fun findForUser(owner: UserRef, id: Long, chat: ChatRef? = null): ScheduledTask? = dbTransaction {
+    suspend fun findForUser(owner: UserRef, id: Long, chat: ChatRef? = null): ScheduledTask? = dbRead {
         ScheduledTasksTable
             .selectAll()
             .where { taskCondition(owner, id, chat) }

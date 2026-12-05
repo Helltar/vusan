@@ -19,7 +19,8 @@ searching broadly. Prefer clean removals over compatibility shims.
   type-aware `detektMain` and `detektTest` stay out of the build while their
   findings here are mostly false. Through ktlint it enforces several rules below
   (member order, call-site trailing commas, single blank lines,
-  `Db.dbTransaction`); `./gradlew detekt --auto-correct` fixes what ktlint can.
+  `Db.dbTransaction` and `Db.dbRead`); `./gradlew detekt --auto-correct` fixes
+  what ktlint can.
 - Before finishing code changes, run `./gradlew test` and `./gradlew detekt`
   unless the change is docs-only or the user says not to.
 - If a check cannot run, report the exact command and blocker. Gradle
@@ -52,9 +53,12 @@ Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture
   `BotOutbox.useDirectMessages()` affects later enqueues only, and reactions are
   never redirected to DMs.
 - `Db.connect(config)` in [`infra/Database.kt`](src/main/kotlin/com/helltar/vusan/infra/Database.kt)
-  is the only DB initialization and `Db.dbTransaction { ... }` the only access;
-  never call Exposed `transaction {}` or `suspendTransaction(...)` outside that
-  file. A schema change is a table edit, a raised `Schema.VERSION` in
+  is the only DB initialization, and `Db.dbTransaction { ... }` for anything that
+  writes and `Db.dbRead { ... }` for what only reads are the only access; never
+  call Exposed `transaction {}` or `suspendTransaction(...)` outside that file.
+  Writes queue one at a time, so a block never suspends and does no network or
+  other slow work; a write sent through `dbRead` fails. A schema change is a
+  table edit, a raised `Schema.VERSION` in
   [`infra/Schema.kt`](src/main/kotlin/com/helltar/vusan/infra/Schema.kt) and a plain
   SQL step in `Schema.steps`, frozen once released; `DatabaseMigrationTest`
   proves the steps land on what a fresh database gets.

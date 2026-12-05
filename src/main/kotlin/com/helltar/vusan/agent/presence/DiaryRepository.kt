@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent.presence
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
@@ -47,7 +48,7 @@ data class DiaryLookBack(val span: DiarySpan, val content: String)
  */
 class DiaryRepository {
 
-    suspend fun has(chat: ChatRef, day: LocalDate): Boolean = dbTransaction {
+    suspend fun has(chat: ChatRef, day: LocalDate): Boolean = dbRead {
         ChatDiaryTable
             .select(ChatDiaryTable.day)
             .where { inChat(chat) and (ChatDiaryTable.day eq day.toString()) }
@@ -55,7 +56,7 @@ class DiaryRepository {
     }
 
     /** The entries from [since] on, oldest first. */
-    suspend fun since(chat: ChatRef, since: LocalDate): List<DiaryEntry> = dbTransaction {
+    suspend fun since(chat: ChatRef, since: LocalDate): List<DiaryEntry> = dbRead {
         ChatDiaryTable
             .selectAll()
             // `yyyy-MM-dd` sorts as the dates do, so a text column compares correctly
@@ -65,7 +66,7 @@ class DiaryRepository {
     }
 
     /** The entries from [from] to [to] inclusive, oldest first. */
-    suspend fun between(chat: ChatRef, from: LocalDate, to: LocalDate): List<DiaryEntry> = dbTransaction {
+    suspend fun between(chat: ChatRef, from: LocalDate, to: LocalDate): List<DiaryEntry> = dbRead {
         ChatDiaryTable
             .selectAll()
             .where {
@@ -76,7 +77,7 @@ class DiaryRepository {
     }
 
     /** The day of [chat]'s oldest entry, or `null` when it has none. */
-    suspend fun firstDay(chat: ChatRef): LocalDate? = dbTransaction {
+    suspend fun firstDay(chat: ChatRef): LocalDate? = dbRead {
         ChatDiaryTable
             .select(ChatDiaryTable.day)
             .where { inChat(chat) }
@@ -87,7 +88,7 @@ class DiaryRepository {
     }
 
     /** The chats with an entry from [from] to [to] inclusive. */
-    suspend fun chatsWithEntries(from: LocalDate, to: LocalDate): List<ChatRef> = dbTransaction {
+    suspend fun chatsWithEntries(from: LocalDate, to: LocalDate): List<ChatRef> = dbRead {
         ChatDiaryTable
             .select(ChatDiaryTable.platform, ChatDiaryTable.chatId)
             .where { (ChatDiaryTable.day greaterEq from.toString()) and (ChatDiaryTable.day lessEq to.toString()) }
@@ -110,7 +111,7 @@ class DiaryRepository {
         }
     }
 
-    suspend fun hasLookBack(chat: ChatRef, span: DiarySpan): Boolean = dbTransaction {
+    suspend fun hasLookBack(chat: ChatRef, span: DiarySpan): Boolean = dbRead {
         ChatDiaryLookBackTable
             .select(ChatDiaryLookBackTable.firstDay)
             .where { lookBacksInChat(chat, span.period) and (ChatDiaryLookBackTable.firstDay eq span.firstDay.toString()) }
@@ -118,7 +119,7 @@ class DiaryRepository {
     }
 
     /** The newest look-back over a [period] starting before [before]. */
-    suspend fun latestLookBack(chat: ChatRef, period: DiaryPeriod, before: LocalDate): DiaryLookBack? = dbTransaction {
+    suspend fun latestLookBack(chat: ChatRef, period: DiaryPeriod, before: LocalDate): DiaryLookBack? = dbRead {
         ChatDiaryLookBackTable
             .selectAll()
             .where { lookBacksInChat(chat, period) and (ChatDiaryLookBackTable.firstDay less before.toString()) }
@@ -134,7 +135,7 @@ class DiaryRepository {
     }
 
     /** The look-backs of either period whose span reaches into [from]..[to], oldest first. */
-    suspend fun lookBacksBetween(chat: ChatRef, from: LocalDate, to: LocalDate): List<DiaryLookBack> = dbTransaction {
+    suspend fun lookBacksBetween(chat: ChatRef, from: LocalDate, to: LocalDate): List<DiaryLookBack> = dbRead {
         ChatDiaryLookBackTable
             .selectAll()
             .where {

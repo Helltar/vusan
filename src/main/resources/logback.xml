@@ -12,6 +12,9 @@
          prints raw user content, so it is off unless PROMPT_DUMP_LEVEL=DEBUG is set. -->
     <logger name="PromptDump" level="${PROMPT_DUMP_LEVEL:-OFF}"/>
 
+    <!-- The database pools announce every start and shutdown; a pool in trouble still warns. -->
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+
     <!-- A level logback does not recognize (a typo, an empty value) silently becomes DEBUG here, so
          a stray LOG_LEVEL floods rather than quiets. -->
     <root level="${LOG_LEVEL:-INFO}">

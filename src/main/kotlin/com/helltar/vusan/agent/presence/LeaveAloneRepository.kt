@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent.presence
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.LeaveAloneTable
 import com.helltar.vusan.request.ChatRef
@@ -48,7 +49,7 @@ class LeaveAloneRepository {
     }
 
     /** When [user]'s request in [chat] ends, or `null` when none holds at [now]. */
-    suspend fun activeUntil(chat: ChatRef, user: UserRef, now: Instant): Instant? = dbTransaction {
+    suspend fun activeUntil(chat: ChatRef, user: UserRef, now: Instant): Instant? = dbRead {
         LeaveAloneTable
             .select(LeaveAloneTable.endsAt)
             .where { forUser(chat, user) and (LeaveAloneTable.endsAt greater now) }
@@ -57,7 +58,7 @@ class LeaveAloneRepository {
     }
 
     /** Everyone whose request in [chat] holds at [now], by platform id, with its end. */
-    suspend fun activeInChat(chat: ChatRef, now: Instant): Map<String, Instant> = dbTransaction {
+    suspend fun activeInChat(chat: ChatRef, now: Instant): Map<String, Instant> = dbRead {
         LeaveAloneTable
             .select(LeaveAloneTable.userId, LeaveAloneTable.endsAt)
             .where { inChat(chat) and (LeaveAloneTable.endsAt greater now) }

@@ -2,6 +2,7 @@ package com.helltar.vusan.telegram
 
 import tools.jackson.databind.json.JsonMapper
 import com.helltar.vusan.common.rethrowIfCancellation
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramPendingUpdatesTable
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -82,7 +83,7 @@ internal class UpdateSpool(private val retention: Duration) {
             if (stale > 0) log.warn { "dropped $stale update(s) older than $retention instead of answering late" }
 
             val pending =
-                dbTransaction {
+                dbRead {
                     TelegramPendingUpdatesTable
                         .selectAll()
                         .orderBy(TelegramPendingUpdatesTable.updateId to SortOrder.ASC)

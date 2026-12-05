@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.tools.sticker
 
+import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramChatStickerSetsTable
 import com.helltar.vusan.infra.tables.TelegramChatStickersTable
@@ -96,7 +97,7 @@ internal class StickerRepository {
             .single()[TelegramChatStickerSetsTable.seenCount]
     }
 
-    suspend fun isSetStored(setName: String): Boolean = dbTransaction {
+    suspend fun isSetStored(setName: String): Boolean = dbRead {
         TelegramStickerSetsTable
             .select(TelegramStickerSetsTable.name)
             .where { TelegramStickerSetsTable.name eq setName }
@@ -105,7 +106,7 @@ internal class StickerRepository {
     }
 
     /** How many sets were pulled in since [since], by [chatId] alone or by any chat. */
-    suspend fun setsLearnedSince(since: Instant, chatId: Long? = null): Int = dbTransaction {
+    suspend fun setsLearnedSince(since: Instant, chatId: Long? = null): Int = dbRead {
         var condition: Op<Boolean> = TelegramChatStickerSetsTable.learnedAt greater since
 
         chatId?.let { condition = condition and (TelegramChatStickerSetsTable.chatId eq it) }
@@ -221,7 +222,7 @@ internal class StickerRepository {
     }
 
     /** Up to [limit] sets last read before [before], the longest ago first. */
-    suspend fun staleSetNames(before: Instant, limit: Int): List<String> = dbTransaction {
+    suspend fun staleSetNames(before: Instant, limit: Int): List<String> = dbRead {
         TelegramStickerSetsTable
             .select(TelegramStickerSetsTable.name)
             .where { TelegramStickerSetsTable.refreshedAt less before }
@@ -231,9 +232,9 @@ internal class StickerRepository {
     }
 
     /** The handle to send sticker [id] by, when described and from a set [chatId] used. */
-    suspend fun fileIdFor(chatId: Long, id: Long): String? = dbTransaction {
+    suspend fun fileIdFor(chatId: Long, id: Long): String? = dbRead {
         val setNames = chatSetNames(chatId)
-        if (setNames.isEmpty()) return@dbTransaction null
+        if (setNames.isEmpty()) return@dbRead null
 
         TelegramStickersTable
             .select(TelegramStickersTable.fileId)
@@ -247,9 +248,9 @@ internal class StickerRepository {
     }
 
     /** Every described sticker of the sets [chatId] used, in learning order. */
-    suspend fun describedStickersFor(chatId: Long): List<KnownSticker> = dbTransaction {
+    suspend fun describedStickersFor(chatId: Long): List<KnownSticker> = dbRead {
         val setNames = chatSetNames(chatId)
-        if (setNames.isEmpty()) return@dbTransaction emptyList()
+        if (setNames.isEmpty()) return@dbRead emptyList()
 
         TelegramStickersTable
             .selectAll()
@@ -259,14 +260,14 @@ internal class StickerRepository {
     }
 
     /** How often [chatId] reached for each of its sets. */
-    suspend fun setWeightsFor(chatId: Long): Map<String, Int> = dbTransaction {
+    suspend fun setWeightsFor(chatId: Long): Map<String, Int> = dbRead {
         TelegramChatStickerSetsTable
             .select(TelegramChatStickerSetsTable.setName, TelegramChatStickerSetsTable.seenCount)
             .where { TelegramChatStickerSetsTable.chatId eq chatId }
             .associate { it[TelegramChatStickerSetsTable.setName] to it[TelegramChatStickerSetsTable.seenCount] }
     }
 
-    suspend fun stickerUsageFor(chatId: Long): List<StickerUsage> = dbTransaction {
+    suspend fun stickerUsageFor(chatId: Long): List<StickerUsage> = dbRead {
         TelegramChatStickersTable
             .selectAll()
             .where { TelegramChatStickersTable.chatId eq chatId }
@@ -280,7 +281,7 @@ internal class StickerRepository {
     }
 
     /** The next [limit] undescribed stickers not given up on, oldest first. */
-    suspend fun pendingDescriptions(limit: Int): List<PendingSticker> = dbTransaction {
+    suspend fun pendingDescriptions(limit: Int): List<PendingSticker> = dbRead {
         TelegramStickersTable
             .selectAll()
             .where {
