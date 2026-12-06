@@ -4,6 +4,7 @@ import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.config.InitiativeConfig
 import com.helltar.vusan.config.QuietHours
 import com.helltar.vusan.config.testConfig
+import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
@@ -69,6 +70,43 @@ class InitiativeTest {
 
         assertEquals(1, mind.inputs.size)
         assertEquals(listOf(Sent(CHAT, BotOutput.Text("the ferry is the better plan"), anchor = null)), delivery.sent)
+    }
+
+    @Test
+    fun `initiative skips a removed chat and tries again when posting rights return`() = runBlocking {
+        val posting = ChatPosting()
+        val delivery = FakeDelivery(DeliveryOutcome.Unreachable)
+        val mind = FakeMind(InitiativeDecision.React(target = 3, emoji = "❤"))
+        val initiative = initiative(mind, delivery, chatPosting = posting)
+
+        lookWith(initiative)
+        lookAgain(initiative)
+        assertEquals(1, mind.inputs.size)
+
+        posting.update(CHAT, canPost = false)
+        lookAgain(initiative)
+        assertEquals(1, mind.inputs.size)
+
+        posting.update(CHAT, canPost = true)
+        lookAgain(initiative)
+        assertEquals(2, mind.inputs.size)
+        assertEquals(2, delivery.sent.size)
+    }
+
+    @Test
+    fun `an unreachable send started before a rejoin does not suspend initiative again`() = runBlocking {
+        val posting = ChatPosting()
+        val delivery = FakeDelivery(DeliveryOutcome.Unreachable) {
+            posting.update(CHAT, canPost = false)
+            posting.update(CHAT, canPost = true)
+        }
+        val mind = FakeMind(InitiativeDecision.React(target = 3, emoji = "❤"))
+        val initiative = initiative(mind, delivery, chatPosting = posting)
+
+        lookWith(initiative)
+        lookAgain(initiative)
+
+        assertEquals(2, delivery.sent.size)
     }
 
     @Test
@@ -416,6 +454,7 @@ class InitiativeTest {
         isAnswering: (ChatRef) -> Boolean = { false },
         stickers: StickerShortlist? = null,
         leaveAlone: LeaveAloneRepository? = null,
+        chatPosting: ChatPosting = ChatPosting(),
     ) =
         Initiative(
             mind = mind,
@@ -428,11 +467,15 @@ class InitiativeTest {
             leaveAlone = leaveAlone,
             clock = { now },
             random = Random(1),
+            chatPosting = chatPosting,
         )
 
     private data class Sent(val chat: ChatRef, val output: BotOutput, val anchor: String?)
 
-    private class FakeDelivery(private val outcome: DeliveryOutcome = DeliveryOutcome.Handled) : OutputDelivery {
+    private class FakeDelivery(
+        private val outcome: DeliveryOutcome = DeliveryOutcome.Handled,
+        private val onSend: () -> Unit = {},
+    ) : OutputDelivery {
 
         val sent = mutableListOf<Sent>()
 
@@ -450,6 +493,7 @@ class InitiativeTest {
             anchorMessageId: String?,
         ): DeliveryOutcome {
             sent += Sent(destination.chat, outputs.single(), anchorMessageId)
+            onSend()
 
             return outcome
         }

@@ -26,6 +26,7 @@ import com.helltar.vusan.agent.providerOutage
 import com.helltar.vusan.config.*
 import com.helltar.vusan.config.llm.*
 import com.helltar.vusan.config.llm.LlmProviderConfig
+import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.infra.Http
 import com.helltar.vusan.infra.Maintenance
@@ -298,9 +299,10 @@ suspend fun main() = coroutineScope {
         val taskMenu = TaskMenuHandler(telegramClient, tasks, TasksRepository.MAX_TASKS_PER_USER, interfaceIcons)
         val inlineChoices = InlineChoiceHandler(telegramClient, conversation::revision)
 
+        val chatPosting = ChatPosting()
         val scheduler =
             TaskScheduler(
-                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, leaveAlone,
+                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, leaveAlone, chatPosting,
             )
 
         val initiative =
@@ -312,12 +314,13 @@ suspend fun main() = coroutineScope {
                     diary = diary?.let { it::blockFor },
                     stickers = stickerCatalog,
                     leaveAlone = leaveAlone,
+                    chatPosting = chatPosting,
                 )
             }
 
         val botRunner =
             TelegramBotRunner(
-                telegramClient, config.telegramBotToken, delivery, agentRunner, taskMenu, inlineChoices, tasks,
+                telegramClient, config.telegramBotToken, delivery, agentRunner, taskMenu, inlineChoices, scheduler,
                 chatProfiles, config.accessPolicy, voiceTranscriber, botProfile, stickerCatalog,
                 groupLog, polls, fallbackInUse, ambient, sandboxClient = toolCatalogFactory.sandboxClient, floor = floor,
                 telegramUrl = telegramUrl,

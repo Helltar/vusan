@@ -76,8 +76,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   What it writes is bounded per chat per day (four lines, a sticker being one, twenty reactions) and its own lines are at least ninety minutes apart, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. The line goes out
   through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a reply to
-  it starts an ordinary turn with that line as `<reply_context>`. A chat that turns the bot away is left alone until a
-  restart. State — the last look, the next one, today's counts — is process memory. Every look and every skipped one leaves a log line; see
+  it starts an ordinary turn with that line as `<reply_context>`. A loss of posting rights or an unreachable send
+  suspends initiative for that chat. A membership update confirming posting rights makes the chat eligible again.
+  State — the last look, the next one, today's counts — is process memory. Every look and every skipped one leaves a log line; see
   [Initiative](../configuration.md#initiative).
 - **Poll answers** — a vote on a poll the bot put in a group reaches it as a `poll_answer` update, which carries a poll
   id and option numbers and nothing else: not the question, not what the options said, not even the chat. `PollRegistry`

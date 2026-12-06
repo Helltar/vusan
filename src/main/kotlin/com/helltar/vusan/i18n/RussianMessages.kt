@@ -231,6 +231,12 @@ internal object RussianMessages : Messages {
         return "⚠️ Задача #$id$label на паузе: не могу написать её владельцу в личные. Открой чат со мной, нажми /start и возобнови её в /tasks."
     }
 
+    override fun taskGroupAccessLostNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ Задача #$id$label на паузе, потому что я больше не могу писать в группу, где её запланировали."
+    }
+
     override fun taskScheduledByNotice(mention: String) = "⏰ Запланировано: $mention"
 
     override fun taskFollowUpNotice(mention: String) = "💬 Возвращаюсь к разговору с $mention"

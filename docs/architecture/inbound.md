@@ -26,8 +26,9 @@ turn starts from. Next: [running a turn](turn.md).
    input `<widget_request>`), after the same allowlist check a button gets, one at a time per person and widget, and
    never from a forwarded copy, which has no chat to answer in. A
    `my_chat_member` update — the bot's own membership changing, which Telegram delivers by default — carries no message
-   and goes straight to `telegram/BotMembership.kt` instead of the dispatch below; it is in the default
-   `allowed_updates` set, which is why it needs no `allowed_updates` parameter of its own. An `edited_message` update always rewrites its
+   and goes to `telegram/BotMembership.kt`. The runner clears the chat profile cache and applies posting changes in
+   update order so a quick rejoin can resume the chat's tasks and initiative. Private notices run separately from the
+   update loop. The update is in the default `allowed_updates` set. An `edited_message` update always rewrites its
    group-transcript row (`GroupLogRepository.recordEdit`), and
    only then may enter the dispatch below. `startsTurnOnEdit` decides: an edit answers only when it is what made the
    message addressed to the bot — someone adding the mention they forgot. An edit of a message older than

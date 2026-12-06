@@ -11,6 +11,7 @@ import com.helltar.vusan.request.UserRef
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.Instant
@@ -63,7 +64,7 @@ class TasksRepository {
             .selectAll()
             .where { dueCondition(now) }
             .orderBy(ScheduledTasksTable.nextFireAt to SortOrder.ASC)
-            .mapNotNull { it.dueTaskOrNull() }
+            .mapNotNull { it.readTaskOrNull() }
     }
 
     /**
@@ -75,7 +76,7 @@ class TasksRepository {
             .selectAll()
             .where { (ScheduledTasksTable.id eq id) and dueCondition(now) }
             .firstOrNull()
-            ?.dueTaskOrNull()
+            ?.readTaskOrNull()
     }
 
     suspend fun findForUser(owner: UserRef, id: Long, chat: ChatRef? = null): ScheduledTask? = dbRead {
@@ -90,6 +91,7 @@ class TasksRepository {
         ScheduledTasksTable
             .update({ taskCondition(owner, id, chat) }) {
                 it[paused] = true
+                it[pausedForChatAccess] = false
             } > 0
     }
 
@@ -103,6 +105,7 @@ class TasksRepository {
             .update({ taskCondition(owner, id, chat) }) {
                 it[ScheduledTasksTable.nextFireAt] = nextFireAt
                 it[paused] = false
+                it[pausedForChatAccess] = false
             } > 0
     }
 
@@ -138,16 +141,49 @@ class TasksRepository {
             } > 0
     }
 
-    /**
-     * Pauses every task in one chat and returns the count, when the bot loses the right to post there.
-     * Paused, not disabled, so the tasks stay in `/tasks` and their owners can resume them if the bot gets
-     * back in.
-     */
-    suspend fun pauseAllInChat(chat: ChatRef): Int = dbTransaction {
+    /** Pauses the chat's active tasks and returns the newly paused group tasks that deliver privately. */
+    suspend fun pauseForChatAccess(chat: ChatRef): List<ScheduledTask> = dbTransaction {
+        val active = inChat(chat) and (ScheduledTasksTable.paused eq false)
+        val notify =
+            ScheduledTasksTable.selectAll().where {
+                active and (ScheduledTasksTable.chatIsPrivate eq false) and (ScheduledTasksTable.deliverPrivately eq true)
+            }.mapNotNull { it.readTaskOrNull() }
+
+        ScheduledTasksTable.update({ active }) {
+            it[paused] = true
+            it[pausedForChatAccess] = true
+        }
+
+        notify
+    }
+
+    /** Restores only tasks suspended by loss of access, moving recurring tasks past missed slots. */
+    suspend fun resumeAfterChatAccess(chat: ChatRef, now: Instant) = dbTransaction {
+        val suspended = inChat(chat) and (ScheduledTasksTable.pausedForChatAccess eq true)
+
         ScheduledTasksTable
-            .update({ inChat(chat) and (ScheduledTasksTable.paused eq false) }) {
-                it[paused] = true
+            .selectAll()
+            .where { suspended }
+            .mapNotNull { it.readTaskOrNull() }
+            .forEach { task ->
+                val next = task.nextFireAfterResume(now)
+
+                ScheduledTasksTable.update({ ScheduledTasksTable.id eq task.id }) {
+                    it[pausedForChatAccess] = false
+                    // an elapsed one-time task needs a new time from its owner.
+                    if (next != null) {
+                        it[nextFireAt] = next
+                        it[paused] = false
+                    }
+                }
             }
+    }
+
+    suspend fun isPausedForChatAccess(id: Long): Boolean = dbRead {
+        ScheduledTasksTable
+            .select(ScheduledTasksTable.id)
+            .where { (ScheduledTasksTable.id eq id) and (ScheduledTasksTable.pausedForChatAccess eq true) }
+            .any()
     }
 
     /**
@@ -178,11 +214,12 @@ class TasksRepository {
         (ScheduledTasksTable.paused eq false) and (ScheduledTasksTable.nextFireAt lessEq now)
 
     private fun firedTaskCondition(id: Long, firedAt: Instant): Op<Boolean> =
-        (ScheduledTasksTable.id eq id) and (ScheduledTasksTable.nextFireAt eq firedAt)
+        (ScheduledTasksTable.id eq id) and (ScheduledTasksTable.nextFireAt eq firedAt) and
+                (ScheduledTasksTable.pausedForChatAccess eq false)
 
     // a hand-edited row may hold a schedule nothing reads; firing on a guess would run at the wrong time, so
     // it stays due, is logged and skipped until fixed
-    private fun ResultRow.dueTaskOrNull(): ScheduledTask? =
+    private fun ResultRow.readTaskOrNull(): ScheduledTask? =
         runCatching { toScheduledTask() }
             .onFailure { log.error(it) { "task id=${this[ScheduledTasksTable.id].value} cannot be read and is skipped" } }
             .getOrNull()

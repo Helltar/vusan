@@ -9,6 +9,7 @@ import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.config.InitiativeConfig
+import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.ALLOWED_REACTION_EMOJI
@@ -74,6 +75,7 @@ class Initiative(
     private val zone: ZoneId = groupLog.zone,
     private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
+    private val chatPosting: ChatPosting = ChatPosting(),
 ) {
 
     private class ChatState(var lastLookAt: Instant, var nextLookAt: Instant) {
@@ -94,9 +96,8 @@ class Initiative(
     private val startedAt = clock()
     private val states = HashMap<ChatRef, ChatState>()
 
-    // a chat that refused the bot stays refused until a restart: every later line would fail the same way,
-    // each look a wasted model call
-    private val unreachable = HashSet<ChatRef>()
+    // a refusal is relevant only until the next membership report for that chat.
+    private val unreachable = HashMap<ChatRef, ChatPosting.Change?>()
 
     fun launchIn(scope: CoroutineScope): Job =
         scope.launch {
@@ -123,9 +124,13 @@ class Initiative(
         if (now.atZone(zone).hour in config.quietHours) return
 
         groupLog.activeChats(now - ACTIVE_WITHIN, now)
-            .filter { isAllowed(it) && it !in unreachable }
+            .filter(isAllowed)
             .forEach { chat ->
-                runCatching { glanceAt(chat, now) }
+                val posting = chatPosting[chat]
+                if (posting?.canPost == false || (chat in unreachable && unreachable[chat] === posting)) return@forEach
+
+                unreachable.remove(chat)
+                runCatching { glanceAt(chat, now, posting) }
                     .onFailure {
                         it.rethrowIfCancellation()
                         log.warn(it) { "initiative look failed: chat=[$chat]" }
@@ -133,7 +138,7 @@ class Initiative(
             }
     }
 
-    private suspend fun glanceAt(chat: ChatRef, now: Instant) {
+    private suspend fun glanceAt(chat: ChatRef, now: Instant, posting: ChatPosting.Change?) {
         // a new chat waits out a pause too, so a restart never has the bot speak up everywhere at once
         val state = states.getOrPut(chat) { ChatState(lastLookAt = startedAt, nextLookAt = now + nextPause()) }
 
@@ -202,6 +207,8 @@ class Initiative(
 
         val started = TimeSource.Monotonic.markNow()
         val decision = decide(chat, input)
+        if (chatPosting[chat] !== posting) return
+
         val outcome = act(chat, state, glance, decision, maySpeak, mayReact)
 
         log.info {
@@ -297,8 +304,11 @@ class Initiative(
     }
 
     private suspend fun send(chat: ChatRef, output: BotOutput, anchor: String?) {
+        val posting = chatPosting[chat]
+        if (posting?.canPost == false) return
+
         if (delivery.deliverUnprompted(Destination(chat), listOf(output), anchor).isUnreachable) {
-            unreachable += chat
+            unreachable[chat] = posting
             log.warn { "initiative stopped for a chat that no longer accepts the bot: chat=[$chat]" }
         }
     }

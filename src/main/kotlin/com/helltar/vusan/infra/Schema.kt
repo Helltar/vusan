@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 11
+    const val VERSION = 12
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -91,6 +91,9 @@ internal object Schema {
                         "INSERT INTO group_log_fts (rowid, text, descriptor, forward_from, original_text, media_reading) " +
                         "VALUES (new.id, new.text, new.descriptor, new.forward_from, new.original_text, new.media_reading); END",
                 "INSERT INTO group_log_fts (group_log_fts) VALUES ('rebuild')",
+            ),
+            12 to listOf(
+                "ALTER TABLE scheduled_tasks ADD COLUMN paused_for_chat_access BOOLEAN DEFAULT 0 NOT NULL",
             ),
         )
 

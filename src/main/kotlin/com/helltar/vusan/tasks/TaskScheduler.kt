@@ -6,10 +6,11 @@ import com.helltar.vusan.agent.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.scheduledTaskBlock
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.runInOwnJob
-import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
+import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatProfile
@@ -20,6 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -34,8 +37,11 @@ class TaskScheduler(
     private val accessPolicy: AccessPolicy,
     // who asked not to be written to: a follow-up of the bot's own would break that
     private val leaveAlone: LeaveAloneRepository? = null,
+    private val chatPosting: ChatPosting,
     private val clock: () -> Instant = Instant::now,
 ) {
+
+    private val postingLock = Mutex()
 
     private sealed interface FireOutcome {
 
@@ -64,12 +70,41 @@ class TaskScheduler(
             }
         }
 
+    suspend fun chatPostingChanged(chat: ChatRef, canPost: Boolean): List<ScheduledTask> = postingLock.withLock {
+        chatPosting.update(chat, canPost)
+        log.info { "posting rights updated: chat=[$chat] canPost=[$canPost]" }
+
+        if (canPost) {
+            repo.resumeAfterChatAccess(chat, clock())
+            emptyList()
+        } else {
+            repo.pauseForChatAccess(chat)
+        }
+    }
+
+    suspend fun notifyPausedTasks(tasks: List<ScheduledTask>) {
+        for (task in tasks) {
+            if (!accessPolicy.allows(task.scope.chat, task.scope.user)) continue
+
+            val messages = Messages.of(task.language)
+
+            runCatching {
+                if (repo.isPausedForChatAccess(task.id)) {
+                    delivery.notifyPrivately(task.scope.user, messages.taskGroupAccessLostNotice(task.id, task.title))
+                }
+            }.onFailure {
+                it.rethrowIfCancellation()
+                log.warn(it) { "failed to notify the owner of paused task id=[${task.id}]" }
+            }
+        }
+    }
+
     private suspend fun tick(now: Instant) {
         val due = repo.findDue(now)
         if (due.isEmpty()) return
 
         for (task in due) {
-            runCatching { processOne(task.id) }
+            runCatching { processOne(task.id, task.scope.chat) }
                 .onFailure {
                     it.rethrowIfCancellation()
                     log.error(it) { "failed to process task id=${task.id}" }
@@ -79,14 +114,21 @@ class TaskScheduler(
 
     // a fire is a whole agent turn, so each task is judged by its row and the clock as they stand now;
     // otherwise a task behind a long fire would be judged late by the tick's time and moved to a past slot.
-    private suspend fun processOne(id: Long) {
+    private suspend fun processOne(id: Long, chat: ChatRef) {
         val now = clock()
+        val postingAtStart = chatPosting[chat]
 
         val task =
             repo.findDue(id, now) ?: run {
                 log.info { "task id=$id skipped: it is no longer due" }
                 return
             }
+        if (chatPosting[chat] !== postingAtStart) return
+
+        if (postingAtStart?.canPost == false) {
+            parkTasksOfUnreachableChat(chat, postingAtStart)
+            return
+        }
 
         // a task fires on its owner's behalf, so losing access must stop the work that runs without them too.
         if (!accessPolicy.allows(task.scope.chat, task.scope.user)) {
@@ -104,32 +146,35 @@ class TaskScheduler(
 
         val latenessMillis = now.toEpochMilli() - task.nextFireAt.toEpochMilli()
 
-        if (latenessMillis > MAX_LATENESS.inWholeMilliseconds) {
-            handleMissed(task, now)
-            return
-        }
-
         // reschedule even when every attempt fails, or a persistent error would re-run the agent on every
         // tick.
         val outcome =
-            runCatching { fire(task) }
-                .getOrElse {
-                    it.rethrowIfCancellation()
-                    log.error(it) { "task id=${task.id} run failed; rescheduling" }
-                    DeliveryOutcome.Handled
-                }
+            if (latenessMillis > MAX_LATENESS.inWholeMilliseconds) {
+                reportMissed(task, now)
+            } else {
+                runCatching { fire(task) }
+                    .getOrElse {
+                        it.rethrowIfCancellation()
+                        log.error(it) { "task id=${task.id} run failed; rescheduling" }
+                        DeliveryOutcome.Handled
+                    }
+            }
 
-        if (!parkedBy(task, outcome)) rescheduleAfterFire(task, now)
+        if (!parkedBy(task, outcome, postingAtStart)) rescheduleAfterFire(task, now)
     }
 
     // whether [outcome] stopped the task where it stands: paused tasks keep their slot, and resuming moves
     // a recurring one on.
-    private suspend fun parkedBy(task: ScheduledTask, outcome: DeliveryOutcome): Boolean =
+    private suspend fun parkedBy(
+        task: ScheduledTask,
+        outcome: DeliveryOutcome,
+        postingAtStart: ChatPosting.Change?,
+    ): Boolean =
         when (outcome) {
             DeliveryOutcome.Handled -> false
 
             DeliveryOutcome.Unreachable -> {
-                parkTasksOfUnreachableChat(task.scope.chat)
+                parkTasksOfUnreachableChat(task.scope.chat, postingAtStart)
                 true
             }
 
@@ -140,6 +185,8 @@ class TaskScheduler(
     // chat and resumes it; firing on would repeat this notice at every slot. one that was sent there by a
     // single turn's choice keeps its schedule, and the chat hears what an asking turn would have been told.
     private suspend fun parkedByClosedPrivateChat(task: ScheduledTask): Boolean {
+        if (chatPosting[task.scope.chat]?.canPost == false) return true
+
         val messages = Messages.of(task.language)
 
         if (!task.deliverPrivately) {
@@ -147,7 +194,11 @@ class TaskScheduler(
             return false
         }
 
-        repo.pauseForUser(task.scope.user, task.id)
+        postingLock.withLock {
+            if (chatPosting[task.scope.chat]?.canPost == false) return true
+
+            repo.pauseForUser(task.scope.user, task.id)
+        }
         log.warn { "task id=${task.id} paused: the private chat of ${task.scope.user} is closed to the bot" }
         delivery.notify(task.destination, messages.taskPrivateChatClosedNotice(task.id, task.title))
 
@@ -174,7 +225,7 @@ class TaskScheduler(
         rescheduleAfterFire(task, now)
     }
 
-    private suspend fun handleMissed(task: ScheduledTask, now: Instant) {
+    private suspend fun reportMissed(task: ScheduledTask, now: Instant): DeliveryOutcome {
         val scheduledLabel = formatFire(task.nextFireAt, task.timezone)
 
         log.warn {
@@ -182,12 +233,7 @@ class TaskScheduler(
                     "late by ${(now.toEpochMilli() - task.nextFireAt.toEpochMilli()) / 1000}s); user offline window"
         }
 
-        val outcome =
-            notifyAbout(task, Messages.of(task.language).taskMissedNotice(task.id, task.title, scheduledLabel))
-
-        // the notice costs one API call and the run a whole agent turn, so a chat refusing even the notice is
-        // caught here.
-        if (!parkedBy(task, outcome)) rescheduleAfterFire(task, now)
+        return notifyAbout(task, Messages.of(task.language).taskMissedNotice(task.id, task.title, scheduledLabel))
     }
 
     // what became of the answer, or of the notice standing in for it: a task that failed is still `Handled`.
@@ -218,10 +264,15 @@ class TaskScheduler(
 
     // the bot can no longer post here (removed, blocked or muted). each task would run the whole agent only
     // to fail at the send, so the whole chat is parked at once.
-    private suspend fun parkTasksOfUnreachableChat(chat: ChatRef) {
-        val paused = repo.pauseAllInChat(chat)
+    private suspend fun parkTasksOfUnreachableChat(chat: ChatRef, postingAtStart: ChatPosting.Change?) {
+        val paused = postingLock.withLock {
+            if (chatPosting[chat] !== postingAtStart) return
 
-        log.warn { "chat=[$chat] is unreachable; paused $paused scheduled task(s) there" }
+            log.warn { "chat=[$chat] is unreachable; pausing its scheduled tasks" }
+            repo.pauseForChatAccess(chat)
+        }
+
+        notifyPausedTasks(paused)
     }
 
     // one full run. `RunFailed` means nothing was delivered, so it is safe to repeat; a failed delivery is

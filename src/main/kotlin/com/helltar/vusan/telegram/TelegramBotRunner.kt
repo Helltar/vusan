@@ -23,7 +23,7 @@ import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.UserRef
-import com.helltar.vusan.tasks.TasksRepository
+import com.helltar.vusan.tasks.TaskScheduler
 import com.helltar.vusan.telegram.callback.CallbackRouter
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.OwnViewHandler
@@ -94,7 +94,7 @@ internal class TelegramBotRunner(
     private val agent: AgentRunner,
     private val taskMenu: TaskMenuHandler,
     private val inlineChoices: InlineChoiceHandler,
-    private val tasks: TasksRepository,
+    private val scheduler: TaskScheduler,
     private val chatProfiles: ChatProfiles,
     private val accessPolicy: AccessPolicy,
     private val voiceTranscriber: VoiceTranscriber?,
@@ -296,7 +296,7 @@ internal class TelegramBotRunner(
 
             if (membership != null) {
                 chatProfiles.forget(membership.chat.id)
-                launch { parkTasksOnLostAccess(tasks, membership) }
+                handleBotMembership(scheduler, membership)
                 continue
             }
 

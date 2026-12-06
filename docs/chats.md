@@ -42,6 +42,10 @@ How they run:
   instead; ask for it when setting the task up, or later. The task still belongs to the group and
   fires only while the group has access. If the owner has not opened a private chat with Vusan, the
   task pauses at its next run and the group is told once.
+- **Removal from a group** — when Vusan loses posting access, it pauses the group's active tasks. It
+  privately tells the owners of tasks configured for private delivery. When posting access returns,
+  the tasks suspended for that reason resume automatically. Recurring tasks skip missed runs, and an
+  elapsed one-time reminder stays paused until its owner gives it a new time and resumes it.
 - **`/tasks` in a group** — shows only the tasks its sender made in that chat, seen by them alone.
   When an older app sends the command so that Vusan cannot answer just its sender, the chat gets a
   button instead: whoever presses it sees their own tasks there, and nobody else does. `/sandbox`
@@ -121,6 +125,8 @@ member of the chat, not a notification.
 - **How often** — at most four lines a day per chat, at least ninety minutes apart, and twenty
   reactions; no looks from one to eight in the morning.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
+- **Removal from a group** — initiative stops when Vusan loses posting access and becomes available
+  again when Telegram reports that Vusan can post there.
 - **After a restart** — the day's counts start over, and the first look waits one pause.
 - **Forum groups** — a reply lands in that message's topic; a standalone line goes to General.
 

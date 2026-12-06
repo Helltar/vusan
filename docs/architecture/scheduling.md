@@ -37,13 +37,14 @@ Part of the [architecture index](../architecture.md).
   rescheduled to a slot already past and fire twice — and skipped if it is no longer due, and the advance afterward is
   conditional on the fire time the run started from, so a schedule its owner changed meanwhile is not overwritten. A
   stored row whose schedule or zone no longer parses is named in the log and left due rather than fired on a guess. A chat the bot cannot write
-  to at all is the exception to that advance: rather than rescheduling one task, `TasksRepository.pauseAllInChat` pauses
-  every task in that chat at once, because otherwise each of them would run a full agent turn on every fire and only
-  discover at delivery that nothing can arrive. It is reached from either end — the delivery port reporting the fire
-  (or even the missed/failed notice) as undeliverable, and `parkTasksOnLostAccess` acting on the `my_chat_member` update
-  the moment the bot is removed or silenced. Paused rather than deleted, so the tasks stay listed in `/tasks` and their
-  owners can resume them if the bot gets back in. Paused tasks remain stored and count toward the per-user task limit,
-  but the due-task query skips them. A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is
+  to at all suspends all its active tasks through `TasksRepository.pauseForChatAccess`. Either a membership update
+  or an unreachable delivery outcome can trigger the pause. An outcome from before the latest membership update
+  cannot put the chat back on pause. The scheduler sends a private notice only for each newly suspended group task
+  whose output was configured for private delivery. Suspended tasks stay visible in `/tasks` and count toward the
+  per-user limit. When posting rights return, `resumeAfterChatAccess` restores those tasks automatically, keeping
+  future times and advancing recurring schedules past elapsed slots. An expired one-time task stays paused until
+  its owner gives it a new time and resumes it. Existing pauses carry over through the migration as ordinary pauses
+  because their cause was never recorded. A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is
   skipped the same way, ahead of the lateness check, so losing access produces no "missed" notices either. Recurrence
   math lives in `tasks/Recurrence.kt`.
 - **Maintenance** — `infra/Maintenance` runs a pass of bounded deletes on the way up and every six hours after

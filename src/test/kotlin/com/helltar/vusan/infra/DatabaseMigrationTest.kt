@@ -2,6 +2,7 @@ package com.helltar.vusan.infra
 
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testScope
 import com.helltar.vusan.request.testUser
 import com.helltar.vusan.tasks.NewScheduledTask
@@ -166,6 +167,30 @@ class DatabaseMigrationTest {
             }
 
         assertEquals(listOf("uk", "ru", "en", "es", null, null), languages)
+    }
+
+    @Test
+    fun `a migrated pause with no recorded cause stays paused after a rejoin`() = withTempDb { dbPath ->
+        createSnapshot(dbPath, Schema.oldestStepped)
+        withStatement(dbPath) { statement ->
+            statement.execute(
+                "INSERT INTO scheduled_tasks (platform, user_id, chat_id, prompt, recurrence, timezone, " +
+                        "next_fire_at, paused) VALUES ('TELEGRAM', '100', '-200', 'run the digest', 'once', " +
+                        "'UTC', '2026-07-28 08:00:00.000000', 1)",
+            )
+        }
+        stampUserVersion(dbPath, Schema.oldestStepped)
+
+        runBlocking {
+            Db.connect(testConfig(dbPath))
+            try {
+                val tasks = TasksRepository()
+                tasks.resumeAfterChatAccess(testChat(-200), Instant.parse("2026-07-28T07:00:00Z"))
+                assertTrue(tasks.listForUser(testUser(100)).single().paused)
+            } finally {
+                Db.disconnect()
+            }
+        }
     }
 
     @Test

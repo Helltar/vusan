@@ -32,12 +32,13 @@ class BotMembershipTest {
         assertTrue(restricted(canSendMessages = true).allowsPosting())
         assertFalse(restricted(canSendMessages = false).allowsPosting())
         assertFalse(restricted(canSendMessages = null).allowsPosting())
+        assertFalse(restricted(canSendMessages = true, isMember = false).allowsPosting())
     }
 
-    private fun restricted(canSendMessages: Boolean?): ChatMemberRestricted =
+    private fun restricted(canSendMessages: Boolean?, isMember: Boolean = true): ChatMemberRestricted =
         ChatMemberRestricted.builder()
             .user(botUser)
-            .isMember(true)
+            .isMember(isMember)
             .canSendMessages(canSendMessages)
             .untilDate(0)
             .build()

@@ -233,6 +233,12 @@ internal object SpanishMessages : Messages {
         return "⚠️ La tarea #$id$label está en pausa: no puedo escribir a su dueño por privado. Abre mi chat, pulsa /start y reanúdala en /tasks."
     }
 
+    override fun taskGroupAccessLostNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ La tarea #$id$label está en pausa porque ya no puedo escribir en el grupo donde se programó."
+    }
+
     override fun taskScheduledByNotice(mention: String) = "⏰ Programado por $mention"
 
     override fun taskFollowUpNotice(mention: String) = "💬 Retomando la conversación con $mention"

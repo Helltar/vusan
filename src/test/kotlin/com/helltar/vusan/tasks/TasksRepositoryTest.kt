@@ -13,6 +13,7 @@ import java.nio.file.Path
 import java.sql.DriverManager
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.hours
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -125,14 +126,37 @@ class TasksRepositoryTest {
         val second = createTask(Instant.parse("2026-07-28T08:30:00Z"), chatId = lostChat)
         val elsewhere = createTask(Instant.parse("2026-07-28T08:45:00Z"), chatId = -600L)
 
-        assertEquals(2, repo.pauseAllInChat(testChat(lostChat)))
+        assertTrue(repo.pauseForChatAccess(testChat(lostChat)).isEmpty())
         assertEquals(listOf(elsewhere), repo.findDue(due).map { it.id })
 
-        // parked, not deleted: still listed so the owner can resume them if the bot gets back in.
-        assertTrue(repo.listForUser(testUser(100)).map { it.id }.containsAll(listOf(first, second)))
+        assertTrue(assertNotNull(repo.findForUser(testUser(100), first)).paused)
+        assertTrue(assertNotNull(repo.findForUser(testUser(100), second)).paused)
+    }
 
-        // a second removal notice must not re-park what is already parked.
-        assertEquals(0, repo.pauseAllInChat(testChat(lostChat)))
+    @Test
+    fun `regaining access restores only suspended tasks with a remaining slot`() = runBlocking {
+        val scope = testScope(userId = 100, chatId = -500)
+        val template = newTask(scope, "digest")
+        val returnedAt = template.nextFireAt.plusSeconds(5400)
+        val future = returnedAt.plusSeconds(1800)
+        val recurring = repo.create(template.copy(recurrence = Recurrence.Every(1.hours), deliverPrivately = true))
+        val upcoming = repo.create(template.copy(nextFireAt = future))
+        val expired = repo.create(template)
+        val manual = repo.create(template.copy(nextFireAt = future, deliverPrivately = true))
+        assertTrue(repo.pauseForUser(scope.user, manual))
+
+        assertEquals(listOf(recurring), repo.pauseForChatAccess(scope.chat).map { it.id })
+        assertTrue(repo.pauseForChatAccess(scope.chat).isEmpty())
+        assertTrue(repo.findDue(returnedAt).isEmpty())
+
+        repo.resumeAfterChatAccess(scope.chat, returnedAt)
+
+        val tasks = repo.listForUser(scope.user).associateBy { it.id }
+        assertEquals(setOf(recurring, upcoming), tasks.values.filterNot { it.paused }.map { it.id }.toSet())
+        assertEquals(future, tasks.getValue(recurring).nextFireAt)
+        assertEquals(future, tasks.getValue(upcoming).nextFireAt)
+        assertFalse(repo.isPausedForChatAccess(recurring))
+        assertFalse(repo.isPausedForChatAccess(expired))
     }
 
     // a task is an owner's quota and someone's chat, so an unqualified id would let one platform's owner
@@ -156,7 +180,8 @@ class TasksRepositoryTest {
 
         // the same chat number on another platform is a different room, and parking it leaves this one
         // running
-        assertEquals(1, repo.pauseAllInChat(onDiscord.chat))
+        repo.pauseForChatAccess(onDiscord.chat)
+        assertTrue(repo.listForUser(onDiscord.user).single().paused)
         assertFalse(assertNotNull(repo.findForUser(onTelegram.user, id)).paused)
     }
 

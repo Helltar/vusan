@@ -231,6 +231,12 @@ internal object EnglishMessages : Messages {
         return "⚠️ Task #$id$label is paused: I can't write to its owner privately. Open my chat, press /start, then resume it in /tasks."
     }
 
+    override fun taskGroupAccessLostNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ Task #$id$label is paused because I lost posting access in the group where it was scheduled."
+    }
+
     override fun taskScheduledByNotice(mention: String) = "⏰ Scheduled by $mention"
 
     override fun taskFollowUpNotice(mention: String) = "💬 Following up with $mention"
