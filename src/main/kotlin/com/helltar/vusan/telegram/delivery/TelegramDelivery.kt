@@ -17,21 +17,14 @@ import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.OutboxItem
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.PollRegistry
 import com.helltar.vusan.telegram.WidgetRegistry
 import com.helltar.vusan.telegram.api
-import com.helltar.vusan.telegram.telegramChatId
-import com.helltar.vusan.telegram.telegramThreadId
-import com.helltar.vusan.telegram.telegramMessageId
-import com.helltar.vusan.telegram.telegramMessageIdOrNull
-import com.helltar.vusan.telegram.telegramUserId
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.inbound.chatIdLong
 import com.helltar.vusan.telegram.inbound.forumTopicIdOrNull
 import com.helltar.vusan.telegram.inbound.isEphemeral
-import com.helltar.vusan.telegram.inbound.messageIdLong
 import com.helltar.vusan.telegram.inbound.senderIdOrNull
 import com.helltar.vusan.telegram.inbound.language
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -46,8 +39,8 @@ import org.telegram.telegrambots.meta.api.objects.message.Message
 import org.telegram.telegrambots.meta.generics.TelegramClient
 import java.time.Instant
 
-internal fun replyParameters(replyToMessageId: Long?): ReplyParameters? =
-    replyToMessageId?.let { ReplyParameters.builder().messageId(it.toInt()).build() }
+internal fun replyParameters(replyToMessageId: Int?): ReplyParameters? =
+    replyToMessageId?.let { ReplyParameters.builder().messageId(it).build() }
 
 // an ephemeral message has no message id, only an ephemeral one, and a reply to it is ephemeral too
 internal fun ephemeralReplyParameters(ephemeralMessageId: Int): ReplyParameters =
@@ -56,7 +49,7 @@ internal fun ephemeralReplyParameters(ephemeralMessageId: Int): ReplyParameters 
 // where an answer belongs. an anchored reply finds its topic, but anything unanchored (a notice, a scheduled
 // fire, an item after the anchor is gone) needs the topic named or lands in the forum's General.
 internal val Message.chatTarget: ChatTarget
-    get() = ChatTarget(chatIdLong, forumTopicIdOrNull)
+    get() = ChatTarget(chatId, forumTopicIdOrNull)
 
 // the chat action shown just before an item is delivered ("sending photo", "recording audio"). reactions get
 // none.
@@ -120,14 +113,14 @@ internal fun chatActionFor(activity: ToolActivity?): ActionType = when (activity
 }
 
 private val Destination.chatTarget: ChatTarget
-    get() = ChatTarget(chat.telegramChatId, telegramThreadId(threadId))
+    get() = ChatTarget(chat.id, threadId)
 
 // a public @username where there is one, otherwise a link to the account behind the display name. HTML
 // because notices are parsed as HTML, and the name is escaped as user text.
 private val Attribution.mention: String
     get() =
         username?.let { "@$it" }
-            ?: """<a href="tg://user?id=${person.telegramUserId}">${(displayName ?: person.id).escapeHtml()}</a>"""
+            ?: """<a href="tg://user?id=${person.id}">${(displayName ?: person.id.toString()).escapeHtml()}</a>"""
 
 // the reason the task gave picks the line; only the mention is telegram's.
 private fun Attribution.headerText(messages: Messages): String =
@@ -152,7 +145,7 @@ class TelegramDelivery(
     private val widgets: WidgetRegistry? = null,
 ) : OutputDelivery {
 
-    private data class DeliveryTarget(val chat: ChatTarget, val replyToMessageId: Long? = null) {
+    private data class DeliveryTarget(val chat: ChatTarget, val replyToMessageId: Int? = null) {
 
         val chatId: Long
             get() = chat.chatId
@@ -187,7 +180,7 @@ class TelegramDelivery(
     suspend fun send(message: Message, result: AgentResult) {
         dispatch(
             result = result,
-            originTarget = DeliveryTarget(message.chatTarget, replyToMessageId = message.messageIdLong),
+            originTarget = DeliveryTarget(message.chatTarget, replyToMessageId = message.messageId),
             currentChatTarget = DeliveryTarget(message.chatTarget),
             senderPrivateChatId = message.senderIdOrNull(),
             messages = Messages.of(message.language),
@@ -197,7 +190,7 @@ class TelegramDelivery(
     override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome {
         val target = delivery.destination.chatTarget
         val messages = Messages.of(delivery.language)
-        val recipient = delivery.recipient.telegramUserId
+        val recipient = delivery.recipient.id
         val plainTarget = DeliveryTarget(target)
         val attribution = delivery.attribution
 
@@ -208,7 +201,7 @@ class TelegramDelivery(
                 .asOutcome()
         }
 
-        val anchorTarget = DeliveryTarget(target, replyToMessageId = attribution.anchorMessageId.telegramMessageId)
+        val anchorTarget = DeliveryTarget(target, replyToMessageId = attribution.anchorMessageId)
 
         val outcome =
             dispatch(delivery.result, anchorTarget, plainTarget, recipient, messages, announcePrivateBlocked = false)
@@ -225,13 +218,13 @@ class TelegramDelivery(
     override suspend fun deliverUnprompted(
         destination: Destination,
         outputs: List<BotOutput>,
-        anchorMessageId: String?,
+        anchorMessageId: Int?,
     ): DeliveryOutcome {
         val plainTarget = DeliveryTarget(destination.chatTarget)
 
         return dispatch(
             result = AgentResult(outputs.map { OutboxItem(it, toPrivate = false) }, comment = null),
-            originTarget = plainTarget.copy(replyToMessageId = anchorMessageId?.telegramMessageId),
+            originTarget = plainTarget.copy(replyToMessageId = anchorMessageId),
             currentChatTarget = plainTarget,
             senderPrivateChatId = null,
             messages = Messages.of(Language.DEFAULT),
@@ -247,12 +240,12 @@ class TelegramDelivery(
         if (context.chat.isPrivate) return
 
         recordBotMessage(
-            chatId = context.chatRef.telegramChatId,
+            chatId = context.chatRef.id,
             routedToPrivate = false,
             senderPrivateChatId = null,
             text = text,
             descriptor = null,
-            answering = context.messageId?.telegramMessageId,
+            answering = context.messageId,
         )
     }
 
@@ -263,12 +256,12 @@ class TelegramDelivery(
     suspend fun sendCallback(
         result: AgentResult,
         message: Message,
-        originMessageId: Long?,
+        originMessageId: Int?,
         userId: Long,
         messages: Messages,
     ) {
         val originTarget =
-            DeliveryTarget(message.chatTarget, replyToMessageId = originMessageId ?: message.messageIdLong)
+            DeliveryTarget(message.chatTarget, replyToMessageId = originMessageId ?: message.messageId)
 
         dispatch(
             result = result,
@@ -290,7 +283,7 @@ class TelegramDelivery(
         userId: Long,
         messages: Messages,
     ) {
-        val originTarget = DeliveryTarget(target, replyToMessageId = widgetMessageId.toLong())
+        val originTarget = DeliveryTarget(target, replyToMessageId = widgetMessageId)
 
         dispatch(
             result = result,
@@ -304,7 +297,7 @@ class TelegramDelivery(
     /** A canned line under a widget, for a turn a press started that failed or was stopped. */
     suspend fun sendWidgetNotice(target: ChatTarget, widgetMessageId: Int, text: String) {
         withFloodWaitRetry(target.chatId) {
-            TelegramOutputSender.sendText(client, target, text, replyParameters(widgetMessageId.toLong()))
+            TelegramOutputSender.sendText(client, target, text, replyParameters(widgetMessageId))
         }
     }
 
@@ -314,11 +307,11 @@ class TelegramDelivery(
      * [replyToMessageId] anchors it elsewhere, as an inline choice needs: the question carries the buttons,
      * the answer goes under the asking message.
      */
-    suspend fun sendReply(message: Message, text: String, replyToMessageId: Long? = null) {
+    suspend fun sendReply(message: Message, text: String, replyToMessageId: Int? = null) {
         // an ephemeral message's id is 0, which no reply can hang under
-        val anchor = replyToMessageId ?: message.messageIdLong.takeUnless { message.isEphemeral }
+        val anchor = replyToMessageId ?: message.messageId.takeUnless { message.isEphemeral }
 
-        withFloodWaitRetry(message.chatIdLong) {
+        withFloodWaitRetry(message.chatId) {
             TelegramOutputSender.sendText(
                 client = client,
                 target = message.chatTarget,
@@ -336,7 +329,7 @@ class TelegramDelivery(
     suspend fun sendForSenderOnly(message: Message, text: String) {
         val receiver = requireNotNull(message.from?.id) { "An ephemeral reply needs a person to receive it" }
 
-        withFloodWaitRetry(message.chatIdLong) {
+        withFloodWaitRetry(message.chatId) {
             sendEphemeralWithAnchorFallback(message.ephemeralMessageId?.let(::ephemeralReplyParameters)) { anchor ->
                 sendTextMessage(
                     client = client,
@@ -374,7 +367,7 @@ class TelegramDelivery(
 
     /** As [notify]; the one refusal reported is the person's own, a chat never opened or blocked. */
     override suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome {
-        val chatId = person.telegramUserId
+        val chatId = person.id
 
         return runCatching {
             withFloodWaitRetry(chatId) {
@@ -408,7 +401,7 @@ class TelegramDelivery(
 
         // one output into the chat or the sender's DM, with a transcript row only for a send that happened;
         // false when nothing arrived, so the caption riding on it is not lost
-        suspend fun deliverOne(output: BotOutput, caption: String?, toPrivate: Boolean, replyTo: String? = null): Boolean {
+        suspend fun deliverOne(output: BotOutput, caption: String?, toPrivate: Boolean, replyTo: Int? = null): Boolean {
             // pace only behind an attempted send: if the whole outbox went out mid-run, the comment is the
             // first thing sent here
             if (sentAnything) delay(INTER_MESSAGE_DELAY)
@@ -419,7 +412,7 @@ class TelegramDelivery(
             val routedToPrivate = privateTarget != null
             val target = privateTarget ?: if (replyUnavailable) currentChatTarget else originTarget
             // an item answering another message of the chat is anchored there, whatever became of the turn's own
-            val chosenAnchor = replyTo?.telegramMessageIdOrNull?.takeUnless { routedToPrivate }
+            val chosenAnchor = replyTo?.takeUnless { routedToPrivate }
             val deliveryTarget =
                 when {
                     chosenAnchor != null -> currentChatTarget.copy(replyToMessageId = chosenAnchor)
@@ -594,7 +587,7 @@ class TelegramDelivery(
         senderPrivateChatId: Long?,
         text: String?,
         descriptor: String?,
-        answering: Long?,
+        answering: Int?,
     ) {
         val repository = groupLog ?: return
 
@@ -606,7 +599,7 @@ class TelegramDelivery(
         runCatching {
             repository.record(
                 GroupLogEntry(
-                    chat = telegramChat(chatId),
+                    chat = ChatRef(chatId),
                     messageId = null,
                     kind = GroupLogEntry.BOT_KIND,
                     sentAt = Instant.now(),
@@ -614,7 +607,7 @@ class TelegramDelivery(
                     descriptor = descriptor,
                     // the anchor is how the recent-chat slice knows this exchange is already in that user's
                     // own history.
-                    replyToMessageId = answering?.toString(),
+                    replyToMessageId = answering,
                 ),
             )
         }.onFailure {

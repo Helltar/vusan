@@ -19,13 +19,13 @@ import kotlin.time.TimeSource
  * An untagged group message as the adapter hands it over: only text a person typed, never a forward or a
  * command, which the adapter already turned away.
  *
- * [author] is the name the classifier sees, [sender] the qualified identity for what is keyed on the person.
+ * [author] is the name the classifier sees, [sender] the identity for what is keyed on the person.
  * [authorWaiting] is true while the author has a turn running or queued in this chat. [edited] marks an edit
  * of a just-sent message, asked about only when it names the bot.
  */
 data class AmbientCandidate(
     val chat: ChatRef,
-    val messageId: String,
+    val messageId: Int,
     val author: String,
     val sender: UserRef,
     val text: String,

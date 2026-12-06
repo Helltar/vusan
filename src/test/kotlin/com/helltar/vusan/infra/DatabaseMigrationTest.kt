@@ -1,5 +1,6 @@
 package com.helltar.vusan.infra
 
+import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.request.testChat
@@ -16,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
@@ -193,6 +195,44 @@ class DatabaseMigrationTest {
         }
     }
 
+    // ids written as text come back as the numbers they were, and a deleted task's id is never handed out again:
+    // an old `/tasks` keyboard still names it.
+    @Test
+    fun `ids stored as text are read back as numbers and the task counter is kept`() = withTempDb { dbPath ->
+        createSnapshot(dbPath, Schema.oldestStepped)
+        withStatement(dbPath) { statement ->
+            statement.execute(
+                "INSERT INTO scheduled_tasks (id, platform, user_id, chat_id, prompt, recurrence, timezone, next_fire_at, " +
+                        "creator_message_id) VALUES (1, 'TELEGRAM', '100', '-200', 'run the digest', 'once', 'UTC', " +
+                        "'2026-07-28 08:00:00.000000', '41'), (7, 'TELEGRAM', '100', '-200', 'gone', 'once', 'UTC', " +
+                        "'2026-07-28 08:00:00.000000', NULL)",
+            )
+            statement.execute("DELETE FROM scheduled_tasks WHERE id = 7")
+            statement.execute(
+                "INSERT INTO group_log (platform, chat_id, message_id, sender_id, kind, text, sent_at) " +
+                        "VALUES ('TELEGRAM', '-200', '12', '100', 'text', 'Train tickets for friday', '2026-08-04 12:00:00.000000')",
+            )
+        }
+        stampUserVersion(dbPath, Schema.oldestStepped)
+
+        runBlocking {
+            Db.connect(testConfig(dbPath))
+            try {
+                val tasks = TasksRepository()
+                val kept = tasks.listForUser(testUser(100)).single()
+
+                assertEquals(testChat(-200), kept.scope.chat)
+                assertEquals(41, kept.creatorMessageId)
+                assertEquals(8L, tasks.create(newTask()))
+
+                val logged = assertNotNull(GroupLogRepository().findMessage(testChat(-200), 12))
+                assertEquals(100L, logged.senderId)
+            } finally {
+                Db.disconnect()
+            }
+        }
+    }
+
     @Test
     fun `a step that fails leaves the database as it was found`() = withTempDb { dbPath ->
         createSnapshot(dbPath, Schema.oldestStepped)
@@ -233,7 +273,7 @@ class DatabaseMigrationTest {
             timezone = ZoneId.of("UTC"),
             nextFireAt = Instant.parse("2026-07-28T08:00:00Z"),
             creatorThreadId = null,
-            creatorMessageId = "9007199254740993",
+            creatorMessageId = 41,
             creatorUsername = "tester",
             creatorDisplayName = "Test User",
             chatIsPrivate = false,

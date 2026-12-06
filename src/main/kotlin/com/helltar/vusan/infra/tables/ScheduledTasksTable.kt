@@ -5,9 +5,8 @@ import org.jetbrains.exposed.v1.javatime.timestamp
 
 object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
 
-    val platform = platformColumn()
-    val userId = externalId("user_id")
-    val chatId = externalId("chat_id")
+    val userId = long("user_id")
+    val chatId = long("chat_id")
     val title = varchar("title", 200).nullable()
     val prompt = text("prompt")
     val recurrence = varchar("recurrence", 100)
@@ -21,8 +20,8 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     val selfInitiated = bool("self_initiated").default(false)
     val chatIsPrivate = bool("chat_is_private").default(true)
     val language = varchar("language", 16).nullable()
-    val creatorMessageId = externalId("creator_message_id").nullable()
-    val creatorThreadId = externalId("creator_thread_id").nullable()
+    val creatorMessageId = integer("creator_message_id").nullable()
+    val creatorThreadId = integer("creator_thread_id").nullable()
     val creatorUsername = varchar("creator_username", 64).nullable()
     val creatorDisplayName = varchar("creator_display_name", 200).nullable()
 
@@ -35,7 +34,7 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     val pausedForChatAccess = bool("paused_for_chat_access").default(false)
 
     init {
-        index(false, platform, userId)
+        index(false, userId)
         index(false, paused, nextFireAt)
     }
 }

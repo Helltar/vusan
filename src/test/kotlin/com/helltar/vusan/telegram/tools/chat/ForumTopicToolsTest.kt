@@ -29,7 +29,7 @@ class ForumTopicToolsTest {
         assertEquals("Trip photos", created.name)
         assertEquals(0x8EEE98, created.iconColor)
         assertEquals(
-            listOf(Destination(groupContext().chatRef, FakeChat.NEW_TOPIC_ID.toString()) to listOf<BotOutput>(BotOutput.Text("Post the best ones here."))),
+            listOf(Destination(groupContext().chatRef, FakeChat.NEW_TOPIC_ID) to listOf<BotOutput>(BotOutput.Text("Post the best ones here."))),
             delivery.unprompted,
         )
         assertTrue("${FakeChat.NEW_TOPIC_ID}" in result, result)
@@ -69,7 +69,7 @@ class ForumTopicToolsTest {
     fun `a member who may open topics may not rename one`() = runBlocking {
         val chat = FakeChat()
 
-        val failure = toolFailure { tools(chat, inTopic("12")).renameTopic("Trip photos 2025") }
+        val failure = toolFailure { tools(chat, inTopic(12)).renameTopic("Trip photos 2025") }
 
         assertTrue("rename, close or reopen" in failure, failure)
         assertEquals(emptyList(), chat.changes)
@@ -79,7 +79,7 @@ class ForumTopicToolsTest {
     fun `rename acts on the topic the conversation is in`() = runBlocking {
         val chat = topicAdminChat()
 
-        tools(chat, inTopic("12")).renameTopic("Trip photos 2025")
+        tools(chat, inTopic(12)).renameTopic("Trip photos 2025")
 
         val edit = chat.changes.filterIsInstance<EditForumTopic>().single()
         assertEquals(12, edit.messageThreadId)
@@ -90,7 +90,7 @@ class ForumTopicToolsTest {
     fun `a named topic wins over the conversation's own`() = runBlocking {
         val chat = topicAdminChat()
 
-        tools(chat, inTopic("12")).closeTopic(topicId = 55)
+        tools(chat, inTopic(12)).closeTopic(topicId = 55)
 
         assertEquals(listOf(55), chat.changes.filterIsInstance<CloseForumTopic>().map { it.messageThreadId })
     }
@@ -106,7 +106,7 @@ class ForumTopicToolsTest {
 
     private fun topicAdminChat() = FakeChat(member = ChatMemberAdministrator.builder().user(person).canManageTopics(true).build())
 
-    private fun inTopic(threadId: String): RequestContext = groupContext().let { it.copy(chat = it.chat.copy(threadId = threadId)) }
+    private fun inTopic(threadId: Int): RequestContext = groupContext().let { it.copy(chat = it.chat.copy(threadId = threadId)) }
 
     private fun tools(chat: FakeChat, context: RequestContext = groupContext()) = ForumTopicTools(chat.client, delivery, context)
 }

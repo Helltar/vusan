@@ -17,7 +17,6 @@ import com.helltar.vusan.config.llm.VisionRuntime
 import com.helltar.vusan.llm.codex.CodexAuthStore
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.ChatContext
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.request.personKeyOrNull
@@ -84,7 +83,7 @@ import io.ktor.client.*
 class ToolCatalogFactory(
     http: HttpClient,
     publicHttp: HttpClient,
-    // the tools the turn's messenger adds, built per turn
+    // the tools that need the Bot API client, built per turn
     private val platformTools: PlatformToolSets,
     private val config: AppConfig,
     private val conversation: ConversationRepository,
@@ -200,7 +199,7 @@ class ToolCatalogFactory(
     private val videoClient = xaiVideo?.let { XaiVideoClient(http, it, fileDownloadClient) }
 
     /**
-     * The Regolith server's client, or null when none is configured. An adapter's own command reads a
+     * The Regolith server's client, or null when none is configured. A telegram command reads a
      * person's sandbox through it, so every reader shares one client and the server limits it keeps.
      */
     val sandboxClient: SandboxClient? =
@@ -341,9 +340,8 @@ class ToolCatalogFactory(
         // confirmed.
         val TOOL_NAME_PROBE_CONTEXT =
             RequestContext(
-                platform = Platform.TELEGRAM,
-                chat = ChatContext(id = "1", isPrivate = true),
-                sender = SenderContext(id = "1"),
+                chat = ChatContext(id = 1, isPrivate = true),
+                sender = SenderContext(id = 1),
             )
     }
 }

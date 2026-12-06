@@ -48,20 +48,20 @@ class TaskSchedulerTest {
                 .copy(creatorUsername = "helltar", creatorDisplayName = "Helltar")
                 .toRequestContext()
 
-        assertEquals("-200", context.chat.id)
+        assertEquals(-200L, context.chat.id)
         assertFalse(context.chat.isPrivate)
-        assertEquals("100", context.sender.id)
+        assertEquals(100L, context.sender.id)
         assertEquals("helltar", context.sender.username)
         assertEquals("Helltar", context.sender.displayName)
     }
 
     @Test
     fun `a fired task runs in the topic it was created in`() {
-        val request = scheduledAgentRequest(task.copy(creatorThreadId = "42"), attempt = 1, ChatProfile.NONE)
+        val request = scheduledAgentRequest(task.copy(creatorThreadId = 42), attempt = 1, ChatProfile.NONE)
 
         // a follow-up the turn schedules anchors from here, so losing the topic sends it to General.
-        assertEquals("42", request.context.chat.threadId)
-        assertEquals("-200", request.context.chat.id)
+        assertEquals(42, request.context.chat.threadId)
+        assertEquals(-200L, request.context.chat.id)
         // nothing sent the turn, so there is no message to answer and none is invented.
         assertNull(request.context.messageId)
         assertNull(request.context.replyToMessageId)
@@ -72,16 +72,16 @@ class TaskSchedulerTest {
         assertNull(scheduledAgentRequest(task, attempt = 1, ChatProfile.NONE).context.chat.threadId)
     }
 
-    // the mention is the messenger's syntax, written where that is known; `tasks/` passes on who the person
+    // the mention is telegram markup, written by delivery; `tasks/` passes on who the person
     // is and why the bot is writing.
     @Test
     fun `a fire in a group carries who it belongs to, not how to write them`() {
-        val attribution = task.copy(creatorUsername = "helltar", creatorMessageId = "12").attribution
+        val attribution = task.copy(creatorUsername = "helltar", creatorMessageId = 12).attribution
 
         assertNotNull(attribution)
         assertEquals(testUser(100), attribution.person)
         assertEquals("helltar", attribution.username)
-        assertEquals("12", attribution.anchorMessageId)
+        assertEquals(12, attribution.anchorMessageId)
         assertEquals(AttributionReason.SCHEDULED, attribution.reason)
     }
 

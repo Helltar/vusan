@@ -7,11 +7,10 @@ import org.jetbrains.exposed.v1.javatime.timestamp
 // asking again replaces the end, and the end passing retires the row.
 object LeaveAloneTable : Table("leave_alone") {
 
-    val platform = platformColumn()
-    val chatId = externalId("chat_id")
-    val userId = externalId("user_id")
+    val chatId = long("chat_id")
+    val userId = long("user_id")
 
     val endsAt = timestamp("ends_at")
 
-    override val primaryKey = PrimaryKey(platform, chatId, userId)
+    override val primaryKey = PrimaryKey(chatId, userId)
 }

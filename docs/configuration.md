@@ -44,8 +44,8 @@ LLM_API_KEY=sk-proj-qwerty
 | `BANNED_IDS`  | empty   | IDs Vusan ignores, whatever else allows them.                |
 
 - **Format** — separated by commas, spaces or semicolons. Positive IDs are users, negative ones
-  groups, and an allowed group admits everyone in it. `telegram:123456789` names the messenger
-  explicitly; a plain number means Telegram. `OWNER_ID` takes either form.
+  groups, and an allowed group admits everyone in it. `OWNER_ID` is a plain number too: the
+  `telegram:` prefix earlier releases accepted now stops startup with the number to write instead.
 - **Empty `ALLOWED_IDS`** — Vusan answers the owner alone.
 - **Bans win** — over the allowlist and over the owner, which is how one person is shut out of an
   open group. A banned ID gets nothing, and their tasks wait until the ban is lifted.

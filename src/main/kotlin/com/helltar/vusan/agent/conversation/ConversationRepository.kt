@@ -55,8 +55,7 @@ data class ConversationStats(
 /**
  * The stored conversation between one person and the bot **in one chat**. Every method takes a whole
  * [ConversationScope]: history replays as that user's own `user`/`assistant` turns, so one thread per user
- * would let a private exchange resurface in a group and, across messengers, let two people sharing an id read
- * each other's. What travels between chats is durable memory ([com.helltar.vusan.agent.memory]), not raw
+ * would let a private exchange resurface in a group. What travels between chats is durable memory ([com.helltar.vusan.agent.memory]), not raw
  * turns.
  */
 class ConversationRepository {
@@ -94,7 +93,6 @@ class ConversationRepository {
         val interactionId = UUID.randomUUID().toString()
 
         ConversationMessagesTable.batchInsert(turns) { turn ->
-            this[ConversationMessagesTable.platform] = scope.platform
             this[ConversationMessagesTable.userId] = scope.user.id
             this[ConversationMessagesTable.chatId] = scope.chat.id
             this[ConversationMessagesTable.interactionId] = interactionId
@@ -137,7 +135,6 @@ class ConversationRepository {
                 it[ConversationsTable.summarizedThroughMessageId] = throughMessageId
             },
         ) {
-            it[ConversationsTable.platform] = scope.platform
             it[ConversationsTable.userId] = scope.user.id
             it[ConversationsTable.chatId] = scope.chat.id
             it[ConversationsTable.revision] = 0L
@@ -198,7 +195,6 @@ class ConversationRepository {
             dbRead {
                 ConversationMessagesTable
                     .select(
-                        ConversationMessagesTable.platform,
                         ConversationMessagesTable.userId,
                         ConversationMessagesTable.chatId,
                     )
@@ -206,11 +202,9 @@ class ConversationRepository {
                     .withDistinct()
                     .limit(maxConversations)
                     .map {
-                        val platform = it[ConversationMessagesTable.platform]
-
                         ConversationScope(
-                            user = UserRef(platform, it[ConversationMessagesTable.userId]),
-                            chat = ChatRef(platform, it[ConversationMessagesTable.chatId]),
+                            user = UserRef(it[ConversationMessagesTable.userId]),
+                            chat = ChatRef(it[ConversationMessagesTable.chatId]),
                         )
                     }
             }
@@ -252,7 +246,6 @@ class ConversationRepository {
                     it[ConversationsTable.summarizedThroughMessageId] = 0L
                 },
             ) {
-                it[ConversationsTable.platform] = scope.platform
                 it[ConversationsTable.userId] = scope.user.id
                 it[ConversationsTable.chatId] = scope.chat.id
                 it[ConversationsTable.revision] = 1L
@@ -265,7 +258,7 @@ class ConversationRepository {
      * and each revision counts the wipe. Answers how many messages went, and from how many people.
      */
     suspend fun clearChat(chat: ChatRef): ClearedConversations = dbTransaction {
-        val inChat = (ConversationMessagesTable.platform eq chat.platform) and (ConversationMessagesTable.chatId eq chat.id)
+        val inChat = ConversationMessagesTable.chatId eq chat.id
 
         val people =
             ConversationMessagesTable
@@ -276,7 +269,7 @@ class ConversationRepository {
 
         val messages = ConversationMessagesTable.deleteWhere { inChat }
 
-        ConversationsTable.update({ (ConversationsTable.platform eq chat.platform) and (ConversationsTable.chatId eq chat.id) }) {
+        ConversationsTable.update({ ConversationsTable.chatId eq chat.id }) {
             it[ConversationsTable.revision] = ConversationsTable.revision + 1L
             it[ConversationsTable.summary] = null
             it[ConversationsTable.summarizedThroughMessageId] = 0L
@@ -328,13 +321,11 @@ class ConversationRepository {
 }
 
 private fun conversationIs(scope: ConversationScope): Op<Boolean> =
-    (ConversationMessagesTable.platform eq scope.platform) and
-            (ConversationMessagesTable.userId eq scope.user.id) and
+    (ConversationMessagesTable.userId eq scope.user.id) and
             (ConversationMessagesTable.chatId eq scope.chat.id)
 
 private fun conversationRowIs(scope: ConversationScope): Op<Boolean> =
-    (ConversationsTable.platform eq scope.platform) and
-            (ConversationsTable.userId eq scope.user.id) and
+    (ConversationsTable.userId eq scope.user.id) and
             (ConversationsTable.chatId eq scope.chat.id)
 
 private data class StoredRow(

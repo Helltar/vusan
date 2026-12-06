@@ -21,6 +21,7 @@ import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.tasks.TaskScheduler
@@ -39,7 +40,6 @@ import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.inbound.VoiceTranscriptionResult
 import com.helltar.vusan.telegram.inbound.ambientCandidateOrNull
 import com.helltar.vusan.telegram.inbound.captionedPartOrNull
-import com.helltar.vusan.telegram.inbound.chatIdLong
 import com.helltar.vusan.telegram.inbound.describeIncomingSticker
 import com.helltar.vusan.telegram.inbound.forumTopicIdOrNull
 import com.helltar.vusan.telegram.inbound.isBotCommand
@@ -50,7 +50,6 @@ import com.helltar.vusan.telegram.inbound.language
 import com.helltar.vusan.telegram.inbound.leadingBotCommandOrNull
 import com.helltar.vusan.telegram.inbound.logDenied
 import com.helltar.vusan.telegram.inbound.logIncoming
-import com.helltar.vusan.telegram.inbound.messageIdLong
 import com.helltar.vusan.telegram.inbound.messageTextOrNull
 import com.helltar.vusan.telegram.inbound.realReplyOrNull
 import com.helltar.vusan.telegram.inbound.sanitizeUserText
@@ -198,7 +197,7 @@ internal class TelegramBotRunner(
         return scope.launch(Dispatchers.Default) {
             heartbeat.start()
 
-            client.publishCommandMenu(sandbox, accessPolicy.telegramOwnerId.takeIf { forgetMenu != null })
+            client.publishCommandMenu(sandbox, accessPolicy.owner?.id.takeIf { forgetMenu != null })
 
             // what the last run received and never handled. it queues behind the first poll, which only
             // affects answer order: a message seen on both paths is still claimed once, by
@@ -329,7 +328,7 @@ internal class TelegramBotRunner(
 
             if (linesKey != null && !joinsLines) pending.remove(linesKey)?.let { flush(listOf(it)) }
 
-            val albumKey = message.mediaGroupId?.let { "album:${message.chatIdLong}:$it" }
+            val albumKey = message.mediaGroupId?.let { "album:${message.chatId}:$it" }
 
             when {
                 albumKey != null -> {
@@ -371,7 +370,7 @@ internal class TelegramBotRunner(
 
     // one person's lines in one chat and topic; a message without a sender of its own joins no run.
     private fun Message.linesKeyOrNull(): String? =
-        senderIdOrNull()?.let { "lines:$chatIdLong:${forumTopicIdOrNull ?: 0}:$it" }
+        senderIdOrNull()?.let { "lines:$chatId:${forumTopicIdOrNull ?: 0}:$it" }
 
     // recorded before [shouldHandle], because the messages worth recapping are the ones nobody addressed to
     // the bot, and before album buffering so each part is logged.
@@ -395,7 +394,7 @@ internal class TelegramBotRunner(
         if (isPrivateChat || senderChat != null) return
         val sender = from?.takeUnless { it.isBot } ?: return
 
-        floor.lineFrom(telegramChat(chatIdLong), forumTopicIdOrNull?.toString(), telegramUser(sender.id))
+        floor.lineFrom(ChatRef(chatId), forumTopicIdOrNull, UserRef(sender.id))
     }
 
     // a vote reaches no dispatch path, so without this the bot would ask a question in a group and never
@@ -422,7 +421,7 @@ internal class TelegramBotRunner(
         val catalog = stickerCatalog ?: return
         val sticker = message.sticker ?: return
 
-        launchHandling(message) { catalog.observe(message.chatIdLong, sticker) }
+        launchHandling(message) { catalog.observe(message.chatId, sticker) }
     }
 
     // one bad update must neither kill the polling loop nor cancel sibling handlers.
@@ -431,7 +430,7 @@ internal class TelegramBotRunner(
             runCatching { block() }
                 .onFailure { e ->
                     e.rethrowIfCancellation()
-                    log.error(e) { "update handling failed for chat=${message.chatIdLong} msg=${message.messageIdLong}" }
+                    log.error(e) { "update handling failed for chat=${message.chatId} msg=${message.messageId}" }
                 }
         }
     }
@@ -470,7 +469,7 @@ internal class TelegramBotRunner(
             runCatching { delivery.sendForSenderOnly(message, Messages.of(message.language).ephemeralChatReply) }
                 .onFailure { error ->
                     error.rethrowIfCancellation()
-                    log.warn { "could not answer an ephemeral message in chat=${message.chatIdLong}: ${error.message}" }
+                    log.warn { "could not answer an ephemeral message in chat=${message.chatId}: ${error.message}" }
                 }
 
             return
@@ -515,7 +514,7 @@ internal class TelegramBotRunner(
         val addressedPart = parts.first { shouldHandle(it, botProfile.userId, botProfile.usernames) }
         val acceptance = anchor.acceptance(botProfile, captionSource = addressedPart) ?: return
 
-        parts.dropLast(1).forEach { answeredMessages.markAnswered(it.chatIdLong, it.messageIdLong, Instant.now()) }
+        parts.dropLast(1).forEach { answeredMessages.markAnswered(it.chatId, it.messageId, Instant.now()) }
 
         val userText =
             parts.mapNotNull { it.messageTextOrNull() }
@@ -523,7 +522,7 @@ internal class TelegramBotRunner(
                 .trim()
                 .ifBlank { MENTION_ONLY_PROMPT }
 
-        log.info { "${parts.size} lines answered as one: chat=${anchor.chatIdLong} msgs=${parts.map { it.messageIdLong }}" }
+        log.info { "${parts.size} lines answered as one: chat=${anchor.chatId} msgs=${parts.map { it.messageId }}" }
 
         turns.dispatchToAgent(anchor, userText, botProfile, inputKind = "text batch", ambient = acceptance.ambient)
     }
@@ -571,7 +570,7 @@ internal class TelegramBotRunner(
 
         // the message is already claimed, so tell the person instead of staying silent.
         if (transcriber == null) {
-            log.info { "$inputKind message cannot be heard: STT not configured (chat=${message.chatIdLong} user=${message.senderIdOrNull()})" }
+            log.info { "$inputKind message cannot be heard: STT not configured (chat=${message.chatId} user=${message.senderIdOrNull()})" }
             delivery.sendReply(message, Messages.of(message.language).voiceUnsupportedReply)
 
             return
@@ -589,7 +588,7 @@ internal class TelegramBotRunner(
                 }
 
                 is VoiceTranscriptionResult.Empty -> {
-                    log.info { "$inputKind transcription empty (chat=${message.chatIdLong}): ${result.reason}" }
+                    log.info { "$inputKind transcription empty (chat=${message.chatId}): ${result.reason}" }
                     delivery.sendReply(message, messages.voiceEmptyReply)
                     return
                 }
@@ -691,11 +690,11 @@ internal class TelegramBotRunner(
     // transcript row, a sticker lookup, an album buffer or a coroutine. every path into [isAccepted] is
     // behind it.
     private fun Message.passesAllowlist(botProfile: BotProfile): Boolean {
-        if (accessPolicy.allows(telegramChat(chatIdLong), senderRefOrNull())) return true
+        if (accessPolicy.allows(ChatRef(chatId), senderRefOrNull())) return true
 
         // log only messages aimed at the bot, not all the chat traffic it sees.
         if (shouldHandle(this, botProfile.userId, botProfile.usernames))
-            logDenied(accessPolicy.denialReason(telegramChat(chatIdLong), senderRefOrNull()))
+            logDenied(accessPolicy.denialReason(ChatRef(chatId), senderRefOrNull()))
 
         return false
     }
@@ -727,7 +726,7 @@ internal class TelegramBotRunner(
         val addressing = ambient ?: return false
         val sender = senderIdOrNull() ?: return false
         // the floor is closed either way, so the classifier is not paid for.
-        if (floor.isClosed(telegramChat(chatIdLong), forumTopicIdOrNull?.toString(), telegramUser(sender))) return false
+        if (floor.isClosed(ChatRef(chatId), forumTopicIdOrNull, UserRef(sender))) return false
 
         val waiting = agent.hasTurnUnderWay(conversationScopeOf(sender))
         val candidate = ambientCandidateOrNull(captionSource, authorWaiting = waiting) ?: return false
@@ -739,9 +738,9 @@ internal class TelegramBotRunner(
     // downloaded and no typing indicator opens. keyed on the sender, as the turn would be.
     private fun Message.isFloorClosed(): Boolean {
         val sender = senderIdOrNull() ?: return false
-        val closed = floor.isClosed(telegramChat(chatIdLong), forumTopicIdOrNull?.toString(), telegramUser(sender))
+        val closed = floor.isClosed(ChatRef(chatId), forumTopicIdOrNull, UserRef(sender))
 
-        if (closed) log.info { "floor closed: left unanswered, chat=$chatIdLong user=$sender msg=$messageIdLong" }
+        if (closed) log.info { "floor closed: left unanswered, chat=$chatId user=$sender msg=$messageId" }
 
         return closed
     }
@@ -749,15 +748,15 @@ internal class TelegramBotRunner(
     private fun Message.claimForTurn(): Boolean {
         // otherwise an edit looks like a new message in the log. after the addressing check (an edit nobody
         // aimed at the bot starts nothing) and before the claim, so a refused duplicate is labeled.
-        if (editDate != null) log.info { "edit reaches the agent: chat=$chatIdLong msg=$messageIdLong" }
+        if (editDate != null) log.info { "edit reaches the agent: chat=$chatId msg=$messageId" }
 
         // telegram delivers one message more than once, as an edit and as a redelivery under a fresh update
         // id that the session's duplicate filter misses; a second turn would repeat an answer. an ephemeral
         // command has no message id to claim, and its own id is reused once it expires.
         if (isEphemeral) return true
 
-        if (!answeredMessages.markAnswered(chatIdLong, messageIdLong, Instant.now())) {
-            log.warn { "skipping a message already answered: chat=$chatIdLong msg=$messageIdLong" }
+        if (!answeredMessages.markAnswered(chatId, messageId, Instant.now())) {
+            log.warn { "skipping a message already answered: chat=$chatId msg=$messageId" }
             return false
         }
 
@@ -861,7 +860,7 @@ internal fun Message.joinsTextBatch(): Boolean =
             realReplyOrNull == null &&
             messageTextOrNull()?.leadingBotCommandOrNull() == null
 
-internal fun Message.senderRefOrNull(): UserRef? = senderIdOrNull()?.let(::telegramUser)
+internal fun Message.senderRefOrNull(): UserRef? = senderIdOrNull()?.let(::UserRef)
 
 internal fun Message.conversationScopeOf(userId: Long): ConversationScope =
-    ConversationScope(telegramUser(userId), telegramChat(chatIdLong))
+    ConversationScope(UserRef(userId), ChatRef(chatId))

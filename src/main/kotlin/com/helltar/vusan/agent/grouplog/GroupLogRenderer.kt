@@ -30,7 +30,7 @@ internal data class RenderedGroupLog(val text: String, val includedCount: Int, v
  * read out of the file. Lines of [marked] rows start with `*`, the matches of a search among the lines around
  * them.
  */
-internal class LineDetail(val topics: Map<String, String> = emptyMap(), val marked: Set<Long> = emptySet())
+internal class LineDetail(val topics: Map<Int, String> = emptyMap(), val marked: Set<Long> = emptySet())
 
 /**
  * Drops the exchanges [userId] already had with the bot: their answered messages and the bot's answers.
@@ -42,7 +42,7 @@ internal class LineDetail(val topics: Map<String, String> = emptyMap(), val mark
  * The link is the reply anchor: in a group the bot answers by replying. An unanchored reply (a scheduled
  * task, a rejected anchor) has no link and stays, as nothing proves it a duplicate.
  */
-internal fun List<GroupLogEntry>.withoutExchangesWith(userId: String): List<GroupLogEntry> {
+internal fun List<GroupLogEntry>.withoutExchangesWith(userId: Long): List<GroupLogEntry> {
     val ownMessageIds = mapNotNullTo(mutableSetOf()) { it.messageId.takeIf { _ -> it.senderId == userId } }
 
     val answeredIds =

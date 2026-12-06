@@ -25,8 +25,8 @@ private const val MAX_FILE_ID_CHARS = 200
 private const val DEFAULT_CHAT_FILE_NAME = "file"
 
 /**
- * Resends a file the platform already holds, by its id. A `file_id` names a file within one bot's view of one
- * chat, a concept no other messenger has, so this is apart from [FileTools], which works anywhere.
+ * Resends a file telegram already holds, by its id. A `file_id` names a file within one bot's view of one chat
+ * and is sent through the Bot API client, so this is apart from [FileTools], which needs neither.
  */
 class ChatFileTools(
     private val telegram: TelegramClient,

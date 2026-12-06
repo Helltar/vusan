@@ -5,15 +5,14 @@ import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.i18n.TaskDeliveryElsewhere
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.ScheduledTask
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.tasks.nextFireAfterResume
 import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.EditableMessage
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramUser
-import com.helltar.vusan.telegram.telegramUserId
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.editTextMessage
 import com.helltar.vusan.telegram.delivery.isMessageNotModified
@@ -109,7 +108,7 @@ internal class TaskMenuHandler(
                 is TaskMenuAction.Back -> editMenu(chatId, message, userId, chatIsPrivate, messages)
 
                 is TaskMenuAction.Pause -> {
-                    if (!tasks.pauseForUser(telegramUser(userId), action.taskId, scopedChatId?.let(::telegramChat))) {
+                    if (!tasks.pauseForUser(UserRef(userId), action.taskId, scopedChatId?.let(::ChatRef))) {
                         editMenu(chatId, message, userId, chatIsPrivate, messages)
                         return answerUnavailable(callbackQueryId, messages)
                     }
@@ -118,7 +117,7 @@ internal class TaskMenuHandler(
                 }
 
                 is TaskMenuAction.Resume -> {
-                    val task = tasks.findForUser(telegramUser(userId), action.taskId, scopedChatId?.let(::telegramChat))
+                    val task = tasks.findForUser(UserRef(userId), action.taskId, scopedChatId?.let(::ChatRef))
 
                     if (task == null) {
                         editMenu(chatId, message, userId, chatIsPrivate, messages)
@@ -137,7 +136,7 @@ internal class TaskMenuHandler(
                         return
                     }
 
-                    if (!tasks.resumeForUser(telegramUser(userId), action.taskId, nextFireAt, scopedChatId?.let(::telegramChat))) {
+                    if (!tasks.resumeForUser(UserRef(userId), action.taskId, nextFireAt, scopedChatId?.let(::ChatRef))) {
                         editMenu(chatId, message, userId, chatIsPrivate, messages)
                         return answerUnavailable(callbackQueryId, messages)
                     }
@@ -146,7 +145,7 @@ internal class TaskMenuHandler(
                 }
 
                 is TaskMenuAction.ConfirmDelete -> {
-                    val task = tasks.findForUser(telegramUser(userId), action.taskId, scopedChatId?.let(::telegramChat))
+                    val task = tasks.findForUser(UserRef(userId), action.taskId, scopedChatId?.let(::ChatRef))
 
                     if (task == null) {
                         editMenu(chatId, message, userId, chatIsPrivate, messages)
@@ -157,7 +156,7 @@ internal class TaskMenuHandler(
                 }
 
                 is TaskMenuAction.Delete -> {
-                    if (!tasks.deleteForUser(telegramUser(userId), action.taskId, scopedChatId?.let(::telegramChat))) {
+                    if (!tasks.deleteForUser(UserRef(userId), action.taskId, scopedChatId?.let(::ChatRef))) {
                         editMenu(chatId, message, userId, chatIsPrivate, messages)
                         return answerUnavailable(callbackQueryId, messages)
                     }
@@ -217,12 +216,12 @@ internal class TaskMenuHandler(
                             icons.button(
                                 Icon.DELETE,
                                 messages.taskMenuDeleteButton,
-                                TaskMenuAction.Delete(task.scope.user.telegramUserId, task.id).serialize(),
+                                TaskMenuAction.Delete(task.scope.user.id, task.id).serialize(),
                             ),
                             icons.button(
                                 Icon.BACK,
                                 messages.taskMenuBackButton,
-                                TaskMenuAction.Back(task.scope.user.telegramUserId).serialize(),
+                                TaskMenuAction.Back(task.scope.user.id).serialize(),
                             ),
                         ),
                     ),
@@ -244,10 +243,10 @@ internal class TaskMenuHandler(
         messages: Messages,
     ): TaskMenu {
         val currentChatOnly = !chatIsPrivate
-        val listedTasks = tasks.listForUser(telegramUser(userId), chatId.takeIf { currentChatOnly }?.let(::telegramChat))
+        val listedTasks = tasks.listForUser(UserRef(userId), chatId.takeIf { currentChatOnly }?.let(::ChatRef))
         // the capacity line pairs with the per-user cap, so it counts what that cap governs; the bot's
         // follow-ups are listed below with their own limit.
-        val totalTasks = tasks.countForUser(telegramUser(userId), selfInitiated = false)
+        val totalTasks = tasks.countForUser(UserRef(userId), selfInitiated = false)
 
         val shownTasks = listedTasks.fittingInMenu(messages, currentChatOnly)
         val hiddenTasks = listedTasks.size - shownTasks.size

@@ -71,7 +71,7 @@ internal class RecordingDelivery : OutputDelivery {
 
     override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome = error("not a turn")
 
-    override suspend fun deliverUnprompted(destination: Destination, outputs: List<BotOutput>, anchorMessageId: String?): DeliveryOutcome {
+    override suspend fun deliverUnprompted(destination: Destination, outputs: List<BotOutput>, anchorMessageId: Int?): DeliveryOutcome {
         unprompted += destination to outputs
 
         return DeliveryOutcome.Handled

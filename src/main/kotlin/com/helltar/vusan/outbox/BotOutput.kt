@@ -13,18 +13,14 @@ sealed class BotOutput {
     data class InlineChoice(
         val question: String,
         val options: List<String>,
-        // the external id of the person the buttons are for; only they may press one.
-        val ownerId: String,
+        // the person the buttons are for; only they may press one.
+        val ownerId: Long,
         val historyRevision: Long,
-        val originMessageId: String? = null,
+        val originMessageId: Int? = null,
     ) : BotOutput() {
         init {
             validateQuestionAndOptions("Inline choice", question, options)
-            require(ownerId.isNotBlank()) { "Inline choice owner id must not be blank" }
             require(historyRevision >= 0L) { "Inline choice history revision must not be negative" }
-            require(originMessageId == null || originMessageId.isNotBlank()) {
-                "Inline choice origin message id must not be blank"
-            }
         }
     }
 
@@ -197,9 +193,9 @@ sealed class BotOutput {
         }
     }
 
-    data class Reaction(val messageId: String, val emoji: String) : BotOutput() {
+    data class Reaction(val messageId: Int, val emoji: String) : BotOutput() {
         init {
-            require(messageId.isNotBlank()) { "Reaction message id must not be blank" }
+            require(messageId > 0) { "Reaction message id must be positive" }
             require(emoji.isNotBlank()) { "Reaction emoji must not be blank" }
         }
     }

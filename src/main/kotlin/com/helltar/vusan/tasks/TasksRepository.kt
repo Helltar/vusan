@@ -22,7 +22,6 @@ class TasksRepository {
     suspend fun create(task: NewScheduledTask): Long = dbTransaction {
         ScheduledTasksTable
             .insertAndGetId {
-                it[platform] = task.scope.platform
                 it[userId] = task.scope.user.id
                 it[chatId] = task.scope.chat.id
                 it[prompt] = task.prompt
@@ -230,8 +229,8 @@ class TasksRepository {
             id = this[ScheduledTasksTable.id].value,
             scope =
                 ConversationScope(
-                    user = UserRef(this[ScheduledTasksTable.platform], this[ScheduledTasksTable.userId]),
-                    chat = ChatRef(this[ScheduledTasksTable.platform], this[ScheduledTasksTable.chatId]),
+                    user = UserRef(this[ScheduledTasksTable.userId]),
+                    chat = ChatRef(this[ScheduledTasksTable.chatId]),
                 ),
             prompt = this[ScheduledTasksTable.prompt],
             title = this[ScheduledTasksTable.title],
@@ -277,7 +276,7 @@ class TasksRepository {
 }
 
 private fun ownedBy(owner: UserRef): Op<Boolean> =
-    (ScheduledTasksTable.platform eq owner.platform) and (ScheduledTasksTable.userId eq owner.id)
+    ScheduledTasksTable.userId eq owner.id
 
 private fun inChat(chat: ChatRef): Op<Boolean> =
-    (ScheduledTasksTable.platform eq chat.platform) and (ScheduledTasksTable.chatId eq chat.id)
+    ScheduledTasksTable.chatId eq chat.id

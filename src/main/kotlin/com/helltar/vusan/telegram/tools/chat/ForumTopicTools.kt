@@ -5,8 +5,6 @@ import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.api
-import com.helltar.vusan.telegram.telegramChatId
-import com.helltar.vusan.telegram.telegramThreadId
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -35,7 +33,7 @@ class ForumTopicTools(
 ) : ToolSet {
 
     private val chatId: Long
-        get() = context.chatRef.telegramChatId
+        get() = context.chatRef.id
 
     @Tool(ForumTopicToolDescriptions.CREATE_TOPIC)
     suspend fun createTopic(
@@ -59,7 +57,7 @@ class ForumTopicTools(
 
         if (firstMessage.isNotEmpty()) {
             delivery.deliverUnprompted(
-                Destination(context.chatRef, topic.messageThreadId.toString()),
+                Destination(context.chatRef, topic.messageThreadId),
                 listOf(BotOutput.Text(firstMessage)),
             )
         }
@@ -115,7 +113,7 @@ class ForumTopicTools(
 
     // the General topic has no id and its own methods, which these tools do not offer
     private fun targetTopic(topicId: Int?): Int =
-        requireNotNull(topicId ?: telegramThreadId(context.chat.threadId)) {
+        requireNotNull(topicId ?: context.chat.threadId) {
             "this conversation is in the group's General topic, which cannot be renamed, closed or reopened " +
                     "this way; name a topic `createTopic` opened"
         }

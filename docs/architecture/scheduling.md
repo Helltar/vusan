@@ -9,8 +9,8 @@ Part of the [architecture index](../architecture.md).
   the stop button reach it like any turn, and without a job to be canceled the one they would end is the scheduler's
   own loop. A stopped fire is not a failure — it is not retried, the chat gets the same "stopped" notice a stopped
   turn does, and the recurrence moves on. Fires are delivered through the
-  `delivery/OutputDelivery` port, which is what keeps `tasks/` free of any messenger: it addresses a `Destination`
-  (chat and optional thread), names the `UserRef` a DM-routed item belongs to, and answers a
+  `delivery/OutputDelivery` port, which is what keeps the Bot API client out of `tasks/`: it addresses a `Destination`
+  (chat and optional topic), names the `UserRef` a DM-routed item belongs to, and answers a
   `DeliveryOutcome`. Chat facts come the same way, through `request/ChatProfileLookup`. A task runs with no incoming message behind it, so its `<message_context>` is
   rebuilt from what the task stored — the chat, and who set it up — instead of the live chat flavor, title, and
   description a normal turn carries. A follow-up the bot set itself (`selfInitiated`), in a group or a private chat, is dropped instead of

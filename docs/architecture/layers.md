@@ -52,7 +52,7 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   `TurnPrompt` renders the blocks the model is shown for this turn, `TurnShelf` keeps what the turn's tool calls made
   under the labels later calls take it by, `TurnInput` writes the ones the request itself
   arrives in — what it replies to, the quoted fragment, the attachment, an album, a transcript, a pressed choice — so
-  every adapter fills in the tags the contract describes instead of spelling its own, `TurnSurroundings` reads what the chat around
+  `telegram/` fills in the tags the contract describes instead of spelling its own, `TurnSurroundings` reads what the chat around
   the turn adds to it — the group's diary, the slice of what the group was just saying, the sticker shortlist — each only
   where it applies, `TurnHistory` decides what the finished turn leaves
   behind, and `ProviderErrors` reads a provider's refusal out of the status and body the client kept and picks the
@@ -77,8 +77,8 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   keep to.
 - **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …).
   `ToolCatalogFactory` owns clients and builds a per-request `ToolCatalog` from required tools, optional tools whose
-  env/config is present, and whatever the turn's messenger adds through the `PlatformToolSets` port — a tool only one
-  messenger can implement lives in that adapter, so the factory never names one. The catalog splits what is registered
+  env/config is present, and the tools `telegram/` adds through the `PlatformToolSets` port — a tool that needs the
+  Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
   from what the request carries: a set registered under a `ToolGroup` is in the catalog from the first step, but its
   schemas are withheld until the model calls `loadTools` (`tools/catalog/`), which the `<tool_groups>` menu in the
   turn prompt tells it about. Deferring is what keeps the schemas of a dozen rarely-used capabilities out of the
@@ -95,14 +95,13 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
 - **`outbox/`** — the output model. `BotOutput` is the immutable sealed set of Telegram outputs (text, inline choice,
   rich message, photo, voice, audio, video, document, poll, reaction, …); `BotOutbox` is the per-request queue tools
   write into, holding each `BotOutput` as an `OutboxItem` that captures its private-routing decision.
-- **`request/`** — the request-scoped input model shared across layers. `RequestContext` is the single record an
-  adapter builds at ingress and the runner and every tool then read: a `ChatContext` (where the turn is — id, flavor,
+- **`request/`** — the request-scoped input model shared across layers. `RequestContext` is the single record
+  `telegram/` builds at ingress and the runner and every tool then read: a `ChatContext` (where the turn is — id, flavor,
   sub-conversation, title, description and what the chat allows), a `SenderContext` (who sent it, and whether that
-  sender is one person at all rather than a shared account the platform posts under), the message being answered — or
-  `null` when nothing sent one — its reply anchor, the attachments and the language. Every reference in it is opaque
-  text, a message and a topic as much as a person or a chat: `telegram/TelegramIds.kt` is the only place that reads one
-  back as a number. Beside it: `ChatProfile` (what an
-  adapter has to look the chat up for), `ChatCapabilities` (what the chat lets the bot post, and its slow mode —
+  sender is one person at all rather than a shared account Telegram posts under), the message being answered — or
+  `null` when nothing sent one — its reply anchor, the attachments and the language. Ids are Telegram's own: `UserRef`
+  and `ChatRef` wrap the `Long` user and chat ids, and a message or a topic is the Bot API's `Int`. Beside it:
+  `ChatProfile` (what `telegram/` has to look the chat up for), `ChatCapabilities` (what the chat lets the bot post, and its slow mode —
   defaulting to unrestricted so a failed lookup never removes an ability — plus the admin rights to change the chat's
   info and manage its topics, which default to absent), and `AttachedFile` (photo, video, or document, from the
   current message or a replied-to message, that vision (`describeImage`, `describeVideo`) and the sandbox
@@ -114,17 +113,16 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
 - **`delivery/`** — the shared output address and port: a `Destination` (chat plus optional thread — an anchor is not
   part of an address), the `Attribution` saying who a scheduled answer belongs to, where it hangs, and why the chat is
   hearing from the bot at all
-  (`AttributionReason`) — the adapter writes the mention itself, since naming a person is platform syntax — and
-  `OutputDelivery`, which an adapter implements so nothing outside one needs a messenger client to deliver a turn. Its
-  `deliverUnprompted` is the send with no person behind it at all — what the bot says of its own accord, optionally
-  hung under one message — and its `notifyPrivately` is a notice for one person, in whichever chat the adapter knows
-  as theirs.
+  (`AttributionReason`) — delivery writes the mention itself, since it is Telegram markup — and `OutputDelivery`,
+  which `telegram/` implements so nothing outside it needs the Bot API client to deliver a turn, and the scheduler and
+  initiative are tested against plain fakes. Its `deliverUnprompted` is the send with no person behind it at all — what
+  the bot says of its own accord, optionally hung under one message — and its `notifyPrivately` is a notice for one
+  person, in their private chat.
 - **`tasks/`** — scheduled-task subsystem: storage, persisted pause state, recurrence math, and the background
-  `TaskScheduler`. It knows no messenger: it delivers through `OutputDelivery` and reads chat facts through
+  `TaskScheduler`. It holds no Bot API client: it delivers through `OutputDelivery` and reads chat facts through
   `ChatProfileLookup`.
-- **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton and the Ktor `Http` client. Every
-  table that holds state belonging to somebody carries a `platform` column beside the external id, so two messengers
-  issuing the same number never read each other's rows. `Db.connect` creates a fresh database whole and stamps the version
+- **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton and the Ktor `Http` client. Tables
+  key their rows on Telegram's own ids, as numbers. `Db.connect` creates a fresh database whole and stamps the version
   declared in `infra/Schema.kt` into SQLite's own `PRAGMA user_version`. Nothing is inferred by comparing declarations
   to what is there: an older database is moved forward through `Schema.steps`, plain SQL per version run in one
   transaction with the stamps after a `VACUUM INTO` copy is kept beside it (`vusan.db.schema-<N>`), and a test holds

@@ -6,7 +6,6 @@ import java.time.Instant
 
 // which sticker sets a chat uses, and how recently. the catalog is global but the index is per chat, so a
 // group sees only the stickers its own people use.
-// telegram-owned; `chat_id` has no `platform`, as in TelegramChatStickersTable.
 object TelegramChatStickerSetsTable : Table("telegram_chat_sticker_sets") {
 
     val chatId = long("chat_id")

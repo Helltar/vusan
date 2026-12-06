@@ -137,9 +137,9 @@ class LlmRuntimeTest {
     fun `each conversation gets a prompt cache key of its own`() {
         val base = resolveLlmRuntime(openAi()).chatOptions
 
-        val one = base.forConversation("telegram:1@-100").promptCacheKey
-        val again = base.forConversation("telegram:1@-100").promptCacheKey
-        val other = base.forConversation("telegram:2@-100").promptCacheKey
+        val one = base.forConversation("1@-100").promptCacheKey
+        val again = base.forConversation("1@-100").promptCacheKey
+        val other = base.forConversation("2@-100").promptCacheKey
 
         assertEquals(one, again)
         assertNotEquals(one, other)
@@ -198,7 +198,7 @@ class LlmRuntimeTest {
         assertEquals("OpenRouter", runtime.providerLabel)
         assertEquals(128_000, runtime.model.maxOutputTokens, "claude's ceiling, until the startup check says the model's own")
 
-        runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("telegram:1@-100")))
+        runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("1@-100")))
 
         val wire = sent.single()
         assertEquals("https://openrouter.ai/api/v1/messages", wire.url)
@@ -228,7 +228,7 @@ class LlmRuntimeTest {
         assertNull(runtime.model.contextWindowTokens, "nobody stated one until the startup check reads the list")
         assertFalse(runtime.model.seesImages)
 
-        val reply = runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("telegram:1@-100")))
+        val reply = runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("1@-100")))
 
         assertEquals("ok", reply.message.text)
         val wire = sent.single()
@@ -282,7 +282,7 @@ class LlmRuntimeTest {
         assertNull(runtime.model.contextWindowTokens, "the startup check says the model's own")
         assertTrue(runtime.model.seesImages)
 
-        runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("telegram:1@-100")))
+        runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("1@-100")))
 
         val wire = sent.single()
         assertEquals("https://api.x.ai/v1/responses", wire.url)

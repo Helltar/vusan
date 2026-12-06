@@ -2,8 +2,6 @@ package com.helltar.vusan.telegram.tools.chat
 
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.api
-import com.helltar.vusan.telegram.telegramChatId
-import com.helltar.vusan.telegram.telegramUserId
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChat
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember
 import org.telegram.telegrambots.meta.api.objects.ChatPermissions
@@ -36,8 +34,8 @@ internal suspend fun TelegramClient.requireSenderHolds(context: RequestContext, 
         "the message was not sent by a person, so nobody's rights back this request; do not do it"
     }
 
-    val chatId = context.chatRef.telegramChatId
-    val member = api { executeAsync(GetChatMember.builder().chatId(chatId).userId(context.user.telegramUserId).build()) }
+    val chatId = context.chatRef.id
+    val member = api { executeAsync(GetChatMember.builder().chatId(chatId).userId(context.user.id).build()) }
     // only a non-admin is bound by what the chat is: its defaults, and whether it is public
     val chat =
         if (member is ChatMemberMember || member is ChatMemberRestricted) api { executeAsync(GetChat.builder().chatId(chatId).build()) }

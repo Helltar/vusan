@@ -30,19 +30,21 @@ searching broadly. Prefer clean removals over compatibility shims.
 
 Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture/layers.md).
 
+- Vusan is a Telegram bot and nothing else; there is no second messenger to
+  keep code neutral for. Telegram's ids, formatting and limits may appear
+  anywhere, but only `telegram/` talks to the Bot API.
 - Inside `telegram/`: `inbound/` turns an update into agent input, `delivery/`
   sends everything out, `callback/` owns the inline-button flows, `tools/` holds
-  the tools no other messenger could implement; the runner, `AgentTurns`,
+  the tools that need the Bot API client; the runner, `AgentTurns`,
   `TelegramCommands` and the raw client helpers stay at the root. Tools consume
   `RequestContext`/`AttachedFile`, never Telegram message objects.
 - One `RequestContext` is built at ingress and read unchanged afterward.
-  Identity (`UserRef`/`ChatRef`/`ConversationScope`) is platform-qualified, and
-  every external reference is opaque text, stored or in memory. Only the adapter
-  converts one to its messenger's width — for Telegram, only in
-  `telegram/TelegramIds.kt`.
-- Outside an adapter, deliver through `delivery/OutputDelivery` and read chat
+  Identity is Telegram's own numbers: `UserRef` and `ChatRef` wrap the `Long`
+  ids, message and topic ids are `Int`, as the Bot API has them.
+- Outside `telegram/`, deliver through `delivery/OutputDelivery` and read chat
   facts through `request/ChatProfileLookup`. Shared code, `tasks/` included,
-  holds no messenger client; `PlatformBoundaryTest`'s allowlist may only shrink.
+  holds no `TelegramClient` and imports neither the SDK nor `telegram/`;
+  `PlatformBoundaryTest`'s allowlist may only shrink.
 - Tools enqueue an immutable `BotOutput` (invariants in `init {}` blocks) into
   `BotOutbox`, never call TelegramBots send methods.
 - Canned bot text lives in `i18n/Messages`, one implementation per `Language` —
@@ -64,7 +66,7 @@ Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture
   proves the steps land on what a fresh database gets.
 - Env vars are read only in `AppConfig.Companion`, through its private `readEnv`
   (optional) and `requireEnv` (required). Never call `System.getenv`.
-- `llm/` knows nothing about the bot: no outbox, no messenger, no `AppConfig`.
+- `llm/` knows nothing about the bot: no outbox, no Telegram, no `AppConfig`.
   Every model call goes through `LlmClient` and its `Message` model. A field one
   API grew lives in that API's client (`llm/openai/`, `llm/anthropic/`), and a
   reasoning block is replayed verbatim to the endpoint that returned it, no
@@ -172,8 +174,8 @@ what they describe:
   silently: a cut drops what was written last.
 - The blocks the current request arrives in — `<reply_context>`,
   `<quoted_fragment>`, `<attached_file>`, `<album>`, a transcript, a pressed
-  choice — are written by `agent/TurnInput.kt` alone. An adapter fills them from
-  its update and never spells those tags itself.
+  choice — are written by `agent/TurnInput.kt` alone. `telegram/` fills them
+  from its update and never spells those tags itself.
 
 ## Tools
 
@@ -186,9 +188,9 @@ The files a new tool touches, in order:
   (`config.fooApiKey?.let { … }`), never failing startup. `Main.logStartup` gives
   one line per capability in one shape, so a missing key is an info line, not a
   warning.
-- A tool only one messenger can implement lives in that adapter
-  (`telegram/tools/`) and reaches the catalog through `PlatformToolSets`. Nothing
-  under `tools/` may name a messenger.
+- A tool that needs the Bot API client lives in `telegram/tools/` and reaches
+  the catalog through `PlatformToolSets`; nothing under `tools/` holds the
+  client.
 - Every `@Tool` method returns `String` and is wrapped in `suspendToolGuard { ... }`
   from [`tools/ToolGuard.kt`](src/main/kotlin/com/helltar/vusan/tools/ToolGuard.kt),
   with no broad `try/catch` duplicating it. It throws `ToolFailure`, so the call

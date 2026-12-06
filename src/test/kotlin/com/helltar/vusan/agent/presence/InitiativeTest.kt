@@ -225,7 +225,7 @@ class InitiativeTest {
         now = now.plusSeconds(LONGEST_PAUSE_SECONDS)
 
         // an ordinary answer, old enough no longer to hold the look back
-        groupLog.record(person("early", "the pier is closed today", now.minusSeconds(900)))
+        groupLog.record(person(900, "the pier is closed today", now.minusSeconds(900)))
         groupLog.record(bot("the ferry still runs", now.minusSeconds(600)))
         chatter()
         initiative.tick()
@@ -351,7 +351,7 @@ class InitiativeTest {
         val mind = FakeMind(InitiativeDecision.Silent())
         val fiveDaysAgo = now.minusSeconds(5 * 24 * 3600)
 
-        repeat(20) { groupLog.record(person("c$it", "note $it", fiveDaysAgo.plusSeconds(it.toLong()), "Carol", "9")) }
+        repeat(20) { groupLog.record(person(5000 + it, "note $it", fiveDaysAgo.plusSeconds(it.toLong()), "Carol", 9)) }
         lookWith(initiative(mind))
 
         val quiet = mind.inputs.single().quietLately
@@ -367,7 +367,7 @@ class InitiativeTest {
         val leaveAlone = LeaveAloneRepository().also { it.store(CHAT, testUser(9), now.plusSeconds(10 * 3600)) }
 
         lookWith(initiative(mind, leaveAlone = leaveAlone)) {
-            groupLog.record(person("c1", "and the tent", now.minusSeconds(5), "Carol", "9"))
+            groupLog.record(person(5001, "and the tent", now.minusSeconds(5), "Carol", 9))
         }
 
         val input = mind.inputs.single()
@@ -390,7 +390,7 @@ class InitiativeTest {
         chatter()
         initiative.tick()
         now = now.plusSeconds(LONGEST_PAUSE_SECONDS)
-        repeat(3) { groupLog.record(person("c$it", "tent $it", now.minusSeconds(3L - it), "Carol", "9")) }
+        repeat(3) { groupLog.record(person(5000 + it, "tent $it", now.minusSeconds(3L - it), "Carol", 9)) }
         initiative.tick()
 
         assertTrue(mind.inputs.isEmpty())
@@ -402,7 +402,7 @@ class InitiativeTest {
         val leaveAlone = LeaveAloneRepository().also { it.store(CHAT, testUser(9), now.plusSeconds(10 * 3600)) }
         val fiveDaysAgo = now.minusSeconds(5 * 24 * 3600)
 
-        repeat(20) { groupLog.record(person("c$it", "note $it", fiveDaysAgo.plusSeconds(it.toLong()), "Carol", "9")) }
+        repeat(20) { groupLog.record(person(5000 + it, "note $it", fiveDaysAgo.plusSeconds(it.toLong()), "Carol", 9)) }
         lookWith(initiative(mind, leaveAlone = leaveAlone))
 
         val input = mind.inputs.single()
@@ -416,7 +416,7 @@ class InitiativeTest {
         initiative: Initiative,
         messages: Int = 3,
         before: suspend () -> Unit = {},
-    ): List<String> {
+    ): List<Int> {
         chatter()
         initiative.tick()
 
@@ -427,7 +427,7 @@ class InitiativeTest {
         initiative: Initiative,
         messages: Int = 3,
         before: suspend () -> Unit = {},
-    ): List<String> {
+    ): List<Int> {
         now = now.plusSeconds(LONGEST_PAUSE_SECONDS)
 
         before()
@@ -437,11 +437,11 @@ class InitiativeTest {
         return ids
     }
 
-    private suspend fun chatter(messages: Int = 3): List<String> =
+    private suspend fun chatter(messages: Int = 3): List<Int> =
         (1..messages).map { index ->
-            val id = "m${nextMessageId++}"
+            val id = nextMessageId++
 
-            groupLog.record(person(id, "plan $id", now.minusSeconds((messages - index).toLong())))
+            groupLog.record(person(id, "plan m$id", now.minusSeconds((messages - index).toLong())))
             id
         }
 
@@ -470,7 +470,7 @@ class InitiativeTest {
             chatPosting = chatPosting,
         )
 
-    private data class Sent(val chat: ChatRef, val output: BotOutput, val anchor: String?)
+    private data class Sent(val chat: ChatRef, val output: BotOutput, val anchor: Int?)
 
     private class FakeDelivery(
         private val outcome: DeliveryOutcome = DeliveryOutcome.Handled,
@@ -490,7 +490,7 @@ class InitiativeTest {
         override suspend fun deliverUnprompted(
             destination: Destination,
             outputs: List<BotOutput>,
-            anchorMessageId: String?,
+            anchorMessageId: Int?,
         ): DeliveryOutcome {
             sent += Sent(destination.chat, outputs.single(), anchorMessageId)
             onSend()

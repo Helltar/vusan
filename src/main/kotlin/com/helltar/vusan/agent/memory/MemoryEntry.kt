@@ -1,7 +1,6 @@
 package com.helltar.vusan.agent.memory
 
 import com.helltar.vusan.request.ChatRef
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.UserRef
 
 /**
@@ -14,12 +13,12 @@ enum class MemoryScope { USER, CHAT }
  * Whose memory a row is. Scope and owner id travel together so neither pairs with the other's value: a chat
  * id read as a person would hand a whole group someone's personal memory.
  */
-data class MemoryOwner(val platform: Platform, val scope: MemoryScope, val id: String)
+data class MemoryOwner(val scope: MemoryScope, val id: Long)
 
 val UserRef.memoryOwner: MemoryOwner
-    get() = MemoryOwner(platform, MemoryScope.USER, id)
+    get() = MemoryOwner(MemoryScope.USER, id)
 
 val ChatRef.memoryOwner: MemoryOwner
-    get() = MemoryOwner(platform, MemoryScope.CHAT, id)
+    get() = MemoryOwner(MemoryScope.CHAT, id)
 
 data class MemoryEntry(val id: Long, val content: String)

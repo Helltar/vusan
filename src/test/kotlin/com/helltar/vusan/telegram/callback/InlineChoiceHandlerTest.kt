@@ -43,7 +43,7 @@ class InlineChoiceHandlerTest {
                 messages = messages,
             )
 
-        assertEquals(InlineChoiceSelection("Which format?", "DOCX", originMessageId = 5L), selection)
+        assertEquals(InlineChoiceSelection("Which format?", "DOCX", originMessageId = 5), selection)
 
         val edit = assertIs<EditMessageText>(client.requests.first())
         assertEquals("Which format?\n\n✅ Selected: DOCX", edit.text)
@@ -158,9 +158,9 @@ class InlineChoiceHandlerTest {
                 BotOutput.InlineChoice(
                     question = "Which format?",
                     options = List(10) { "option $it" },
-                    ownerId = "4503599627370495",
+                    ownerId = 4503599627370495,
                     historyRevision = 999_999_999L,
-                    originMessageId = Int.MAX_VALUE.toString(),
+                    originMessageId = Int.MAX_VALUE,
                 ),
             )
 
@@ -202,11 +202,11 @@ class InlineChoiceHandlerTest {
             loadBytes = { error("bytes are never read here") },
         )
 
-    private fun choice(originMessageId: String? = "5") =
+    private fun choice(originMessageId: Int? = 5) =
         BotOutput.InlineChoice(
             question = "Which format?",
             options = listOf("PDF", "DOCX"),
-            ownerId = "42",
+            ownerId = 42,
             historyRevision = 3L,
             originMessageId = originMessageId,
         )

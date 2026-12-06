@@ -2,7 +2,6 @@ package com.helltar.vusan.agent
 
 import com.helltar.vusan.agent.ChatFloor.Verdict
 import com.helltar.vusan.request.ChatContext
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.request.requestContext
@@ -101,7 +100,7 @@ class ChatFloorTest {
 
     @Test
     fun `topics of one group have floors of their own`() {
-        val inTopic = inTopic("7")
+        val inTopic = inTopic(7)
         exhaust(inTopic)
 
         assertTrue(floor.isClosed(inTopic))
@@ -150,11 +149,10 @@ class ChatFloorTest {
         repeat(ChatFloor.ANSWERS_PER_STRETCH) { floor.admit(context) }
     }
 
-    private fun inTopic(threadId: String): RequestContext =
+    private fun inTopic(threadId: Int): RequestContext =
         RequestContext(
-            platform = Platform.TELEGRAM,
-            chat = ChatContext(id = GROUP.toString(), isPrivate = false, threadId = threadId),
-            sender = SenderContext(id = TALKER.toString()),
+            chat = ChatContext(id = GROUP, isPrivate = false, threadId = threadId),
+            sender = SenderContext(id = TALKER),
         )
 
     private companion object {

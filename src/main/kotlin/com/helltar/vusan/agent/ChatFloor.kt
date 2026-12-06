@@ -28,7 +28,7 @@ class ChatFloor(
 
     enum class Verdict { OPEN, LAST_ANSWER, CLOSED }
 
-    private data class Floor(val chat: ChatRef, val threadId: String?)
+    private data class Floor(val chat: ChatRef, val threadId: Int?)
 
     private data class Stretch(val holder: UserRef, val answered: Int, val lastAnsweredAt: Instant)
 
@@ -38,7 +38,7 @@ class ChatFloor(
         get() = Floor(chatRef, chat.threadId)
 
     /** A person's line reached the chat; anyone but the floor's holder takes it back. */
-    fun lineFrom(chat: ChatRef, threadId: String?, speaker: UserRef) {
+    fun lineFrom(chat: ChatRef, threadId: Int?, speaker: UserRef) {
         stretches.computeIfPresent(Floor(chat, threadId)) { _, stretch -> stretch.takeIf { it.holder == speaker } }
     }
 
@@ -86,10 +86,10 @@ class ChatFloor(
     }
 
     /**
-     * Whether [admit] would turn this person away, counting nothing: for an adapter asking before it pays for
+     * Whether [admit] would turn this person away, counting nothing: for `telegram/` asking before it pays for
      * the turn. A private chat never holds a stretch.
      */
-    fun isClosed(chat: ChatRef, threadId: String?, user: UserRef): Boolean {
+    fun isClosed(chat: ChatRef, threadId: Int?, user: UserRef): Boolean {
         if (exempt(user)) return false
 
         val stretch = stretches[Floor(chat, threadId)] ?: return false

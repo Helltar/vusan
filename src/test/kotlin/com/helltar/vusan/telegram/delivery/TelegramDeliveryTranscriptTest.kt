@@ -60,7 +60,7 @@ class TelegramDeliveryTranscriptTest {
         val delivery = TelegramDelivery(acceptingClient, groupLog = groupLog)
 
         delivery.recordPostedMidTurn(
-            requestContext(chatId = CHAT_ID, userId = 2, messageId = "77", isPrivate = false),
+            requestContext(chatId = CHAT_ID, userId = 2, messageId = 77, isPrivate = false),
             "I will build the game",
         )
 
@@ -77,7 +77,7 @@ class TelegramDeliveryTranscriptTest {
         val lines = transcript(groupLog)
 
         assertEquals(listOf("I will build the game", "here it is"), lines.map { it.text })
-        assertEquals(listOf("77", "77"), lines.map { it.replyToMessageId })
+        assertEquals(listOf(77, 77), lines.map { it.replyToMessageId })
     }
 
     @Test

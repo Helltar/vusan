@@ -55,7 +55,6 @@ class GroupLogRepository(
         // the fit is enforced at the one writer.
         dbTransaction {
             GroupLogTable.insertIgnore {
-                it[platform] = entry.chat.platform
                 it[chatId] = entry.chat.id
                 it[messageId] = entry.messageId
                 it[senderId] = entry.senderId
@@ -147,7 +146,7 @@ class GroupLogRepository(
      * Keeps [reading] — what a tool read out of the file of message [messageId] — beside it, replacing an
      * earlier one. Whole: it is a transcript or a description, and the next search should find all of it.
      */
-    suspend fun keepReading(chat: ChatRef, messageId: String, reading: String) {
+    suspend fun keepReading(chat: ChatRef, messageId: Int, reading: String) {
         dbTransaction {
             GroupLogTable.update({ inChat(chat) and (GroupLogTable.messageId eq messageId) }) {
                 it[mediaReading] = reading
@@ -156,7 +155,7 @@ class GroupLogRepository(
     }
 
     /** The row of [chat] that recorded message [messageId], if the log has it. */
-    suspend fun findMessage(chat: ChatRef, messageId: String): GroupLogEntry? = dbRead {
+    suspend fun findMessage(chat: ChatRef, messageId: Int): GroupLogEntry? = dbRead {
         GroupLogTable
             .selectAll()
             .where { inChat(chat) and (GroupLogTable.messageId eq messageId) }
@@ -182,7 +181,7 @@ class GroupLogRepository(
      * The current name of each forum topic in [threadIds] that the log saw open or renamed. A topic opened
      * before the bot joined has no name here.
      */
-    suspend fun topicNames(chat: ChatRef, threadIds: Set<String>): Map<String, String> {
+    suspend fun topicNames(chat: ChatRef, threadIds: Set<Int>): Map<Int, String> {
         if (threadIds.isEmpty()) return emptyMap()
 
         return dbRead {
@@ -225,7 +224,7 @@ class GroupLogRepository(
         chat: ChatRef,
         limit: Int,
         since: Instant,
-        excludeMessageId: String? = null,
+        excludeMessageId: Int? = null,
     ): List<GroupLogEntry> = dbRead {
         GroupLogTable
             .selectAll()
@@ -249,14 +248,14 @@ class GroupLogRepository(
     /** The chats people wrote in between [from] and [to]; the bot's own lines do not count. */
     suspend fun activeChats(from: Instant, to: Instant): List<ChatRef> = dbRead {
         GroupLogTable
-            .select(GroupLogTable.platform, GroupLogTable.chatId)
+            .select(GroupLogTable.chatId)
             .where {
                 (GroupLogTable.sentAt greaterEq from) and
                         (GroupLogTable.sentAt lessEq to) and
                         (GroupLogTable.kind neq GroupLogEntry.BOT_KIND)
             }
             .withDistinct()
-            .map { ChatRef(it[GroupLogTable.platform], it[GroupLogTable.chatId]) }
+            .map { ChatRef(it[GroupLogTable.chatId]) }
     }
 
     /**
@@ -300,15 +299,15 @@ class GroupLogRepository(
 
         val logged =
             GroupLogTable
-                .select(GroupLogTable.platform, GroupLogTable.chatId, messages, first, last)
-                .groupBy(GroupLogTable.platform, GroupLogTable.chatId)
-                .associate { ChatRef(it[GroupLogTable.platform], it[GroupLogTable.chatId]) to Triple(it[messages], it[first], it[last]) }
+                .select(GroupLogTable.chatId, messages, first, last)
+                .groupBy(GroupLogTable.chatId)
+                .associate { ChatRef(it[GroupLogTable.chatId]) to Triple(it[messages], it[first], it[last]) }
 
         val diaries =
             ChatDiaryTable
-                .select(ChatDiaryTable.platform, ChatDiaryTable.chatId, days)
-                .groupBy(ChatDiaryTable.platform, ChatDiaryTable.chatId)
-                .associate { ChatRef(it[ChatDiaryTable.platform], it[ChatDiaryTable.chatId]) to it[days] }
+                .select(ChatDiaryTable.chatId, days)
+                .groupBy(ChatDiaryTable.chatId)
+                .associate { ChatRef(it[ChatDiaryTable.chatId]) to it[days] }
 
         (logged.keys + diaries.keys).map { chat ->
             val log = logged[chat]
@@ -324,14 +323,10 @@ class GroupLogRepository(
      */
     suspend fun clear(chat: ChatRef): ClearedLog = dbTransaction {
         val entries =
-            ChatDiaryTable.deleteWhere {
-                (ChatDiaryTable.platform eq chat.platform) and (ChatDiaryTable.chatId eq chat.id)
-            }
+            ChatDiaryTable.deleteWhere { ChatDiaryTable.chatId eq chat.id }
 
         val lookBacks =
-            ChatDiaryLookBackTable.deleteWhere {
-                (ChatDiaryLookBackTable.platform eq chat.platform) and (ChatDiaryLookBackTable.chatId eq chat.id)
-            }
+            ChatDiaryLookBackTable.deleteWhere { ChatDiaryLookBackTable.chatId eq chat.id }
 
         val messages = GroupLogTable.deleteWhere { inChat(chat) }
 
@@ -353,7 +348,7 @@ private const val FORWARD_COLUMN_CHARS = 128
 private fun String?.fitColumn(maxChars: Int): String? = this?.limitTo(maxChars)
 
 private fun inChat(chat: ChatRef): Op<Boolean> =
-    (GroupLogTable.platform eq chat.platform) and (GroupLogTable.chatId eq chat.id)
+    GroupLogTable.chatId eq chat.id
 
 private fun filterCondition(filter: LogFilter): Op<Boolean> {
     var condition =
@@ -393,7 +388,7 @@ private fun authorCondition(author: String): Op<Boolean> {
 
 private fun ResultRow.toEntry(): GroupLogEntry =
     GroupLogEntry(
-        chat = ChatRef(this[GroupLogTable.platform], this[GroupLogTable.chatId]),
+        chat = ChatRef(this[GroupLogTable.chatId]),
         messageId = this[GroupLogTable.messageId],
         kind = this[GroupLogTable.kind],
         sentAt = this[GroupLogTable.sentAt],

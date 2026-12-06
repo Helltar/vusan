@@ -2,7 +2,6 @@ package com.helltar.vusan.agent.conversation
 
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.testScope
 import java.nio.file.Files
 import java.nio.file.Path
@@ -261,31 +260,6 @@ class ConversationRepositoryTest {
         assertEquals(null, history.lastInteractionAt(OTHER_USER_IN_GROUP))
     }
 
-    // telegram and discord both issue plain numbers, so one id pair names different people in different
-    // chats; a shared history would replay one person's words as another's.
-    @Test
-    fun `the same ids on two platforms are two conversations`() = runBlocking {
-        val history = ConversationRepository()
-        history.appendInteraction(DM, exchange("my bank pin is 1234", "noted"))
-        history.appendInteraction(DM_ON_DISCORD, exchange("hello", "hi"))
-
-        assertEquals(
-            listOf("my bank pin is 1234", "noted"),
-            history.load(DM).interactions.single().turns.map { it.content },
-        )
-
-        assertEquals(
-            listOf("hello", "hi"),
-            history.load(DM_ON_DISCORD).interactions.single().turns.map { it.content },
-        )
-
-        history.clear(DM)
-
-        assertEquals(1L, history.revision(DM))
-        assertEquals(0L, history.revision(DM_ON_DISCORD))
-        assertEquals(1, history.load(DM_ON_DISCORD).interactions.size)
-    }
-
     private fun exchange(user: String, assistant: String): List<ChatTurn> =
         listOf(
             ChatTurn(ChatRole.USER, user),
@@ -293,7 +267,6 @@ class ConversationRepositoryTest {
         )
 
     private companion object {
-        val DM_ON_DISCORD = testScope(userId = 42, chatId = 42, platform = Platform.DISCORD)
         val OTHER_USER_IN_GROUP = testScope(userId = 99, chatId = -100)
 
         // a telegram private chat carries the user's id, so the DM is (42, 42).

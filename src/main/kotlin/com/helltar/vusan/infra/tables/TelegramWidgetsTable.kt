@@ -7,9 +7,7 @@ import java.time.Instant
 /**
  * The widgets the bot sent and the state it last wrote to each. A press names only the chat and message (or,
  * from a forwarded copy, only the shared widget), and the Bot API reads no state back, so what the widget is
- * for and what it shows are written down here.
- *
- * Telegram-owned, like `telegram_polls`: only `telegram/` uses it.
+ * for and what it shows are written down here. Only `telegram/` uses it.
  */
 object TelegramWidgetsTable : Table("telegram_widgets") {
 

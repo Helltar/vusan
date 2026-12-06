@@ -4,9 +4,9 @@ import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.telegram.AgentTurns
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.delivery.EditableMessage
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramUser
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery
 import org.telegram.telegrambots.meta.api.objects.message.Message
@@ -53,7 +53,7 @@ internal class CallbackRouter(
         val userId = callback.from.id
 
         if (!isAllowed(chatId, userId)) {
-            log.warn { "denied callback (${accessPolicy.denialReason(telegramChat(chatId), userId?.let(::telegramUser))}): chat=$chatId user=$userId" }
+            log.warn { "denied callback (${accessPolicy.denialReason(ChatRef(chatId), userId?.let(::UserRef))}): chat=$chatId user=$userId" }
             taskMenu.answerUnavailable(callback.id, messages)
             return
         }
@@ -89,7 +89,7 @@ internal class CallbackRouter(
 
         if (!isAllowed(chatId, userId)) {
             log.warn {
-                "denied inline choice callback (${accessPolicy.denialReason(telegramChat(chatId), userId?.let(::telegramUser))}): " +
+                "denied inline choice callback (${accessPolicy.denialReason(ChatRef(chatId), userId?.let(::UserRef))}): " +
                         "chat=$chatId user=$userId"
             }
 
@@ -120,7 +120,7 @@ internal class CallbackRouter(
         val userId = callback.from.id
 
         if (!isAllowed(chatId, userId)) {
-            log.warn { "denied stop callback (${accessPolicy.denialReason(telegramChat(chatId), userId?.let(::telegramUser))}): chat=$chatId user=$userId" }
+            log.warn { "denied stop callback (${accessPolicy.denialReason(ChatRef(chatId), userId?.let(::UserRef))}): chat=$chatId user=$userId" }
             answerCallbackQuery(client, callback.id, messages.turnStopNotOwnerAlert, showAlert = true)
             return
         }
@@ -143,7 +143,7 @@ internal class CallbackRouter(
         val user = callback.from
 
         if (!isAllowed(chatId, user.id)) {
-            log.warn { "denied own-view callback (${accessPolicy.denialReason(telegramChat(chatId), telegramUser(user.id))}): chat=[$chatId] user=[${user.id}]" }
+            log.warn { "denied own-view callback (${accessPolicy.denialReason(ChatRef(chatId), UserRef(user.id))}): chat=[$chatId] user=[${user.id}]" }
             answerCallbackQuery(client, callback.id, messages.ownViewFailedAlert, showAlert = true)
             return
         }
@@ -156,7 +156,7 @@ internal class CallbackRouter(
         val message = callback.message ?: return answerUnrecognized(callback)
         val user = callback.from
 
-        if (!message.chat.isUserChat || !accessPolicy.isOwner(telegramUser(user.id))) {
+        if (!message.chat.isUserChat || !accessPolicy.isOwner(UserRef(user.id))) {
             log.warn { "denied forget callback: chat=[${message.chatId}] user=[${user.id}]" }
             answerCallbackQuery(client, callback.id)
             return
@@ -171,7 +171,7 @@ internal class CallbackRouter(
     }
 
     private fun isAllowed(chatId: Long, userId: Long?): Boolean =
-        accessPolicy.allows(telegramChat(chatId), userId?.let(::telegramUser))
+        accessPolicy.allows(ChatRef(chatId), userId?.let(::UserRef))
 
     private companion object {
         val log = KotlinLogging.logger {}

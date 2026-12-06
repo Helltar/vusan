@@ -9,7 +9,6 @@ import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.telegram.api
-import com.helltar.vusan.telegram.telegramChatId
 import com.helltar.vusan.telegram.delivery.isStickerSetGone
 import com.helltar.vusan.telegram.downloadFileBytes
 import com.helltar.vusan.tools.vision.EMPTY_VISION_DESCRIPTION
@@ -206,11 +205,9 @@ class StickerCatalog(
     }
 
     /**
-     * The shortlist for a turn in [chat], or `null` when there is nothing worth showing. Stickers are
-     * telegram's own (learned and resent by `file_id`), so the catalog is keyed by the telegram chat id and
-     * converts the qualified reference here.
+     * The shortlist for a turn in [chat], or `null` when there is nothing worth showing.
      */
-    override suspend fun indexBlockFor(chat: ChatRef): String? = indexBlockFor(chat.telegramChatId)
+    override suspend fun indexBlockFor(chat: ChatRef): String? = indexBlockFor(chat.id)
 
     private suspend fun indexBlockFor(chatId: Long): String? {
         val entries = describedEntriesFor(chatId)
@@ -224,7 +221,7 @@ class StickerCatalog(
 
     /** Finds described stickers from every set this chat used, ranked by textual meaning. */
     internal suspend fun search(chat: ChatRef, query: String, limit: Int): List<StickerEntry> =
-        searchIn(chat.telegramChatId, query, limit)
+        searchIn(chat.id, query, limit)
 
     private suspend fun searchIn(chatId: Long, query: String, limit: Int): List<StickerEntry> {
         require(limit >= 0) { "limit must not be negative" }
@@ -256,7 +253,7 @@ class StickerCatalog(
             .map { it.entry }
     }
 
-    override suspend fun fileIdFor(chat: ChatRef, id: Long): String? = fileIdFor(chat.telegramChatId, id)
+    override suspend fun fileIdFor(chat: ChatRef, id: Long): String? = fileIdFor(chat.id, id)
 
     /** Notes a sticker the bot sent into [chatId], so the shortlist skips it for a while. */
     fun recordSent(chatId: Long, id: Long) {

@@ -17,7 +17,7 @@ class AmbientCandidatesTest {
         val candidate = assertNotNull(message(""""text": "robin, what do you think"""").candidate())
 
         assertEquals(testChat(-100), candidate.chat)
-        assertEquals("1", candidate.messageId)
+        assertEquals(1, candidate.messageId)
         assertEquals("Bob Stone", candidate.author)
         assertEquals("robin, what do you think", candidate.text)
         assertNull(candidate.inReplyTo)
@@ -48,7 +48,7 @@ class AmbientCandidatesTest {
 
         val candidate = assertNotNull(anchor.ambientCandidateOrNull(captioned, authorWaiting = false))
 
-        assertEquals("2", candidate.messageId)
+        assertEquals(2, candidate.messageId)
         assertEquals("robin, which one", candidate.text)
     }
 

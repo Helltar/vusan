@@ -11,22 +11,22 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * How much of the codebase still knows telegram exists.
+ * Only `telegram/` talks to the Bot API.
  *
- * A second messenger stays cheap only while the shared core is unaware of the first. No import is no proof of
- * neutrality, but a new import is proof of regrowth, so this walks every package outside `telegram/` and
- * fails on one. The exception list is empty, the state to hold; what remains is semantics (telegram's
- * formatting, limits, numeric message references) that no import test sees.
+ * Shared code may know it serves telegram (its formatting, its limits, its ids) but holds no `TelegramClient`
+ * and imports neither the SDK nor the `telegram/` package, so the agent, tools and scheduler stay testable
+ * with plain fakes and the Bot API's mechanics stay in one place. This walks every package outside
+ * `telegram/` and fails on such an import; the exception list is empty, the state to hold.
  *
- * **What this does not catch.** A shared file can depend on a messenger *through another type* and pass:
+ * **What this does not catch.** A shared file can reach the client *through another type* and pass:
  * `AgentRunner` once held a `StickerCatalog` holding a `TelegramClient` while importing nothing from
- * `telegram/`. A green run means no shared file names telegram, not that none reaches it; when adding a
- * messenger, check what the constructors actually take.
+ * `telegram/`. A green run means no shared file names the SDK or the package, not that none reaches it; check
+ * what the constructors actually take.
  */
 class PlatformBoundaryTest {
 
     @Test
-    fun `nothing outside the telegram adapter knows about Telegram`() {
+    fun `nothing outside telegram imports the Bot API or its package`() {
         val root = projectRoot()
         val offenders =
             sequenceOf("src/main/kotlin", "src/test/kotlin")
@@ -44,7 +44,7 @@ class PlatformBoundaryTest {
             fail(
                 "these files outside telegram/ started importing Telegram:\n" +
                         regrown.sorted().joinToString("\n") { "  $it" } +
-                        "\n\nkeep the shared core unaware of one messenger, or add the file to " +
+                        "\n\nreach the Bot API only from telegram/, or add the file to " +
                         "PlatformBoundaryTest.ALLOWED with the reason it cannot be.",
             )
         }
@@ -74,14 +74,14 @@ class PlatformBoundaryTest {
     private companion object {
         val TELEGRAM_IMPORT = Regex("""^import\s+(org\.telegram\.|com\.helltar\.vusan\.telegram\.)""")
 
-        // the composition root wires the adapters, so it is expected to name them: exempt rather than
+        // the composition root wires `telegram/` in, so it is expected to name it: exempt rather than
         // allowlisted.
         val COMPOSITION_ROOT = setOf("src/main/kotlin/com/helltar/vusan/Main.kt")
 
         /**
          * Shared files still reaching into telegram, and what each waits for. Empty, the state to hold: a new
-         * entry means the boundary moved the wrong way. A tool only one messenger can implement belongs in
-         * its adapter and reaches the registry through `PlatformToolSets`.
+         * entry means the boundary moved the wrong way. A tool that needs the Bot API client belongs in
+         * `telegram/tools/` and reaches the registry through `PlatformToolSets`.
          */
         val ALLOWED = emptyMap<String, String>()
     }

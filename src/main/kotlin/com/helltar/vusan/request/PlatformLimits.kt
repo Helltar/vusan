@@ -1,9 +1,9 @@
 package com.helltar.vusan.request
 
 /**
- * What the messenger lets a bot move, bounding every tool that sends or fetches a file. The numbers live here
- * alone, and one value is chosen at startup and handed to whatever needs it; a second adapter would turn them
- * into request-context facts for its platform, with no change under `tools/`.
+ * What the Bot API server lets the bot move, bounding every tool that sends or fetches a file. The numbers
+ * live here alone, and one value is chosen at startup, by which server the bot talks to, and handed to
+ * whatever needs it.
  */
 data class PlatformLimits(
     /** The most a bot may upload in one message. */

@@ -1,13 +1,12 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.telegram.telegramMessageId
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramUser
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.editTextMessage
 import com.helltar.vusan.telegram.delivery.isMessageNotModified
@@ -23,13 +22,13 @@ private const val INLINE_CHOICE_CALLBACK_PREFIX = "choice:"
 
 // a question from a turn with no message of its own (a selection answering an earlier question, a fired task)
 // has no origin, so the answer replies to the question itself.
-private const val NO_ORIGIN_MESSAGE = 0L
+private const val NO_ORIGIN_MESSAGE = 0
 
 internal data class InlineChoiceSelection(
     val question: String,
     val option: String,
     // the user message the question was about, when the button still carries it.
-    val originMessageId: Long? = null,
+    val originMessageId: Int? = null,
 )
 
 internal class InlineChoiceHandler(
@@ -84,7 +83,7 @@ internal class InlineChoiceHandler(
             InlineChoiceAction.parse(callbackData)
                 ?: return unavailable(callbackQueryId, messages)
 
-        if (action.ownerId != userId.toString()) {
+        if (action.ownerId != userId) {
             answerCallbackQuery(
                 client,
                 callbackQueryId,
@@ -94,7 +93,7 @@ internal class InlineChoiceHandler(
             return null
         }
 
-        if (action.historyRevision != currentHistoryRevision(ConversationScope(telegramUser(userId), telegramChat(chatId))))
+        if (action.historyRevision != currentHistoryRevision(ConversationScope(UserRef(userId), ChatRef(chatId))))
             return unavailable(callbackQueryId, messages)
 
         val normalizedQuestion =
@@ -156,7 +155,7 @@ internal class InlineChoiceHandler(
                 log.warn(it) { "failed to answer inline choice callback query" }
             }
 
-        return InlineChoiceSelection(normalizedQuestion, option, action.originMessageId.takeIf { it > 0L })
+        return InlineChoiceSelection(normalizedQuestion, option, action.originMessageId.takeIf { it > 0 })
     }
 
     suspend fun answerUnavailable(callbackQueryId: String, messages: Messages) {
@@ -208,7 +207,7 @@ internal fun inlineChoiceKeyboard(choice: BotOutput.InlineChoice): InlineKeyboar
                         ownerId = choice.ownerId,
                         historyRevision = choice.historyRevision,
                         optionIndex = index,
-                        originMessageId = choice.originMessageId?.telegramMessageId ?: NO_ORIGIN_MESSAGE,
+                        originMessageId = choice.originMessageId ?: NO_ORIGIN_MESSAGE,
                     ).serialize(),
                 )
                 .build()
@@ -231,10 +230,10 @@ private fun emptyInlineKeyboard(): InlineKeyboardMarkup =
         .build()
 
 private data class InlineChoiceAction(
-    val ownerId: String,
+    val ownerId: Long,
     val historyRevision: Long,
     val optionIndex: Int,
-    val originMessageId: Long,
+    val originMessageId: Int,
 ) {
 
     fun serialize(): String =
@@ -247,10 +246,10 @@ private data class InlineChoiceAction(
             val parts = raw.removePrefix(INLINE_CHOICE_CALLBACK_PREFIX).split(':')
             if (parts.size != 4) return null
 
-            val ownerId = parts[0].takeIf { it.isNotEmpty() } ?: return null
+            val ownerId = parts[0].toLongOrNull() ?: return null
             val historyRevision = parts[1].toLongOrNull()?.takeIf { it >= 0L } ?: return null
             val optionIndex = parts[2].toIntOrNull()?.takeIf { it in 0..9 } ?: return null
-            val originMessageId = parts[3].toLongOrNull()?.takeIf { it >= NO_ORIGIN_MESSAGE } ?: return null
+            val originMessageId = parts[3].toIntOrNull()?.takeIf { it >= NO_ORIGIN_MESSAGE } ?: return null
 
             return InlineChoiceAction(ownerId, historyRevision, optionIndex, originMessageId)
         }

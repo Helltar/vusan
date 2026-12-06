@@ -78,7 +78,7 @@ class TaskMenuHandlerTest {
         handler.sendMenu(
             target = ChatTarget(-200L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = false,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -112,7 +112,7 @@ class TaskMenuHandlerTest {
         handler.sendMenu(
             target = ChatTarget(-200L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = false,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -132,7 +132,7 @@ class TaskMenuHandlerTest {
         handler.sendMenu(
             target = ChatTarget(100L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = true,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -148,7 +148,7 @@ class TaskMenuHandlerTest {
         handler.sendMenu(
             target = ChatTarget(100L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = true,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -164,7 +164,7 @@ class TaskMenuHandlerTest {
         handler.sendMenu(
             target = ChatTarget(-200L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = false,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -194,7 +194,7 @@ class TaskMenuHandlerTest {
         roomyHandler.sendMenu(
             target = ChatTarget(100L),
             userId = 100L,
-            replyParameters = replyParameters(55L),
+            replyParameters = replyParameters(55),
             chatIsPrivate = true,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -386,7 +386,7 @@ class TaskMenuHandlerTest {
                 timezone = ZoneId.of("UTC"),
                 nextFireAt = nextFireAt,
                 creatorThreadId = null,
-                creatorMessageId = "1",
+                creatorMessageId = 1,
                 creatorUsername = "tester",
                 creatorDisplayName = "Test User",
                 chatIsPrivate = chatId > 0L,

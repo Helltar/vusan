@@ -15,9 +15,9 @@ class TurnSurroundingsTest {
 
     @Test
     fun `an ordinary turn leaves out the exchange its history already replays`() {
-        val entries = listOf(person("1", ALICE, "anyone seen the keys"), person("2", BOB, "robin where"), bot("on the shelf", "2"))
+        val entries = listOf(person(1, ALICE, "anyone seen the keys"), person(2, BOB, "robin where"), bot("on the shelf", 2))
 
-        val slice = recentChatSlice(entries, senderId = BOB, messageId = "9", ambient = false)
+        val slice = recentChatSlice(entries, senderId = BOB, messageId = 9, ambient = false)
 
         assertEquals(listOf("anyone seen the keys"), slice.map { it.text })
     }
@@ -26,13 +26,13 @@ class TurnSurroundingsTest {
     fun `an ambient turn keeps the bot's lines in the order the chat had them`() {
         val entries =
             listOf(
-                person("2", BOB, "and why"),
-                bot("because the news came first", "2"),
-                person("3", ALICE, "lol"),
-                person("4", BOB, "which one"),
+                person(2, BOB, "and why"),
+                bot("because the news came first", 2),
+                person(3, ALICE, "lol"),
+                person(4, BOB, "which one"),
             )
 
-        val slice = recentChatSlice(entries, senderId = BOB, messageId = "4", ambient = true)
+        val slice = recentChatSlice(entries, senderId = BOB, messageId = 4, ambient = true)
 
         assertEquals(listOf("and why", "because the news came first", "lol"), slice.map { it.text })
     }
@@ -40,18 +40,18 @@ class TurnSurroundingsTest {
     @Test
     fun `an ambient slice ends right before the message, whatever came after it`() {
         val entries =
-            listOf(bot("because the news came first", "2"), person("4", BOB, "which one"), person("5", ALICE, "later line"))
+            listOf(bot("because the news came first", 2), person(4, BOB, "which one"), person(5, ALICE, "later line"))
 
-        val slice = recentChatSlice(entries, senderId = BOB, messageId = "4", ambient = true)
+        val slice = recentChatSlice(entries, senderId = BOB, messageId = 4, ambient = true)
 
         assertEquals(listOf("because the news came first"), slice.map { it.text })
     }
 
     @Test
     fun `a message the log has not recorded yet leaves the ambient slice uncut`() {
-        val entries = listOf(bot("because the news came first", "2"), person("3", ALICE, "lol"))
+        val entries = listOf(bot("because the news came first", 2), person(3, ALICE, "lol"))
 
-        assertEquals(entries, recentChatSlice(entries, senderId = BOB, messageId = "4", ambient = true))
+        assertEquals(entries, recentChatSlice(entries, senderId = BOB, messageId = 4, ambient = true))
     }
 
     @Test
@@ -87,18 +87,18 @@ class TurnSurroundingsTest {
         assertNull(surroundings.stickerCatalogFor(requestContext(isPrivate = false, capabilities = forbidding)))
     }
 
-    private fun person(messageId: String, senderId: String, text: String) =
+    private fun person(messageId: Int, senderId: Long, text: String) =
         GroupLogEntry(
             chat = CHAT,
             messageId = messageId,
             kind = "text",
             sentAt = NOON,
             senderId = senderId,
-            senderName = senderId,
+            senderName = senderId.toString(),
             text = text,
         )
 
-    private fun bot(text: String, answering: String) =
+    private fun bot(text: String, answering: Int) =
         GroupLogEntry(
             chat = CHAT,
             messageId = null,
@@ -111,7 +111,7 @@ class TurnSurroundingsTest {
     private companion object {
         val CHAT = testChat(-100)
         val NOON: Instant = Instant.parse("2026-09-24T12:00:00Z")
-        const val ALICE = "7"
-        const val BOB = "8"
+        const val ALICE = 7L
+        const val BOB = 8L
     }
 }

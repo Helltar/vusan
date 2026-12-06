@@ -7,24 +7,24 @@ import java.time.Instant
  * One message seen in a group chat. Media is read as [kind] plus a short human [descriptor]; the file itself is
  * never stored, only the way to fetch it again.
  *
- * [threadId] is the forum topic it was written in, and [media] the file it carried, as the messenger's adapter
- * wrote it down to fetch it again: opaque outside the adapter. [originalText], [mediaReading] and [logId] are
+ * [threadId] is the forum topic it was written in, and [media] the file it carried, as `telegram/` wrote it
+ * down to fetch it again: opaque outside it. [originalText], [mediaReading] and [logId] are
  * filled only on read: the text before the message's first edit, what a tool read out of the file, and the
  * row's own number, which pages a long read.
  */
 data class GroupLogEntry(
     val chat: ChatRef,
-    val messageId: String?,
+    val messageId: Int?,
     val kind: String,
     val sentAt: Instant,
-    val senderId: String? = null,
+    val senderId: Long? = null,
     val senderUsername: String? = null,
     val senderName: String? = null,
     val text: String? = null,
     val descriptor: String? = null,
     val forwardFrom: String? = null,
-    val replyToMessageId: String? = null,
-    val threadId: String? = null,
+    val replyToMessageId: Int? = null,
+    val threadId: Int? = null,
     val media: String? = null,
     val originalText: String? = null,
     val mediaReading: String? = null,
@@ -55,4 +55,4 @@ data class GroupLogEntry(
 }
 
 /** One person's share of a chat over a stretch, under their transcript name. */
-data class AuthorActivity(val senderId: String, val name: String, val messages: Long, val lastSeenAt: Instant)
+data class AuthorActivity(val senderId: Long, val name: String, val messages: Long, val lastSeenAt: Instant)

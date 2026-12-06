@@ -2,7 +2,6 @@ package com.helltar.vusan.agent
 
 import com.helltar.vusan.agent.memory.MemoryEntry
 import com.helltar.vusan.request.ChatContext
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import kotlin.test.Test
@@ -71,9 +70,8 @@ class TurnPromptTest {
                 userInput = "what do you remember?",
                 context =
                     RequestContext(
-                        platform = Platform.TELEGRAM,
-                        chat = ChatContext(id = "-10", isPrivate = false, title = "friends"),
-                        sender = SenderContext(id = "42"),
+                        chat = ChatContext(id = -10, isPrivate = false, title = "friends"),
+                        sender = SenderContext(id = 42),
                     ),
                 userMemory = listOf(memory(7, "likes tea")),
                 chatMemory = listOf(memory(8, "movie night is Friday")),
@@ -150,8 +148,7 @@ class TurnPromptTest {
 
     private fun context(): RequestContext =
         RequestContext(
-            platform = Platform.TELEGRAM,
-            chat = ChatContext(id = "1", isPrivate = true),
-            sender = SenderContext(id = "2"),
+            chat = ChatContext(id = 1, isPrivate = true),
+            sender = SenderContext(id = 2),
         )
 }

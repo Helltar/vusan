@@ -124,12 +124,12 @@ class GroupLogRendererTest {
     fun `the asking user's own exchange with the bot is dropped as already in their history`() {
         val entries =
             listOf(
-                entry(text = "has anyone seen the release?", username = "olena", senderId = "2", messageId = "10"),
-                entry(text = "@vusanbot hello", username = "helltar", senderId = "1", messageId = "11"),
-                botEntry(text = "Hi! How can I help?", answering = "11", messageId = null),
+                entry(text = "has anyone seen the release?", username = "olena", senderId = 2, messageId = 10),
+                entry(text = "@vusanbot hello", username = "helltar", senderId = 1, messageId = 11),
+                botEntry(text = "Hi! How can I help?", answering = 11, messageId = null),
             )
 
-        val kept = entries.withoutExchangesWith(userId = "1")
+        val kept = entries.withoutExchangesWith(userId = 1)
 
         assertEquals(listOf("has anyone seen the release?"), kept.map { it.text })
     }
@@ -138,12 +138,12 @@ class GroupLogRendererTest {
     fun `a bot reply to somebody else survives, because it is in nobody else's history`() {
         val entries =
             listOf(
-                entry(text = "@vusanbot what about 2.3?", username = "olena", senderId = "2", messageId = "10"),
-                botEntry(text = "It is stable now", answering = "10", messageId = null),
-                entry(text = "@vusanbot will this break anything?", username = "serhii", senderId = "3", messageId = "12"),
+                entry(text = "@vusanbot what about 2.3?", username = "olena", senderId = 2, messageId = 10),
+                botEntry(text = "It is stable now", answering = 10, messageId = null),
+                entry(text = "@vusanbot will this break anything?", username = "serhii", senderId = 3, messageId = 12),
             )
 
-        val kept = entries.withoutExchangesWith(userId = "3")
+        val kept = entries.withoutExchangesWith(userId = 3)
 
         assertEquals(3, kept.size, "serhii has none of this in his own history")
     }
@@ -152,20 +152,20 @@ class GroupLogRendererTest {
     fun `an unanchored bot reply is left alone`() {
         val entries =
             listOf(
-                entry(text = "@vusanbot hello", username = "helltar", senderId = "1", messageId = "11"),
+                entry(text = "@vusanbot hello", username = "helltar", senderId = 1, messageId = 11),
                 botEntry(text = "exam reminder", answering = null, messageId = null),
             )
 
-        val kept = entries.withoutExchangesWith(userId = "1")
+        val kept = entries.withoutExchangesWith(userId = 1)
 
         assertEquals(2, kept.size, "with no anchor there is nothing proving a duplicate")
     }
 
     @Test
     fun `dropping exchanges leaves an unrelated log untouched`() {
-        val entries = listOf(entry(text = "talking to herself", username = "olena", senderId = "2", messageId = "10"))
+        val entries = listOf(entry(text = "talking to herself", username = "olena", senderId = 2, messageId = 10))
 
-        assertEquals(entries, entries.withoutExchangesWith(userId = "1"))
+        assertEquals(entries, entries.withoutExchangesWith(userId = 1))
     }
 
     // the transcript is shown ahead of the request, so no line may open a block.
@@ -186,9 +186,9 @@ class GroupLogRendererTest {
     @Test
     fun `a detailed line names the message, its reply, its topic and what it said before an edit`() {
         val edited =
-            entry(text = "see you at one").copy(messageId = "42", replyToMessageId = "41", threadId = "7", originalText = "see you at noon", logId = 3)
+            entry(text = "see you at one").copy(messageId = 42, replyToMessageId = 41, threadId = 7, originalText = "see you at noon", logId = 3)
 
-        val line = renderGroupLog(listOf(edited), zone, 300, 10_000, detail = LineDetail(mapOf("7" to "Trips"))).text
+        val line = renderGroupLog(listOf(edited), zone, 300, 10_000, detail = LineDetail(mapOf(7 to "Trips"))).text
 
         assertEquals(
             """  2026-08-04 12:00 olena (message 42, reply to 41, topic "Trips"): see you at one [before the edit: see you at noon]""",
@@ -198,7 +198,7 @@ class GroupLogRendererTest {
 
     @Test
     fun `a marked line starts with a star and a topic without a known name keeps its number`() {
-        val match = entry(text = "the match").copy(threadId = "9", logId = 5)
+        val match = entry(text = "the match").copy(threadId = 9, logId = 5)
 
         val line = renderGroupLog(listOf(match), zone, 300, 10_000, detail = LineDetail(marked = setOf(5L))).text
 
@@ -247,8 +247,8 @@ class GroupLogRendererTest {
         forwardFrom: String? = null,
         username: String? = "olena",
         name: String? = "Olena Petrenko",
-        senderId: String? = "2",
-        messageId: String? = "1",
+        senderId: Long? = 2,
+        messageId: Int? = 1,
     ) =
         GroupLogEntry(
             chat = testChat(-100),
@@ -263,7 +263,7 @@ class GroupLogRendererTest {
             forwardFrom = forwardFrom,
         )
 
-    private fun botEntry(text: String, answering: String?, messageId: String?, at: Instant = noon) =
+    private fun botEntry(text: String, answering: Int?, messageId: Int?, at: Instant = noon) =
         GroupLogEntry(
             chat = testChat(-100),
             messageId = messageId,

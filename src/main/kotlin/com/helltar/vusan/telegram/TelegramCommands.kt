@@ -4,6 +4,7 @@ import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.callback.ForgetMenuHandler
 import com.helltar.vusan.telegram.callback.OwnView
 import com.helltar.vusan.telegram.callback.OwnViewHandler
@@ -14,12 +15,10 @@ import com.helltar.vusan.telegram.delivery.ephemeralReplyParameters
 import com.helltar.vusan.telegram.delivery.replyParameters
 import com.helltar.vusan.telegram.delivery.sendEphemeralWithAnchorFallback
 import com.helltar.vusan.telegram.inbound.BotCommand
-import com.helltar.vusan.telegram.inbound.chatIdLong
 import com.helltar.vusan.telegram.inbound.isEphemeral
 import com.helltar.vusan.telegram.inbound.isPerson
 import com.helltar.vusan.telegram.inbound.isPrivateChat
 import com.helltar.vusan.telegram.inbound.language
-import com.helltar.vusan.telegram.inbound.messageIdLong
 import com.helltar.vusan.telegram.inbound.normalizeUsername
 import com.helltar.vusan.telegram.inbound.normalizedUsernames
 import com.helltar.vusan.telegram.inbound.senderIdOrNull
@@ -61,7 +60,7 @@ internal class TelegramCommands(
         // an ephemeral command must be answered within 15 seconds, so its lateness tells a refused answer
         // from a broken one
         log.info {
-            "command: name=[${command.command}] chat=[${message.chatIdLong}] user=[${message.senderIdOrNull()}] " +
+            "command: name=[${command.command}] chat=[${message.chatId}] user=[${message.senderIdOrNull()}] " +
                     "ephemeral=[${message.isEphemeral}] age=[${message.date?.let { Instant.now().epochSecond - it }}s]"
         }
 
@@ -79,18 +78,18 @@ internal class TelegramCommands(
     private suspend fun forget(menu: ForgetMenuHandler, message: Message) {
         val sender = message.senderIdOrNull()
 
-        if (!message.isPrivateChat || sender == null || !accessPolicy.isOwner(telegramUser(sender))) {
-            log.warn { "ignored /forget from someone other than the owner in private: chat=[${message.chatIdLong}] user=[$sender]" }
+        if (!message.isPrivateChat || sender == null || !accessPolicy.isOwner(UserRef(sender))) {
+            log.warn { "ignored /forget from someone other than the owner in private: chat=[${message.chatId}] user=[$sender]" }
             return
         }
 
-        menu.sendMenu(message.chatIdLong, Messages.of(message.language))
+        menu.sendMenu(message.chatId, Messages.of(message.language))
     }
 
     private suspend fun sendTaskMenu(message: Message) {
         val userId =
             message.senderIdOrNull() ?: run {
-                log.warn { "skipping /tasks without sender user (chat=${message.chatIdLong})" }
+                log.warn { "skipping /tasks without sender user (chat=${message.chatId})" }
                 return
             }
 
@@ -119,7 +118,7 @@ internal class TelegramCommands(
                 taskMenu.sendMenu(
                     target = message.chatTarget,
                     userId = userId,
-                    replyParameters = replyParameters(message.messageIdLong),
+                    replyParameters = replyParameters(message.messageId),
                     chatIsPrivate = message.isPrivateChat,
                     messages = messages,
                 )
@@ -127,20 +126,20 @@ internal class TelegramCommands(
         }.recoverCatching { error ->
             error.rethrowIfCancellation()
             if (!forSenderOnly || message.isEphemeral) throw error
-            log.info { "no ephemeral task menu in chat=${message.chatIdLong} for user=$userId, posting its button: ${error.message}" }
+            log.info { "no ephemeral task menu in chat=${message.chatId} for user=$userId, posting its button: ${error.message}" }
 
-            ownViews.sendPrompt(OwnView.TASKS, message.chatTarget, replyParameters(message.messageIdLong), messages)
+            ownViews.sendPrompt(OwnView.TASKS, message.chatTarget, replyParameters(message.messageId), messages)
         }.onFailure { error ->
             error.rethrowIfCancellation()
 
             // nobody else saw an ephemeral command, so an apology in the open would answer nothing they know
             // of, and its sender is out of reach
             if (message.isEphemeral) {
-                log.warn { "no task menu for an ephemeral /tasks in chat=${message.chatIdLong} user=$userId: ${error.message}" }
+                log.warn { "no task menu for an ephemeral /tasks in chat=${message.chatId} user=$userId: ${error.message}" }
                 return
             }
 
-            log.error(error) { "failed to send task menu for chat=${message.chatIdLong} user=$userId" }
+            log.error(error) { "failed to send task menu for chat=${message.chatId} user=$userId" }
             delivery.sendReply(message, messages.fallbackErrorReply)
         }
     }
@@ -150,13 +149,13 @@ internal class TelegramCommands(
     private suspend fun stop(message: Message) {
         val userId =
             message.senderIdOrNull() ?: run {
-                log.warn { "skipping /stop without sender user (chat=${message.chatIdLong})" }
+                log.warn { "skipping /stop without sender user (chat=${message.chatId})" }
                 return
             }
 
         // the stopped turn reports where it was; this answers only when there was nothing to stop.
         if (agent.stop(message.conversationScopeOf(userId))) {
-            log.info { "stopped the running turn: chat=${message.chatIdLong} user=$userId" }
+            log.info { "stopped the running turn: chat=${message.chatId} user=$userId" }
             return
         }
 
@@ -166,7 +165,7 @@ internal class TelegramCommands(
     private suspend fun clear(message: Message) {
         val userId =
             message.senderIdOrNull() ?: run {
-                log.warn { "skipping /clear without sender user (chat=${message.chatIdLong})" }
+                log.warn { "skipping /clear without sender user (chat=${message.chatId})" }
                 return
             }
 
@@ -184,14 +183,14 @@ internal class TelegramCommands(
         runCatching { delivery.sendForSenderOnly(message, reply) }
             .onFailure { error ->
                 error.rethrowIfCancellation()
-                log.warn { "could not confirm an ephemeral /clear in chat=${message.chatIdLong} user=$userId: ${error.message}" }
+                log.warn { "could not confirm an ephemeral /clear in chat=${message.chatId} user=$userId: ${error.message}" }
             }
     }
 
     private suspend fun sendSandboxOverview(client: SandboxClient, message: Message) {
         val sender =
             message.from ?: run {
-                log.warn { "skipping /sandbox without sender user (chat=${message.chatIdLong})" }
+                log.warn { "skipping /sandbox without sender user (chat=${message.chatId})" }
                 return
             }
 
@@ -213,12 +212,12 @@ internal class TelegramCommands(
                 error.rethrowIfCancellation()
                 if (message.isEphemeral) throw error
 
-                log.info { "no ephemeral /sandbox answer in chat=${message.chatIdLong} for user=${sender.id}, posting its button: ${error.message}" }
-                ownViews.sendPrompt(OwnView.SANDBOX, message.chatTarget, replyParameters(message.messageIdLong), messages)
+                log.info { "no ephemeral /sandbox answer in chat=${message.chatId} for user=${sender.id}, posting its button: ${error.message}" }
+                ownViews.sendPrompt(OwnView.SANDBOX, message.chatTarget, replyParameters(message.messageId), messages)
             }
             .onFailure { error ->
                 error.rethrowIfCancellation()
-                log.warn { "no answer to /sandbox in chat=${message.chatIdLong} user=${sender.id}: ${error.message}" }
+                log.warn { "no answer to /sandbox in chat=${message.chatId} user=${sender.id}: ${error.message}" }
             }
     }
 

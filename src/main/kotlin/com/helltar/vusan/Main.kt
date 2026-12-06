@@ -330,7 +330,7 @@ suspend fun main() = coroutineScope {
             )
 
         // retention runs on its own clock, since what most needs clearing is what nobody writes to. the steps
-        // are wired here because one belongs to a messenger, which `infra/` may not know.
+        // are wired here because one belongs to `telegram/`, which `infra/` may not know.
         val maintenance =
             Maintenance(
                 listOfNotNull(

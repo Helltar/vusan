@@ -25,7 +25,6 @@ import com.helltar.vusan.llm.codex.CodexAuthStore
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatContext
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.tasks.TasksRepository
@@ -169,9 +168,8 @@ private fun parseExportArgs(args: List<String>): Pair<PromptExportOptions, File?
 
 private fun exportContext(options: PromptExportOptions) =
     RequestContext(
-        platform = Platform.TELEGRAM,
-        chat = if (options.privateChat) ChatContext(id = "1", isPrivate = true) else ChatContext(id = "-100", isPrivate = false, type = "supergroup"),
-        sender = SenderContext(id = "1"),
+        chat = if (options.privateChat) ChatContext(id = 1, isPrivate = true) else ChatContext(id = -100, isPrivate = false, type = "supergroup"),
+        sender = SenderContext(id = 1),
     )
 
 private fun catalogFactory(options: PromptExportOptions): ToolCatalogFactory {

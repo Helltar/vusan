@@ -5,13 +5,13 @@ import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.WidgetRequests
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.RecordedCall
 import com.helltar.vusan.telegram.WidgetRegistry
 import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.SentWidget
 import com.helltar.vusan.telegram.recordingTelegramClient
 import com.helltar.vusan.telegram.tallyPublicData
-import com.helltar.vusan.telegram.telegramUser
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -40,7 +40,7 @@ class WidgetQueryHandlerTest {
     private val ann = User.builder().id(42L).firstName("Ann").isBot(false).build()
     private val group = Chat.builder().id(-100L).type("supergroup").title("Board games").build()
 
-    private fun handler(policy: AccessPolicy = AccessPolicy(owner = telegramUser(42L).key)) =
+    private fun handler(policy: AccessPolicy = AccessPolicy(owner = UserRef(42L))) =
         WidgetQueryHandler(recordingTelegramClient(calls), registry, policy) { _, user, widget, data ->
             turns += "${user.id}:${widget.messageId}:$data"
         }

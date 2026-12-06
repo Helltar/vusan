@@ -13,8 +13,6 @@ import com.helltar.vusan.telegram.delivery.editSharedWidgetData
 import com.helltar.vusan.telegram.delivery.isMessageNotModified
 import com.helltar.vusan.telegram.delivery.telegramRefusal
 import com.helltar.vusan.telegram.tallyPublicData
-import com.helltar.vusan.telegram.telegramChatId
-import com.helltar.vusan.telegram.telegramThreadId
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolFailure
@@ -48,7 +46,7 @@ class WidgetTools(
 ) : ToolSet {
 
     private val chatId: Long
-        get() = context.chatRef.telegramChatId
+        get() = context.chatRef.id
 
     @Tool(WidgetToolDescriptions.WIDGET_GUIDE, readOnly = true)
     suspend fun widgetGuide(): String = suspendToolGuard { guide }
@@ -165,7 +163,7 @@ class WidgetTools(
 
     @Tool(WidgetToolDescriptions.LIST_WIDGETS, readOnly = true)
     suspend fun listWidgets(): String = suspendToolGuard {
-        val widgets = registry.recent(chatId, telegramThreadId(context.chat.threadId), LISTED_WIDGETS)
+        val widgets = registry.recent(chatId, context.chat.threadId, LISTED_WIDGETS)
 
         if (widgets.isEmpty()) return@suspendToolGuard "You have no widgets in this chat."
 

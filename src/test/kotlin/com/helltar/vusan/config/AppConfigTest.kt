@@ -8,7 +8,6 @@ import com.helltar.vusan.request.PlatformLimits
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
@@ -67,33 +66,25 @@ class AppConfigTest {
 
     @Test
     fun `an id list accepts every separator it documents`() {
-        assertEquals(
-            setOf("telegram:1", "telegram:2", "telegram:3", "telegram:4"),
-            parseIdSetEnv("ALLOWED_IDS", "1, 2;3\n4"),
-        )
-
-        assertEquals(setOf("telegram:-100500", "telegram:7"), parseIdSetEnv("ALLOWED_IDS", "-100500  7"))
-        assertEquals(setOf("telegram:5"), parseIdSetEnv("ALLOWED_IDS", "5,,  ,5"))
+        assertEquals(setOf(1L, 2L, 3L, 4L), parseIdSetEnv("ALLOWED_IDS", "1, 2;3\n4"))
+        assertEquals(setOf(-100500L, 7L), parseIdSetEnv("ALLOWED_IDS", "-100500  7"))
+        assertEquals(setOf(5L), parseIdSetEnv("ALLOWED_IDS", "5,,  ,5"))
     }
 
-    // a bare number is what existing deployments wrote, so it keeps meaning telegram; another messenger's ids
-    // name themselves.
+    // earlier releases wrote ids as `telegram:<id>`; such an entry stops startup with the plain id to write
     @Test
-    fun `an id names its platform, or is read as a telegram one`() {
-        assertEquals(setOf("discord:99"), parseIdSetEnv("ALLOWED_IDS", "discord:99"))
-        assertEquals(setOf("telegram:99"), parseIdSetEnv("ALLOWED_IDS", "TELEGRAM:99"))
-        assertNotEquals(parseIdSetEnv("ALLOWED_IDS", "discord:99"), parseIdSetEnv("ALLOWED_IDS", "99"))
+    fun `an id with the old platform prefix names the plain id to write instead`() {
+        val failure = assertFailsWith<IllegalStateException> { parseIdSetEnv("ALLOWED_IDS", "telegram:99") }
 
-        val failure = assertFailsWith<IllegalStateException> { parseIdSetEnv("ALLOWED_IDS", "matrix:@ann") }
-        assertContains(failure.message.orEmpty(), "matrix:@ann")
+        assertContains(failure.message.orEmpty(), "ALLOWED_IDS")
+        assertContains(failure.message.orEmpty(), "[99]")
     }
 
     @Test
     fun `a single id is read the way a list entry is`() {
         assertNull(parseIdEnv("OWNER_ID", null))
         assertNull(parseIdEnv("OWNER_ID", "  "))
-        assertEquals("telegram:42", parseIdEnv("OWNER_ID", " 42 "))
-        assertEquals("discord:42", parseIdEnv("OWNER_ID", "discord:42"))
+        assertEquals(42L, parseIdEnv("OWNER_ID", " 42 "))
 
         val failure = assertFailsWith<IllegalStateException> { parseIdEnv("OWNER_ID", "4O") }
         assertContains(failure.message.orEmpty(), "OWNER_ID")
@@ -166,7 +157,7 @@ class AppConfigTest {
             addressing = addressing,
             groupLog = groupLog,
             agentMaxModelCalls = agentMaxModelCalls,
-            accessPolicy = AccessPolicy(allowed = setOf("telegram:1")),
+            accessPolicy = AccessPolicy(allowed = setOf(1L)),
             appearance = null,
             databasePath = "data/db/vusan.db",
             elevenLabsApiKey = null,

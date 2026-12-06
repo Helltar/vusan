@@ -45,14 +45,14 @@ class DbTest {
         tempDir.toFile().deleteRecursively()
     }
 
-    // what a messenger hands over after an outage: every held message at once, each one a write.
+    // what telegram hands over after an outage: every held message at once, each one a write.
     @Test
     fun `a burst of writers all land`() = runBlocking {
         val repository = GroupLogRepository()
 
         coroutineScope {
             (1..BURST).map { n ->
-                async(Dispatchers.IO) { repository.record(entry(messageId = "$n", text = "message $n")) }
+                async(Dispatchers.IO) { repository.record(entry(messageId = n, text = "message $n")) }
             }.awaitAll()
         }
 
@@ -62,7 +62,7 @@ class DbTest {
     @Test
     fun `a read does not wait for a write in progress`() = runBlocking {
         val repository = GroupLogRepository()
-        repository.record(entry(messageId = "1", text = "before"))
+        repository.record(entry(messageId = 1, text = "before"))
 
         val writing = CountDownLatch(1)
         val readDone = CountDownLatch(1)
@@ -88,7 +88,7 @@ class DbTest {
     @Test
     fun `a write sent as a read fails`() = runBlocking {
         val repository = GroupLogRepository()
-        repository.record(entry(messageId = "1", text = "kept"))
+        repository.record(entry(messageId = 1, text = "kept"))
 
         assertFailsWith<ExposedSQLException> { Db.dbRead { exec("DELETE FROM group_log") } }
 
@@ -117,13 +117,13 @@ class DbTest {
             checkNotNull(exec("PRAGMA $name") { rows -> rows.takeIf { it.next() }?.getString(1) })
         }
 
-    private fun entry(messageId: String, text: String) =
+    private fun entry(messageId: Int, text: String) =
         GroupLogEntry(
             chat = chat,
             messageId = messageId,
             kind = "text",
             sentAt = now,
-            senderId = "7",
+            senderId = 7,
             senderName = "Alice",
             text = text,
         )

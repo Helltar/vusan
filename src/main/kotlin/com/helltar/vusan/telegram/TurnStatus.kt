@@ -70,7 +70,7 @@ internal class TurnStatus(
     private val client: TelegramClient,
     private val target: ChatTarget,
     private val ownerId: Long,
-    replyToMessageId: Long?,
+    replyToMessageId: Int?,
     private val messages: Messages,
     // slow mode rations the bot's messages, so a bubble is spent only on words the model chose; a running
     // tool never earns one.
@@ -94,7 +94,7 @@ internal class TurnStatus(
     private val edits = Mutex()
 
     // an inline choice starts a turn with no message behind it, and telegram takes no reply to id 0.
-    private var anchor: Long? = replyToMessageId
+    private var anchor: Int? = replyToMessageId
     private var messageId: Int? = null
     private var announcement: String? = null
     private var current: ToolActivity? = null

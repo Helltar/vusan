@@ -137,7 +137,7 @@ internal suspend fun <T> TelegramClient.withLiveProgress(
 
 // the live status and typing indicator go to the turn's own chat and topic.
 private val RequestContext.chatTarget: ChatTarget
-    get() = ChatTarget(chatRef.telegramChatId, telegramThreadId(chat.threadId))
+    get() = ChatTarget(chatRef.id, chat.threadId)
 
 private fun TelegramClient.statusFor(
     request: AgentRequest,
@@ -149,8 +149,8 @@ private fun TelegramClient.statusFor(
     TurnStatus(
         client = this,
         target = request.context.chatTarget,
-        ownerId = request.context.user.telegramUserId,
-        replyToMessageId = request.context.messageId?.telegramMessageId,
+        ownerId = request.context.user.id,
+        replyToMessageId = request.context.messageId,
         messages = Messages.of(request.context.language),
         activityOpensIt = request.context.chat.capabilities.slowModeSeconds == 0,
         acknowledges = acknowledge,

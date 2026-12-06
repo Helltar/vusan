@@ -99,7 +99,7 @@ class GroupLogReader(
     }
 
     /** Message [messageId] of [chat] with the messages before and after it, whoever wrote them. */
-    suspend fun around(chat: ChatRef, messageId: String): String {
+    suspend fun around(chat: ChatRef, messageId: Int): String {
         val anchor =
             repository.findMessage(chat, messageId)
                 ?: return "Message $messageId is not in this group's log: it may be the bot's own, or older than the log."
@@ -119,7 +119,7 @@ class GroupLogReader(
     private suspend fun detailFor(chat: ChatRef, entries: List<GroupLogEntry>): LineDetail =
         LineDetail(topicsOf(chat, entries))
 
-    private suspend fun topicsOf(chat: ChatRef, entries: List<GroupLogEntry>): Map<String, String> =
+    private suspend fun topicsOf(chat: ChatRef, entries: List<GroupLogEntry>): Map<Int, String> =
         repository.topicNames(chat, entries.mapNotNullTo(mutableSetOf()) { it.threadId })
 
     private fun spansDays(filter: LogFilter): Boolean =

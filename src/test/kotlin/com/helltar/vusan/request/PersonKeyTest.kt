@@ -9,9 +9,8 @@ class PersonKeyTest {
 
     private fun key(userId: Long, chatId: Long, private: Boolean, isPerson: Boolean = true) =
         RequestContext(
-            platform = Platform.TELEGRAM,
-            chat = ChatContext(id = chatId.toString(), isPrivate = private),
-            sender = SenderContext(id = userId.toString(), isPerson = isPerson),
+            chat = ChatContext(id = chatId, isPrivate = private),
+            sender = SenderContext(id = userId, isPerson = isPerson),
         ).personKeyOrNull
 
     @Test
@@ -32,20 +31,6 @@ class PersonKeyTest {
     @Test
     fun `a sender the platform shares between people gets no key of their own`() {
         assertNull(key(1_087_968_824, -1002, private = false, isPerson = false))
-    }
-
-    // another messenger's number says nothing about a telegram account: a key without the platform would hand
-    // one person's home to whoever has the same number elsewhere.
-    @Test
-    fun `only telegram has a person key until another platform names itself in one`() {
-        val onDiscord =
-            RequestContext(
-                platform = Platform.DISCORD,
-                chat = ChatContext(id = "4242", isPrivate = true),
-                sender = SenderContext(id = "4242"),
-            )
-
-        assertNull(onDiscord.personKeyOrNull)
     }
 
     @Test

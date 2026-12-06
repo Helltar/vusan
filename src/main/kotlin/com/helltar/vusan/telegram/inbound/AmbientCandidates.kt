@@ -1,9 +1,9 @@
 package com.helltar.vusan.telegram.inbound
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.inbound.realReplyOrNull
 import com.helltar.vusan.agent.addressing.AmbientCandidate
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramUser
 import org.telegram.telegrambots.meta.api.objects.message.Message
 
 /**
@@ -25,12 +25,12 @@ internal fun Message.ambientCandidateOrNull(captionSource: Message, authorWaitin
     val content = captionSource.messageTextOrNull()?.takeUnless(::isBotCommand) ?: return null
 
     return AmbientCandidate(
-        chat = telegramChat(chatIdLong),
+        chat = ChatRef(chatId),
         // the part carrying the words: every album part has its own group log line, and the classifier must
         // not see the caption twice
-        messageId = captionSource.messageIdLong.toString(),
+        messageId = captionSource.messageId,
         author = senderDisplayNameOrNull() ?: sender.userName ?: sender.id.toString(),
-        sender = telegramUser(sender.id),
+        sender = UserRef(sender.id),
         text = content.text.trim().takeIf { it.isNotEmpty() } ?: return null,
         inReplyTo = repliedAuthorOrNull(),
         authorWaiting = authorWaiting,

@@ -93,8 +93,8 @@ class ChatErasureTest {
     }
 
     private suspend fun fill(chat: ChatRef) {
-        listOf("1" to "the ferry leaves at seven", "2" to "see you there").forEach { (id, text) ->
-            groupLog.record(GroupLogEntry(chat, id, "text", AT, senderId = "1", senderUsername = "olena", text = text))
+        listOf(1 to "the ferry leaves at seven", 2 to "see you there").forEach { (id, text) ->
+            groupLog.record(GroupLogEntry(chat, id, "text", AT, senderId = 1, senderUsername = "olena", text = text))
         }
 
         diary.store(chat, DiaryEntry(DAY, "a day of plans"))

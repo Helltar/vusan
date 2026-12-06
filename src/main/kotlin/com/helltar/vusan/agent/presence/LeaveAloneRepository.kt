@@ -29,13 +29,10 @@ class LeaveAloneRepository {
 
     /** Records that [user] asked to be left alone in [chat] until [until], replacing any earlier request. */
     suspend fun store(chat: ChatRef, user: UserRef, until: Instant) {
-        require(user.platform == chat.platform) { "A request cannot cross platforms: user=[$user] chat=[$chat]" }
-
         dbTransaction {
             LeaveAloneTable.upsert(
                 onUpdate = { it[LeaveAloneTable.endsAt] = until },
             ) {
-                it[platform] = chat.platform
                 it[chatId] = chat.id
                 it[userId] = user.id
                 it[endsAt] = until
@@ -57,8 +54,8 @@ class LeaveAloneRepository {
             ?.get(LeaveAloneTable.endsAt)
     }
 
-    /** Everyone whose request in [chat] holds at [now], by platform id, with its end. */
-    suspend fun activeInChat(chat: ChatRef, now: Instant): Map<String, Instant> = dbRead {
+    /** Everyone whose request in [chat] holds at [now], by user id, with its end. */
+    suspend fun activeInChat(chat: ChatRef, now: Instant): Map<Long, Instant> = dbRead {
         LeaveAloneTable
             .select(LeaveAloneTable.userId, LeaveAloneTable.endsAt)
             .where { inChat(chat) and (LeaveAloneTable.endsAt greater now) }
@@ -72,7 +69,7 @@ class LeaveAloneRepository {
 }
 
 private fun inChat(chat: ChatRef): Op<Boolean> =
-    (LeaveAloneTable.platform eq chat.platform) and (LeaveAloneTable.chatId eq chat.id)
+    LeaveAloneTable.chatId eq chat.id
 
 private fun forUser(chat: ChatRef, user: UserRef): Op<Boolean> =
     inChat(chat) and (LeaveAloneTable.userId eq user.id)

@@ -4,18 +4,16 @@ import com.helltar.vusan.i18n.Language
 import java.time.Instant
 
 /**
- * The conversation a turn happens in: its identity, kind, and what it lets the bot post.
- *
- * Messenger vocabulary stops at the adapter: a telegram forum topic and a discord thread both arrive as
- * [threadId], and [type] is never matched on, only shown to the model.
+ * The conversation a turn happens in: its identity, kind, and what it lets the bot post. [type] is never
+ * matched on, only shown to the model.
  */
 data class ChatContext(
-    val id: String,
+    val id: Long,
     val isPrivate: Boolean,
-    /** The adapter's name for this kind of chat, e.g. `supergroup_forum`. */
+    /** Telegram's name for this kind of chat, e.g. `supergroup_forum`. */
     val type: String = if (isPrivate) "private" else "group",
-    /** The sub-conversation of this turn, where the platform has them; `null` is the chat itself. */
-    val threadId: String? = null,
+    /** The forum topic of this turn; `null` is the chat itself. */
+    val threadId: Int? = null,
     val title: String? = null,
     val username: String? = null,
     val description: String? = null,
@@ -25,15 +23,15 @@ data class ChatContext(
 /**
  * Who sent the message being answered.
  *
- * [isPerson] is the adapter's verdict: every messenger has accounts standing in for many senders (an
- * anonymous admin, a channel, a webhook). Anything that follows somebody across conversations, such as memory
- * and sandbox files, is keyed only on a sender that passes it. Chat-scoped state is safe either way.
+ * [isPerson] is `false` for the accounts telegram uses to stand in for many senders (an anonymous admin, a
+ * channel). Anything that follows somebody across conversations, such as memory and sandbox files, is keyed
+ * only on a sender that passes it. Chat-scoped state is safe either way.
  */
 data class SenderContext(
-    val id: String,
+    val id: Long,
     val displayName: String? = null,
     val username: String? = null,
-    /** What the sender's client reports, where the platform passes it on; see `Language.fromCode`. */
+    /** What the sender's client reports; see `Language.fromCode`. */
     val languageCode: String? = null,
     val isPerson: Boolean = true,
 )
@@ -44,15 +42,11 @@ data class SenderContext(
  * the only layer that can decide them.
  */
 data class RequestContext(
-    val platform: Platform,
     val chat: ChatContext,
     val sender: SenderContext,
-    /**
-     * The message being answered; `null` when nothing sent one, as for a scheduled task. Opaque text like
-     * every external id: only the issuing adapter reads it back.
-     */
-    val messageId: String? = null,
-    val replyToMessageId: String? = null,
+    /** The message being answered; `null` when nothing sent one, as for a scheduled task. */
+    val messageId: Int? = null,
+    val replyToMessageId: Int? = null,
     val attachedFiles: List<AttachedFile> = emptyList(),
     /**
      * The language of canned replies, read from the message with the client's report as fallback; see
@@ -79,13 +73,13 @@ data class RequestContext(
     val attachedFile: AttachedFile?
         get() = attachedFiles.firstOrNull()
 
-    /** Who this turn is for, qualified: the key for everything that follows them across chats. */
+    /** Who this turn is for: the key for everything that follows them across chats. */
     val user: UserRef
-        get() = UserRef(platform, sender.id)
+        get() = UserRef(sender.id)
 
-    /** Where this turn is, qualified: the key for everything belonging to the conversation. */
+    /** Where this turn is: the key for everything belonging to the conversation. */
     val chatRef: ChatRef
-        get() = ChatRef(platform, chat.id)
+        get() = ChatRef(chat.id)
 
     /** Both together: the key for history, the turn lock and `/stop`. */
     val scope: ConversationScope
@@ -93,13 +87,16 @@ data class RequestContext(
 }
 
 /**
- * The key for a person's own things on the sandbox server: their home and their published site. A sender
- * without a personal identity gets none, or every anonymous admin and linked channel would share one home and
- * site.
- *
- * The key names the platform too, since two messengers' numbers say nothing about each other; only telegram
- * has one so far, and any other sender gets none rather than a key that could collide. The server only files
- * sandboxes under it and builds nothing public from it.
+ * The key for a person's own things on the sandbox server: their home and their published site. The server
+ * files sandboxes under it as an alias and builds nothing public from it, so it stays exactly what it was
+ * when the first home was made there: changing it would leave every person's files and site behind.
+ */
+val UserRef.personKey: String
+    get() = "telegram:$id"
+
+/**
+ * [personKey] for the sender of this turn. A sender without a personal identity gets none, or every anonymous
+ * admin and linked channel would share one home and site.
  */
 val RequestContext.personKeyOrNull: String?
-    get() = sender.takeIf { it.isPerson && platform == Platform.TELEGRAM }?.let { user.key }
+    get() = sender.takeIf { it.isPerson }?.let { user.personKey }

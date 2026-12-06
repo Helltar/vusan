@@ -189,7 +189,7 @@ class AgentRunner(
         if (request.replyPrivately) outbox.useDirectMessages()
 
         val toolBudget = TurnToolBudget(agentFactory.liveToolResultMaxTokens)
-        val loggedFile: (suspend (String) -> AttachedFile)? =
+        val loggedFile: (suspend (Int) -> AttachedFile)? =
             groupLogFiles?.takeUnless { context.chat.isPrivate }?.let { files -> { id -> files.file(context.chatRef, id) } }
         val shelf = TurnShelf(context.attachedFiles, loggedFile = loggedFile)
         val toolCatalog = toolCatalogFactory.buildCatalog(context, outbox, toolBudget, shelf, narrator, request.toolGroups)

@@ -16,8 +16,7 @@ import java.time.format.DateTimeFormatter
 
 data class ScheduledTask(
     val id: Long,
-    // whose task and where it fires, qualified: two platforms may issue the same ids, and a task is both an
-    // owner's quota and someone's chat.
+    // whose task and where it fires: a task is both an owner's quota and someone's chat.
     val scope: ConversationScope,
     val prompt: String,
     val title: String?,
@@ -25,10 +24,10 @@ data class ScheduledTask(
     val timezone: ZoneId,
     val nextFireAt: Instant,
     val paused: Boolean,
-    val creatorMessageId: String?,
+    val creatorMessageId: Int?,
     // the forum topic the task was set up in. the creator message anchors a fire into its topic, but the
     // notices around it, and fires after that message is gone, need this.
-    val creatorThreadId: String?,
+    val creatorThreadId: Int?,
     val creatorUsername: String?,
     val creatorDisplayName: String?,
     val chatIsPrivate: Boolean,
@@ -47,8 +46,8 @@ data class NewScheduledTask(
     val recurrence: Recurrence,
     val timezone: ZoneId,
     val nextFireAt: Instant,
-    val creatorMessageId: String?,
-    val creatorThreadId: String?,
+    val creatorMessageId: Int?,
+    val creatorThreadId: Int?,
     val creatorUsername: String?,
     val creatorDisplayName: String?,
     val chatIsPrivate: Boolean,
@@ -70,7 +69,6 @@ internal fun formatFire(instant: Instant, tz: ZoneId): String =
  */
 internal fun ScheduledTask.toRequestContext(profile: ChatProfile = ChatProfile.NONE): RequestContext =
     RequestContext(
-        platform = scope.platform,
         chat =
             ChatContext(
                 id = scope.chat.id,
@@ -98,7 +96,7 @@ internal val ScheduledTask.destination: Destination
 /**
  * Whose fire this is, for the line above it in the chat. A private chat gets none, the owner's own included:
  * naming the owner to themselves says nothing. Who they are is passed on, not how to write them; the mention
- * is the messenger's syntax.
+ * is telegram markup, which delivery writes.
  */
 internal val ScheduledTask.attribution: Attribution?
     get() =

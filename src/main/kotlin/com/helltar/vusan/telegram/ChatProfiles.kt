@@ -38,7 +38,7 @@ class ChatProfiles(
 
     private val cached = ConcurrentHashMap<Long, Cached>()
 
-    override suspend fun of(chat: ChatRef): ChatProfile = of(chat.telegramChatId)
+    override suspend fun of(chat: ChatRef): ChatProfile = of(chat.id)
 
     private data class Cached(val profile: ChatProfile, val readAt: Instant)
 

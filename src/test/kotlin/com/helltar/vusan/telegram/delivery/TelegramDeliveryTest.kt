@@ -49,7 +49,7 @@ class TelegramDeliveryTest {
                 BotOutput.InlineChoice(
                     question = "Choose",
                     options = listOf("A", "B"),
-                    ownerId = "1",
+                    ownerId = 1,
                     historyRevision = 0L,
                 ),
             ),
@@ -72,7 +72,7 @@ class TelegramDeliveryTest {
 
     @Test
     fun `reactions get no chat action`() {
-        assertNull(botActionFor(BotOutput.Reaction(messageId = "1", emoji = "👍")))
+        assertNull(botActionFor(BotOutput.Reaction(messageId = 1, emoji = "👍")))
     }
 
     @Test
@@ -219,7 +219,7 @@ class TelegramDeliveryTest {
         TelegramDelivery(client.proxy).sendCallback(
             result = AgentResult(outputs = emptyList(), comment = "The reminder is set."),
             message = choiceMessage(),
-            originMessageId = 11L,
+            originMessageId = 11,
             userId = 2L,
             messages = Messages.of(Language.ENGLISH),
         )
@@ -248,7 +248,7 @@ class TelegramDeliveryTest {
         val outbox =
             BotOutbox().apply {
                 enqueueText("found it")
-                enqueueText("this one", replyTo = "40")
+                enqueueText("this one", replyTo = 40)
             }
 
         TelegramDelivery(client.proxy).send(
@@ -328,7 +328,7 @@ class TelegramDeliveryTest {
         TelegramDelivery(client.proxy).deliver(
             TurnDelivery(
                 result = AgentResult(outputs = emptyList(), comment = "The weekly summary is ready."),
-                destination = Destination(testChat(-7), threadId = "42"),
+                destination = Destination(testChat(-7), threadId = 42),
                 recipient = testUser(2),
                 language = Language.ENGLISH,
             ),
@@ -342,7 +342,7 @@ class TelegramDeliveryTest {
         val client = RecordingClient()
         val delivery = TelegramDelivery(client.proxy)
 
-        delivery.deliverUnprompted(Destination(testChat(-7)), listOf(BotOutput.Text("take the ferry")), "15")
+        delivery.deliverUnprompted(Destination(testChat(-7)), listOf(BotOutput.Text("take the ferry")), 15)
         delivery.deliverUnprompted(Destination(testChat(-7)), listOf(BotOutput.Text("morning")))
 
         assertEquals(listOf<Int?>(15, null), client.replyTargets)

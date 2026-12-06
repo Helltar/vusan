@@ -6,8 +6,8 @@ import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
 
-// the blocks the current request is wrapped in. adapters fill them, but the tags and wording live here,
-// beside the contract that defines them, so no messenger drifts from what the system prompt promises.
+// the blocks the current request is wrapped in. `telegram/` fills them, but the tags and wording live here,
+// beside the contract that defines them, so they cannot drift from what the system prompt promises.
 
 private const val MAX_REPLIED_STORED_TEXT_CHARS = 600
 
@@ -217,7 +217,7 @@ internal fun inlineChoiceInput(question: String, option: String): String =
  * data its code sent, and the state it shows now. The answer is a new state; words in the chat are optional.
  */
 internal fun widgetRequestInput(
-    messageId: String,
+    messageId: Int,
     caption: String,
     data: String,
     chatData: String?,
@@ -235,7 +235,7 @@ internal fun widgetRequestInput(
     )
 
 // for a message with no words: media alone, a bare mention. it names tools, so it is prompt text and lives
-// here, not in an adapter
+// here, not in `telegram/`
     internal const val MENTION_ONLY_PROMPT = "User mentioned the bot with no text. Respond naturally and briefly."
 
     // an uncaptioned media message is a conversation move, not a request for a report; the describe tools are

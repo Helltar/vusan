@@ -6,7 +6,6 @@ import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.ChatProfiles
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.delivery.asInputFile
-import com.helltar.vusan.telegram.telegramChatId
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -31,7 +30,7 @@ class ChatSettingsTools(
 ) : ToolSet {
 
     private val chatId: Long
-        get() = context.chatRef.telegramChatId
+        get() = context.chatRef.id
 
     @Tool(ChatSettingsToolDescriptions.SET_CHAT_PHOTO)
     suspend fun setChatPhoto(

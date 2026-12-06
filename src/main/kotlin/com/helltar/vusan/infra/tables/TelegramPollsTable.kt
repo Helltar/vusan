@@ -7,9 +7,6 @@ import java.time.Instant
 /**
  * The polls and quizzes the bot sent to groups, kept so answers can be read back. A `poll_answer` names only
  * the poll and option numbers; without this row an answer is an integer nobody can place.
- *
- * Telegram-owned, so [chatId] has no `platform` beside it: only `telegram/` uses this table, and another
- * messenger would need its own mechanism.
  */
 object TelegramPollsTable : Table("telegram_polls") {
 

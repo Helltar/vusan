@@ -19,7 +19,7 @@ class ReactionTools(private val context: RequestContext, private val outbox: Bot
         @Arg(ReactionToolDescriptions.TARGET_REPLIED_MESSAGE)
         targetRepliedMessage: Boolean = false,
         @Arg(ReactionToolDescriptions.MESSAGE_ID)
-        messageId: String? = null,
+        messageId: Int? = null,
     ): String = suspendToolGuard {
         val trimmedEmoji = emoji.trim()
 
@@ -34,7 +34,7 @@ class ReactionTools(private val context: RequestContext, private val outbox: Bot
 
         val targetId =
             when {
-                !messageId.isNullOrBlank() -> messageId
+                messageId != null -> messageId
 
                 targetRepliedMessage -> requireNotNull(context.replyToMessageId) {
                     "No replied-to message in scope — drop `targetRepliedMessage` or " +

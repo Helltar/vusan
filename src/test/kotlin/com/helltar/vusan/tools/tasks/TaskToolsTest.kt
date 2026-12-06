@@ -233,7 +233,7 @@ class TaskToolsTest {
                 recurrence = recurrence,
                 timezone = ZoneId.of("UTC"),
                 nextFireAt = nextFireAt,
-                creatorMessageId = "1",
+                creatorMessageId = 1,
                 creatorThreadId = null,
                 creatorUsername = "tester",
                 creatorDisplayName = "Test User",

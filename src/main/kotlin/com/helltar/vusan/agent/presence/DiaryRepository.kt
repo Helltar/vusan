@@ -90,10 +90,10 @@ class DiaryRepository {
     /** The chats with an entry from [from] to [to] inclusive. */
     suspend fun chatsWithEntries(from: LocalDate, to: LocalDate): List<ChatRef> = dbRead {
         ChatDiaryTable
-            .select(ChatDiaryTable.platform, ChatDiaryTable.chatId)
+            .select(ChatDiaryTable.chatId)
             .where { (ChatDiaryTable.day greaterEq from.toString()) and (ChatDiaryTable.day lessEq to.toString()) }
             .withDistinct()
-            .map { ChatRef(it[ChatDiaryTable.platform], it[ChatDiaryTable.chatId]) }
+            .map { ChatRef(it[ChatDiaryTable.chatId]) }
     }
 
     suspend fun store(chat: ChatRef, entry: DiaryEntry) {
@@ -103,7 +103,6 @@ class DiaryRepository {
             ChatDiaryTable.upsert(
                 onUpdate = { it[ChatDiaryTable.content] = entry.content },
             ) {
-                it[platform] = chat.platform
                 it[chatId] = chat.id
                 it[day] = entry.day.toString()
                 it[content] = entry.content
@@ -140,7 +139,7 @@ class DiaryRepository {
             .selectAll()
             .where {
                 // no span exceeds a month, so one starting earlier cannot reach [from]
-                (ChatDiaryLookBackTable.platform eq chat.platform) and (ChatDiaryLookBackTable.chatId eq chat.id) and
+                (ChatDiaryLookBackTable.chatId eq chat.id) and
                         (ChatDiaryLookBackTable.firstDay greaterEq from.minusMonths(1).toString()) and
                         (ChatDiaryLookBackTable.firstDay lessEq to.toString())
             }
@@ -164,7 +163,6 @@ class DiaryRepository {
             ChatDiaryLookBackTable.upsert(
                 onUpdate = { it[ChatDiaryLookBackTable.content] = lookBack.content },
             ) {
-                it[platform] = chat.platform
                 it[chatId] = chat.id
                 it[period] = lookBack.span.period.name.lowercase()
                 it[firstDay] = lookBack.span.firstDay.toString()
@@ -175,8 +173,8 @@ class DiaryRepository {
 }
 
 private fun lookBacksInChat(chat: ChatRef, period: DiaryPeriod): Op<Boolean> =
-    (ChatDiaryLookBackTable.platform eq chat.platform) and (ChatDiaryLookBackTable.chatId eq chat.id) and
+    (ChatDiaryLookBackTable.chatId eq chat.id) and
             (ChatDiaryLookBackTable.period eq period.name.lowercase())
 
 private fun inChat(chat: ChatRef): Op<Boolean> =
-    (ChatDiaryTable.platform eq chat.platform) and (ChatDiaryTable.chatId eq chat.id)
+    ChatDiaryTable.chatId eq chat.id

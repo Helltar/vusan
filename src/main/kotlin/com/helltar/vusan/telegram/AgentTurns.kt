@@ -16,7 +16,6 @@ import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.ChatProfile
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.InlineChoiceSelection
@@ -24,9 +23,7 @@ import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.inbound.canLoadChatDescription
-import com.helltar.vusan.telegram.inbound.chatIdLong
 import com.helltar.vusan.telegram.inbound.language
-import com.helltar.vusan.telegram.inbound.messageIdLong
 import com.helltar.vusan.telegram.inbound.quotedFragmentOrNull
 import com.helltar.vusan.telegram.inbound.repliedAttachedFileOrNull
 import com.helltar.vusan.telegram.inbound.replyAuthorIdOrNull
@@ -98,8 +95,7 @@ internal class AgentTurns(
             // a reaction may only land on someone else's message, so this is narrower than the context above.
             replyToMessageId =
                 message.replyToMessageIdOrNull()
-                    ?.takeIf { message.replyAuthorIdOrNull() != botProfile.userId }
-                    ?.toString(),
+                    ?.takeIf { message.replyAuthorIdOrNull() != botProfile.userId },
             inputKind = inputKind,
             ambient = ambient,
         )
@@ -110,13 +106,13 @@ internal class AgentTurns(
         agentInput: String,
         conversationInput: String,
         attachedFiles: List<AttachedFile>,
-        replyToMessageId: String?,
+        replyToMessageId: Int?,
         inputKind: String,
         ambient: Boolean,
     ) {
         val sender =
             message.from ?: run {
-                log.warn { "skipping $inputKind message without sender user (chat=${message.chatIdLong})" }
+                log.warn { "skipping $inputKind message without sender user (chat=${message.chatId})" }
                 return
             }
 
@@ -124,10 +120,9 @@ internal class AgentTurns(
             AgentRequest(
                 context =
                     RequestContext(
-                        platform = Platform.TELEGRAM,
                         chat = message.toChatContext(chatProfile(message)),
                         sender = sender.toSenderContext(),
-                        messageId = message.messageIdLong.toString(),
+                        messageId = message.messageId,
                         replyToMessageId = replyToMessageId,
                         attachedFiles = attachedFiles,
                         language = message.language,
@@ -158,7 +153,7 @@ internal class AgentTurns(
         messages: Messages,
     ) {
         val input = inlineChoiceInput(selection.question, selection.option)
-        val attachedFile = inlineChoices.parkedAttachment(message.chatIdLong, user.id)
+        val attachedFile = inlineChoices.parkedAttachment(message.chatId, user.id)
 
         // the selection continues the user's exchange, so the turn runs as if from that message: reactions
         // land on it and tasks scheduled here anchor to it.
@@ -166,10 +161,9 @@ internal class AgentTurns(
             AgentRequest(
                 context =
                     RequestContext(
-                        platform = Platform.TELEGRAM,
                         chat = message.toChatContext(chatProfile(message)),
                         sender = user.toSenderContext(),
-                        messageId = selection.originMessageId?.toString(),
+                        messageId = selection.originMessageId,
                         attachedFiles = listOfNotNull(attachedFile),
                         language = Language.ofText(input, Language.fromCode(user.languageCode)),
                     ),
@@ -199,7 +193,7 @@ internal class AgentTurns(
      * hangs under it and anything scheduled anchors to it.
      */
     suspend fun dispatchWidgetRequest(chat: Chat, user: User, widget: WidgetRecord, data: String) {
-        val input = widgetRequestInput(widget.messageId.toString(), widget.caption, data, widget.chatData, widget.publicData)
+        val input = widgetRequestInput(widget.messageId, widget.caption, data, widget.chatData, widget.publicData)
         val target = ChatTarget(chat.id, widget.threadId)
         val language = Language.fromCode(user.languageCode)
         val profile = if (chat.isUserChat) ChatProfile.NONE else chatProfiles.of(chat.id)
@@ -208,10 +202,9 @@ internal class AgentTurns(
             AgentRequest(
                 context =
                     RequestContext(
-                        platform = Platform.TELEGRAM,
                         chat = chat.toChatContext(profile, widget.threadId),
                         sender = user.toSenderContext(),
-                        messageId = widget.messageId.toString(),
+                        messageId = widget.messageId,
                         language = language,
                     ),
                 prompt = input,
@@ -272,8 +265,8 @@ internal class AgentTurns(
             // a question with buttons ends the turn unanswered, so its subject must outlive it; any other
             // turn clears the slot.
             inlineChoices.parkAttachment(
-                chatId = context.chatRef.telegramChatId,
-                userId = context.user.telegramUserId,
+                chatId = context.chatRef.id,
+                userId = context.user.id,
                 file = context.attachedFile?.takeIf { result.outputs.any { it.output is BotOutput.InlineChoice } },
             )
 
@@ -314,7 +307,7 @@ internal class AgentTurns(
     // only a group-kind chat has a description or restrictions; elsewhere the lookup would spend two API
     // calls on nothing.
     private suspend fun chatProfile(message: Message): ChatProfile =
-        if (message.canLoadChatDescription) chatProfiles.of(message.chatIdLong) else ChatProfile.NONE
+        if (message.canLoadChatDescription) chatProfiles.of(message.chatId) else ChatProfile.NONE
 
     private companion object {
         const val LOG_PROMPT_MAX_CHARS = 300

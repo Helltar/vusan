@@ -75,8 +75,8 @@ class DiaryTest {
         val morning = Instant.parse("2026-10-03T06:00:00Z")
         val chatter = "x".repeat(50)
 
-        groupLog.record(person("first", "the ferry leaves at seven", morning))
-        repeat(1_200) { groupLog.record(person("m$it", "$chatter $it", morning.plusSeconds(60L + it * 30L))) }
+        groupLog.record(person(1, "the ferry leaves at seven", morning))
+        repeat(1_200) { groupLog.record(person(100 + it, "$chatter $it", morning.plusSeconds(60L + it * 30L))) }
         diary(writer).catchUp()
 
         val transcript = writer.calls.single().transcript
@@ -101,7 +101,7 @@ class DiaryTest {
     fun `today is never written up`() = runBlocking {
         val writer = FakeWriter("the ferry won")
 
-        repeat(20) { groupLog.record(person("t$it", "plan $it", now.minusSeconds(60L + it))) }
+        repeat(20) { groupLog.record(person(100 + it, "plan $it", now.minusSeconds(60L + it))) }
         diary(writer).catchUp()
 
         assertTrue(writer.calls.isEmpty())
@@ -271,7 +271,7 @@ class DiaryTest {
     private suspend fun fillYesterday(messages: Int) {
         val noon = Instant.parse("2026-10-03T12:00:00Z")
 
-        repeat(messages) { groupLog.record(person("y$it", "plan $it", noon.plusSeconds(it.toLong()))) }
+        repeat(messages) { groupLog.record(person(100 + it, "plan $it", noon.plusSeconds(it.toLong()))) }
     }
 
     private fun diary(writer: DiaryWriter, isAllowed: (ChatRef) -> Boolean = { true }, at: Instant = now) =

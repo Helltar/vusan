@@ -1,9 +1,8 @@
 package com.helltar.vusan.telegram.inbound
 
-import com.helltar.vusan.telegram.telegramChat
-
 import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.telegram.SentPoll
 import org.telegram.telegrambots.meta.api.objects.EntityType
 import org.telegram.telegrambots.meta.api.objects.MessageEntity
@@ -48,7 +47,7 @@ internal fun Message.toGroupLogEntry(): GroupLogEntry? {
 
     if (text == null && descriptor == null && kind == "unknown") return null
 
-    return logEntry(kind, text, descriptor, forwardFrom, replyToMessageIdOrNull()?.toString())
+    return logEntry(kind, text, descriptor, forwardFrom, replyToMessageIdOrNull())
         .copy(media = loggedMediaOrNull()?.encode())
 }
 
@@ -57,22 +56,22 @@ private fun Message.logEntry(
     text: String?,
     descriptor: String? = null,
     forwardFrom: String? = null,
-    replyToMessageId: String? = null,
+    replyToMessageId: Int? = null,
 ): GroupLogEntry =
     GroupLogEntry(
-        chat = telegramChat(chatIdLong),
-        messageId = messageIdLong.toString(),
+        chat = ChatRef(chatId),
+        messageId = messageId,
         kind = kind,
         // telegram's send time, so diary days do not drift while the bot catches up on a backlog.
         sentAt = date?.let { Instant.ofEpochSecond(it.toLong()) } ?: Instant.now(),
-        senderId = senderIdOrNull()?.toString(),
+        senderId = senderIdOrNull(),
         senderUsername = senderUsernameOrNull(),
         senderName = senderDisplayNameOrNull(),
         text = text,
         descriptor = descriptor,
         forwardFrom = forwardFrom,
         replyToMessageId = replyToMessageId,
-        threadId = forumTopicIdOrNull?.toString(),
+        threadId = forumTopicIdOrNull,
     )
 
 // what changed in the chat rather than what was said. a member who joined or left by themselves is the
@@ -94,7 +93,7 @@ private fun Message.serviceEntryOrNull(): GroupLogEntry? {
             logEntry(
                 kind = PINNED_KIND,
                 text = (pinned as? Message)?.let { it.textWithLinksOrNull() ?: it.textSnippetOrNull() }?.collapseWhitespaceAndCap(MAX_TEXT_CHARS),
-                replyToMessageId = pinned.messageId?.toString(),
+                replyToMessageId = pinned.messageId,
             )
 
         newChatTitle != null -> logEntry(CHAT_RENAMED_KIND, newChatTitle.collapseWhitespaceAndCap(MAX_TEXT_CHARS))
@@ -152,12 +151,12 @@ internal fun PollAnswer.toGroupLogEntry(poll: SentPoll): GroupLogEntry? {
         }.orEmpty()
 
     return GroupLogEntry(
-        chat = telegramChat(poll.chatId),
+        chat = ChatRef(poll.chatId),
         // an answer is not a message: it has no id and nothing can reply to it.
         messageId = null,
         kind = POLL_ANSWER_KIND,
         sentAt = Instant.now(),
-        senderId = voter.id.toString(),
+        senderId = voter.id,
         senderUsername = voter.userName,
         senderName = displayName(voter.firstName, voter.lastName),
         text = "answered: ${chosen.joinToString(", ")}$verdict".collapseWhitespaceAndCap(MAX_TEXT_CHARS),

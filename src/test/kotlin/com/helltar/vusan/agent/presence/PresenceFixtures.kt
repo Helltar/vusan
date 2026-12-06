@@ -8,11 +8,11 @@ import java.time.Instant
 internal val CHAT: ChatRef = testChat(-100)
 
 internal fun person(
-    messageId: String,
+    messageId: Int,
     text: String,
     at: Instant,
     name: String = "Alice",
-    senderId: String = "7",
+    senderId: Long = 7,
     chat: ChatRef = CHAT,
 ) =
     GroupLogEntry(

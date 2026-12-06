@@ -42,14 +42,14 @@ class FollowUpToolsTest {
 
     @Test
     fun `follow-up is stored as a one-time task the bot set for itself`() = runBlocking {
-        val tools = tools(requestContext(chatId = 100L, userId = 100L, messageId = "7"))
+        val tools = tools(requestContext(chatId = 100L, userId = 100L, messageId = 7))
 
         assertContains(tools.scheduleFollowUp("ask how the exam went", tomorrow().toString()), "Follow-up id=")
 
         val stored = assertNotNull(repo.listForUser(testUser(100)).singleOrNull())
         assertTrue(stored.selfInitiated)
         assertIs<Recurrence.Once>(stored.recurrence)
-        assertEquals("7", stored.creatorMessageId)
+        assertEquals(7, stored.creatorMessageId)
     }
 
     @Test

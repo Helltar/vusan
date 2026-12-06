@@ -6,7 +6,6 @@ import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.downloadFileBytes
-import com.helltar.vusan.telegram.telegramChatId
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -35,7 +34,7 @@ class ChatPhotoTools(
         if (send && !outbox.capabilities.photos)
             return@suspendToolGuard refusedByChat("photos")
 
-        val chatId = context.chatRef.telegramChatId
+        val chatId = context.chatRef.id
         val photo =
             telegram.api { executeAsync(GetChat.builder().chatId(chatId).build()) }.photo
                 ?: return@suspendToolGuard "This group has no photo."

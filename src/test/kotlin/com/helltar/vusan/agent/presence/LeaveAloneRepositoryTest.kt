@@ -2,7 +2,6 @@ package com.helltar.vusan.agent.presence
 
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testUser
@@ -88,13 +87,6 @@ class LeaveAloneRepositoryTest {
 
         assertEquals(1, repository.pruneExpired(now))
         assertEquals(mapOf(BOB.id to tonight), repository.activeInChat(CHAT, now))
-    }
-
-    @Test
-    fun `a request cannot cross platforms`() = runBlocking<Unit> {
-        assertFailsWith<IllegalArgumentException> {
-            repository.store(CHAT, UserRef(Platform.DISCORD, "8"), tonight)
-        }
     }
 
     private companion object {

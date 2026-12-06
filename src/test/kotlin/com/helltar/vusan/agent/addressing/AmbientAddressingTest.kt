@@ -56,7 +56,7 @@ class AmbientAddressingTest {
     @Test
     fun `a message that neither names the bot nor follows it never leaves the machine`() = runBlocking {
         val classifier = FakeClassifier(answer = true)
-        groupLog.record(person("7", "Alice", "anyone seen the keys", minutesAgo(1)))
+        groupLog.record(person(7, "Alice", "anyone seen the keys", minutesAgo(1)))
 
         assertFalse(addressing(classifier).isAddressed(candidate("and why is that")))
         assertTrue(classifier.inputs.isEmpty())
@@ -83,7 +83,7 @@ class AmbientAddressingTest {
     fun `a bot line the classifier would not be shown opens no follow-up`() = runBlocking {
         val classifier = FakeClassifier(answer = true)
         groupLog.record(bot("the keys are on the shelf", minutesAgo(4)))
-        repeat(6) { groupLog.record(person("${10 + it}", "Alice", "line $it", minutesAgo(3).plusSeconds(it.toLong()))) }
+        repeat(6) { groupLog.record(person(10 + it, "Alice", "line $it", minutesAgo(3).plusSeconds(it.toLong()))) }
 
         assertFalse(addressing(classifier).isAddressed(candidate("and why is that")))
         assertTrue(classifier.inputs.isEmpty())
@@ -127,7 +127,7 @@ class AmbientAddressingTest {
     @Test
     fun `the context names the bot by its first name and leaves the message itself out`() = runBlocking {
         val classifier = FakeClassifier(answer = true)
-        groupLog.record(person("7", "Alice", "anyone seen the keys", minutesAgo(2)))
+        groupLog.record(person(7, "Alice", "anyone seen the keys", minutesAgo(2)))
         groupLog.record(bot("on the shelf", minutesAgo(1)))
         groupLog.record(person(MESSAGE_ID, "Bob", "robin thanks", now))
 
@@ -141,8 +141,8 @@ class AmbientAddressingTest {
     @Test
     fun `media without a caption is shown by its kind`() = runBlocking {
         val classifier = FakeClassifier(answer = true)
-        groupLog.record(person("7", "Alice", "a photo", minutesAgo(3)).copy(kind = "photo", text = null))
-        groupLog.record(person("8", "Alice", "a clip", minutesAgo(2)).copy(kind = "video", text = null, descriptor = "0:27"))
+        groupLog.record(person(7, "Alice", "a photo", minutesAgo(3)).copy(kind = "photo", text = null))
+        groupLog.record(person(8, "Alice", "a clip", minutesAgo(2)).copy(kind = "video", text = null, descriptor = "0:27"))
         groupLog.record(bot("unused", minutesAgo(1)).copy(text = null, descriptor = "sent a sticker"))
 
         addressing(classifier).isAddressed(candidate("robin tldr"))
@@ -153,7 +153,7 @@ class AmbientAddressingTest {
     @Test
     fun `lines older than ten minutes are not shown`() = runBlocking {
         val classifier = FakeClassifier(answer = true)
-        groupLog.record(person("7", "Alice", "an old topic", minutesAgo(11)))
+        groupLog.record(person(7, "Alice", "an old topic", minutesAgo(11)))
 
         addressing(classifier).isAddressed(candidate("robin, hello"))
 
@@ -171,7 +171,7 @@ class AmbientAddressingTest {
         val classifier = FakeClassifier(answer = true)
         val addressing = addressing(classifier)
 
-        val verdicts = (1..25).map { addressing.isAddressed(candidate("robin, $it", messageId = "m$it")) }
+        val verdicts = (1..25).map { addressing.isAddressed(candidate("robin, $it", messageId = 1000 + it)) }
 
         assertEquals(20, classifier.inputs.size)
         assertEquals(List(20) { true } + List(5) { false }, verdicts)
@@ -244,7 +244,7 @@ class AmbientAddressingTest {
 
     private fun candidate(
         text: String,
-        messageId: String = MESSAGE_ID,
+        messageId: Int = MESSAGE_ID,
         authorWaiting: Boolean = false,
         edited: Boolean = false,
     ) =
@@ -258,13 +258,13 @@ class AmbientAddressingTest {
             edited = edited,
         )
 
-    private fun person(messageId: String, name: String, text: String, at: Instant) =
+    private fun person(messageId: Int, name: String, text: String, at: Instant) =
         GroupLogEntry(
             chat = CHAT,
             messageId = messageId,
             kind = "text",
             sentAt = at,
-            senderId = "7",
+            senderId = 7,
             senderName = name,
             text = text,
         )
@@ -290,6 +290,6 @@ class AmbientAddressingTest {
     private companion object {
         val CHAT = testChat(-100)
         val BOB = testUser(8)
-        const val MESSAGE_ID = "500"
+        const val MESSAGE_ID = 500
     }
 }

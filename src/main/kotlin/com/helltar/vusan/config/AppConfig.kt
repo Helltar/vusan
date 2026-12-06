@@ -7,7 +7,6 @@ import com.helltar.vusan.config.llm.ServiceTier
 import com.helltar.vusan.llm.ReasoningEffort
 import com.helltar.vusan.llm.openai.OpenAiEndpoint
 import com.helltar.vusan.request.AccessPolicy
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.PlatformLimits
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.llm.codex.CODEX_VERSION
@@ -105,7 +104,7 @@ data class AppConfig(
                     AccessPolicy(
                         allowed = readIdSetEnv("ALLOWED_IDS"),
                         banned = readIdSetEnv("BANNED_IDS"),
-                        owner = parseIdEnv("OWNER_ID", requireEnv("OWNER_ID")),
+                        owner = parseIdEnv("OWNER_ID", requireEnv("OWNER_ID"))?.let(::UserRef),
                     ),
                 addressing = resolveAddressing(llmProvider),
                 agentMaxModelCalls = readIntEnv("AGENT_MAX_MODEL_CALLS") ?: DEFAULT_AGENT_MAX_MODEL_CALLS,
@@ -441,7 +440,7 @@ data class AppConfig(
 
         private fun readBooleanEnv(env: String): Boolean? = parseBooleanEnv(env, readEnv(env))
 
-        private fun readIdSetEnv(env: String): Set<String> = parseIdSetEnv(env, readEnv(env))
+        private fun readIdSetEnv(env: String): Set<Long> = parseIdSetEnv(env, readEnv(env))
     }
 }
 
@@ -465,38 +464,29 @@ internal fun parseBooleanEnv(env: String, raw: String?): Boolean? =
     }
 
 /**
- * Parses an allow/ban list into platform-qualified keys. A bare number is a telegram id, as every existing
- * deployment wrote; `platform:id` names its own. A dropped id fails open on `BANNED_IDS`, so an unreadable
- * entry is an error rather than skipped.
+ * Parses an allow/ban list of telegram ids. A dropped id fails open on `BANNED_IDS`, so an unreadable entry is
+ * an error rather than skipped.
  */
-internal fun parseIdSetEnv(env: String, raw: String?): Set<String> =
+internal fun parseIdSetEnv(env: String, raw: String?): Set<Long> =
     raw
         ?.split(',', ' ', '\n', '\t', ';')
         ?.mapNotNull { it.trim().takeIf(String::isNotEmpty) }
-        ?.map { entry -> parsePolicyId(env, entry) }
+        ?.map { entry -> parseTelegramId(env, entry) }
         ?.toSet()
         .orEmpty()
 
-internal fun parseIdEnv(env: String, raw: String?): String? =
-    raw?.trim()?.takeIf(String::isNotEmpty)?.let { parsePolicyId(env, it) }
+internal fun parseIdEnv(env: String, raw: String?): Long? =
+    raw?.trim()?.takeIf(String::isNotEmpty)?.let { parseTelegramId(env, it) }
 
-private fun parsePolicyId(env: String, entry: String): String {
-    val platform = entry.substringBefore(':', missingDelimiterValue = "").trim()
-    val id = entry.substringAfter(':').trim()
+// earlier releases took `telegram:<id>` too; such an entry is named with what to write instead, not read.
+private fun parseTelegramId(env: String, entry: String): Long =
+    entry.toLongOrNull()
+        ?: entry.removePrefix(LEGACY_ID_PREFIX).takeIf { entry.startsWith(LEGACY_ID_PREFIX) }?.toLongOrNull()?.let {
+            error("$env contains [$entry]: write the telegram id alone, [$it]")
+        }
+        ?: error("$env contains [$entry], which is not a numeric telegram id")
 
-    if (platform.isEmpty()) {
-        id.toLongOrNull() ?: error("$env contains [$entry], which is not a numeric telegram id")
-        return UserRef(Platform.TELEGRAM, id).key
-    }
-
-    val known =
-        Platform.entries.firstOrNull { it.name.equals(platform, ignoreCase = true) }
-            ?: error("$env contains [$entry], whose platform is not one of ${Platform.entries}")
-
-    require(id.isNotEmpty()) { "$env contains [$entry], which names a platform but no id" }
-
-    return UserRef(known, id).key
-}
+private const val LEGACY_ID_PREFIX = "telegram:"
 
 private fun isServerUrl(raw: String): Boolean =
     runCatching { URI(raw) }.getOrNull()

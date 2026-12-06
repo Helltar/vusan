@@ -1,6 +1,7 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.tasks.TaskScheduler
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,7 @@ internal fun ChatMember.allowsPosting(): Boolean = when (this) {
 
 internal suspend fun CoroutineScope.handleBotMembership(scheduler: TaskScheduler, membership: ChatMemberUpdated) {
     val status = membership.newChatMember
-    val chat = telegramChat(membership.chat.id)
+    val chat = ChatRef(membership.chat.id)
 
     // apply changes in update order. private notices can wait without holding the update loop.
     runCatching { scheduler.chatPostingChanged(chat, status.allowsPosting()) }

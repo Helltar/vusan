@@ -23,12 +23,6 @@ private const val MAX_FORWARD_LABEL_CHARS = GroupLogEntry.MAX_FORWARD_FROM_CHARS
 private const val SECONDS_PER_MINUTE = 60
 private const val MINUTES_PER_HOUR = 60
 
-internal val Message.chatIdLong: Long
-    get() = chat.id
-
-internal val Message.messageIdLong: Long
-    get() = messageId.toLong()
-
 // after an edit, the words being answered were written at the edit.
 internal val Message.writtenAt: Instant?
     get() = (editDate ?: date)?.let { Instant.ofEpochSecond(it.toLong()) }
@@ -78,7 +72,7 @@ internal val Message.realReplyOrNull: Message?
 
 internal fun Message.replyAuthorIdOrNull(): Long? = realReplyOrNull?.from?.id
 
-internal fun Message.replyToMessageIdOrNull(): Long? = realReplyOrNull?.messageId?.toLong()
+internal fun Message.replyToMessageIdOrNull(): Int? = realReplyOrNull?.messageId
 
 // GroupAnonymousBot (anonymous admins) and Channel_Bot (linked-channel posts): one id for many senders.
 // recognizing them is ingress's job, so the core gets the identity fact, not magic ids.
@@ -86,10 +80,10 @@ private val SHARED_SENDER_IDS = setOf(1_087_968_824L, 136_817_688L)
 
 internal fun Message.toChatContext(profile: ChatProfile): ChatContext =
     ChatContext(
-        id = chatIdLong.toString(),
+        id = chatId,
         isPrivate = isPrivateChat,
         type = promptChatType(),
-        threadId = forumTopicIdOrNull?.toString(),
+        threadId = forumTopicIdOrNull,
         title = chat.titleOrDisplayName(),
         username = chat.userName,
         description = profile.description,
@@ -98,7 +92,7 @@ internal fun Message.toChatContext(profile: ChatProfile): ChatContext =
 
 internal fun User.toSenderContext(): SenderContext =
     SenderContext(
-        id = id.toString(),
+        id = id,
         displayName = displayName(firstName, lastName),
         username = userName,
         languageCode = languageCode,
@@ -115,10 +109,10 @@ internal val User.isPerson: Boolean
  */
 internal fun Chat.toChatContext(profile: ChatProfile, threadId: Int?): ChatContext =
     ChatContext(
-        id = id.toString(),
+        id = id,
         isPrivate = isUserChat,
         type = promptChatType(),
-        threadId = threadId?.toString(),
+        threadId = threadId,
         title = titleOrDisplayName(),
         username = userName,
         description = profile.description,

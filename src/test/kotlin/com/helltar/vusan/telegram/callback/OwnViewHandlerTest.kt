@@ -86,7 +86,7 @@ class OwnViewHandlerTest {
 
     @Test
     fun `the button is posted in the open and carries no owner`() = runBlocking {
-        handler().sendPrompt(OwnView.TASKS, ChatTarget(-200L), replyParameters(55L), english)
+        handler().sendPrompt(OwnView.TASKS, ChatTarget(-200L), replyParameters(55), english)
 
         val prompt = assertIs<SendMessage>(requests.single())
         assertEquals("-200", prompt.chatId)
@@ -147,7 +147,7 @@ class OwnViewHandlerTest {
                 timezone = ZoneId.of("UTC"),
                 nextFireAt = Instant.parse("2026-07-28T12:00:00Z"),
                 creatorThreadId = null,
-                creatorMessageId = "1",
+                creatorMessageId = 1,
                 creatorUsername = "tester",
                 creatorDisplayName = "Test User",
                 chatIsPrivate = false,

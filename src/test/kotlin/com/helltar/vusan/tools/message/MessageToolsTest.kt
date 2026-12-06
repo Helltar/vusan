@@ -31,9 +31,9 @@ class MessageToolsTest {
     fun `sendMessage answers the message it is told to`() = runBlocking {
         val outbox = BotOutbox()
 
-        val result = MessageTools(outbox).sendMessage("this one", replyTo = " 40 ")
+        val result = MessageTools(outbox).sendMessage("this one", replyTo = 40)
 
-        assertEquals("40", outbox.pending.single().replyTo)
+        assertEquals(40, outbox.pending.single().replyTo)
         assertTrue(result.startsWith("Delivered as a reply to message 40."), result)
     }
 

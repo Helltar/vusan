@@ -6,8 +6,7 @@ import org.jetbrains.exposed.v1.core.Table
 // entries and cleared with the chat's transcript (see GroupLogRepository).
 object ChatDiaryLookBackTable : Table("chat_diary_look_back") {
 
-    val platform = platformColumn()
-    val chatId = externalId("chat_id")
+    val chatId = long("chat_id")
 
     // `week` (monday to sunday) or `month`, a DiaryPeriod name.
     val period = varchar("period", 8)
@@ -17,5 +16,5 @@ object ChatDiaryLookBackTable : Table("chat_diary_look_back") {
 
     val content = text("content")
 
-    override val primaryKey = PrimaryKey(platform, chatId, period, firstDay)
+    override val primaryKey = PrimaryKey(chatId, period, firstDay)
 }

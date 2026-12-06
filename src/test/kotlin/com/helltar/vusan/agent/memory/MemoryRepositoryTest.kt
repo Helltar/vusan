@@ -2,7 +2,6 @@ package com.helltar.vusan.agent.memory
 
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testUser
 import java.nio.file.Files
@@ -144,34 +143,5 @@ class MemoryRepositoryTest {
         assertTrue(repo.load(testUser(100).memoryOwner).isEmpty())
         assertEquals(listOf("bob"), repo.load(testUser(200).memoryOwner).map { it.content })
         assertEquals(listOf("group"), repo.load(testChat(100).memoryOwner).map { it.content })
-    }
-
-    // both platforms issue plain numbers, so an unqualified owner would hand one person's memory to whoever
-    // matched the id on the other.
-    @Test
-    fun `the same id on two platforms is two owners`() = runBlocking {
-        val repo = MemoryRepository()
-        val onTelegram = testUser(100, Platform.TELEGRAM).memoryOwner
-        val onDiscord = testUser(100, Platform.DISCORD).memoryOwner
-
-        repo.add(onTelegram, "lives in Kyiv")
-        repo.add(onDiscord, "plays bass")
-
-        assertEquals(listOf("lives in Kyiv"), repo.load(onTelegram).map { it.content })
-        assertEquals(listOf("plays bass"), repo.load(onDiscord).map { it.content })
-
-        repo.clearScope(onTelegram)
-
-        assertTrue(repo.load(onTelegram).isEmpty())
-        assertEquals(listOf("plays bass"), repo.load(onDiscord).map { it.content })
-    }
-
-    @Test
-    fun `a memory cannot be forgotten from the other platform`() = runBlocking {
-        val repo = MemoryRepository()
-        val id = repo.add(testUser(100, Platform.TELEGRAM).memoryOwner, "lives in Kyiv")
-
-        assertFalse(repo.forget(id, testUser(100, Platform.DISCORD), testChat(-500, Platform.DISCORD)))
-        assertTrue(repo.forget(id, testUser(100, Platform.TELEGRAM), testChat(-500, Platform.TELEGRAM)))
     }
 }

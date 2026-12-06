@@ -4,28 +4,22 @@ import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.UserRef
 
 /**
- * Where an answer belongs.
- *
- * A destination and its sub-conversation are separate things, and the message an answer hangs under is a
- * third, on [Attribution]: a turn nothing sent, such as a scheduled task, has a place to write but no anchor,
- * and never invents one.
- *
- * [threadId] is opaque to all but the adapter that issued it: a telegram forum topic and a discord thread are
- * different objects, and neither is the conversation; the chat is.
+ * Where an answer belongs: a chat and, in a forum, its topic. The message an answer hangs under is a third
+ * thing, on [Attribution]: a turn nothing sent, such as a scheduled task, has a place to write but no anchor,
+ * and never invents one. The topic is not the conversation; the chat is.
  */
 data class Destination(
     val chat: ChatRef,
-    val threadId: String? = null,
+    val threadId: Int? = null,
 )
 
 /**
  * The line naming whose scheduled answer this is, and where it hangs. Why the bot writes unprompted is task
- * policy (a standing order reads differently from a follow-up), but naming the person is the platform's own
- * syntax, so the adapter is told who and writes the line. Whether the anchor still exists is also the
- * adapter's to find out.
+ * policy (a standing order reads differently from a follow-up), while the mention is telegram markup, so
+ * delivery is told who and writes the line. Whether the anchor still exists is also delivery's to find out.
  */
 data class Attribution(
-    val anchorMessageId: String?,
+    val anchorMessageId: Int?,
     val person: UserRef,
     val displayName: String? = null,
     val username: String? = null,

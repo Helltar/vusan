@@ -4,13 +4,12 @@ import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.javatime.timestamp
 import java.time.Instant
 
-// one conversation is one person in one chat on one platform: a group and a DM keep separate histories, so
+// one conversation is one person in one chat: a group and a DM keep separate histories, so
 // nothing said in one chat replays as this user's words in another.
 object ConversationMessagesTable : LongIdTable("conversation_messages") {
 
-    val platform = platformColumn()
-    val userId = externalId("user_id")
-    val chatId = externalId("chat_id")
+    val userId = long("user_id")
+    val chatId = long("chat_id")
     val interactionId = varchar("interaction_id", 36)
     // a `ChatRole` name, mapped by the repository that owns the enum
     val role = varchar("role", 16)
@@ -24,6 +23,6 @@ object ConversationMessagesTable : LongIdTable("conversation_messages") {
         // every read filters on the whole scope. `interaction_id` has no index: its one query narrows by
         // scope first, and a conversation is capped at `MAX_STORED_INTERACTIONS`, too few rows to be worth an
         // index write per message.
-        index(false, platform, userId, chatId)
+        index(false, userId, chatId)
     }
 }

@@ -66,8 +66,8 @@ class ForgetMenuHandlerTest {
 
     @Test
     fun `the menu lists each group by title, falling back to its id, with its message count`() = runBlocking {
-        record("1")
-        record("2")
+        record(1)
+        record(2)
 
         menu.sendMenu(OWNER_CHAT, messages)
 
@@ -78,7 +78,7 @@ class ForgetMenuHandlerTest {
 
     @Test
     fun `a group is picked, its scope chosen and confirmed, and then it is gone`() = runBlocking {
-        record("1")
+        record(1)
 
         press("forget:pick:-1001234567890")
         assertContains(client.texts.last(), "1 messages, from 2026-08-04 to 2026-08-04")
@@ -95,7 +95,7 @@ class ForgetMenuHandlerTest {
 
     @Test
     fun `cancel forgets nothing`() = runBlocking {
-        record("1")
+        record(1)
 
         press("forget:cancel")
 
@@ -115,8 +115,8 @@ class ForgetMenuHandlerTest {
         menu.handleCallback("query", data, OWNER_CHAT, MENU_MESSAGE, messages)
     }
 
-    private suspend fun record(messageId: String) {
-        groupLog.record(GroupLogEntry(GROUP, messageId, "text", Instant.parse("2026-08-04T12:00:00Z"), senderId = "1", text = "hello"))
+    private suspend fun record(messageId: Int) {
+        groupLog.record(GroupLogEntry(GROUP, messageId, "text", Instant.parse("2026-08-04T12:00:00Z"), senderId = 1, text = "hello"))
     }
 
     private class RecordingClient {

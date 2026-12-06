@@ -3,6 +3,8 @@ package com.helltar.vusan.telegram.callback
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.outbox.WidgetRequests
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.WidgetRecord
 import com.helltar.vusan.telegram.WidgetRegistry
 import com.helltar.vusan.telegram.delivery.answerWidgetQuery
@@ -10,8 +12,6 @@ import com.helltar.vusan.telegram.delivery.editMessageWidgetData
 import com.helltar.vusan.telegram.delivery.editSharedWidgetData
 import com.helltar.vusan.telegram.delivery.isMessageNotModified
 import com.helltar.vusan.telegram.tallyAnswer
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramUser
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
@@ -122,7 +122,7 @@ internal class WidgetQueryHandler(
         // a forwarded copy has no chat to answer in, and a turn is paid for by the chat the widget lives in
         if (chat == null || query.fromCopy || widget.chatId != chat.id) return answer(query, null)
 
-        if (!accessPolicy.allows(telegramChat(chat.id), telegramUser(query.from.id))) {
+        if (!accessPolicy.allows(ChatRef(chat.id), UserRef(query.from.id))) {
             log.warn { "denied widget query: chat=[${chat.id}] user=[${query.from.id}]" }
             return answer(query, null)
         }

@@ -19,7 +19,7 @@ class MessageLinkToolsTest {
 
     @Test
     fun `a message in a forum topic carries the topic between chat and message`() {
-        assertEquals("https://t.me/c/1234567890/7/42", messageLink(null, -1001234567890, "7", 42))
+        assertEquals("https://t.me/c/1234567890/7/42", messageLink(null, -1001234567890, 7, 42))
     }
 
     @Test

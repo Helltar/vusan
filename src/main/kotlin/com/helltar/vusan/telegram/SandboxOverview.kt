@@ -5,6 +5,8 @@ import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.request.UserRef
+import com.helltar.vusan.request.personKey
 import com.helltar.vusan.tools.sandbox.CommandStatus
 import com.helltar.vusan.tools.sandbox.PublishedSite
 import com.helltar.vusan.tools.sandbox.SandboxClient
@@ -40,7 +42,7 @@ internal data class SandboxOverview(
  * that the server could not be asked. Only asks: a person who never ran a command is left without a sandbox.
  */
 internal suspend fun SandboxClient.overviewReply(userId: Long, messages: Messages, now: Instant = Clock.System.now()): String {
-    val person = sandboxOf(telegramUser(userId).key)
+    val person = sandboxOf(UserRef(userId).personKey)
 
     val overview =
         withTimeoutOrNull(SERVER_WAIT) {

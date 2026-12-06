@@ -65,7 +65,7 @@ class StickerCatalogTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-sticker-catalog-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString(), AccessPolicy(allowed = setOf("telegram:1")))) }
+        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString(), AccessPolicy(allowed = setOf(1L)))) }
     }
 
     @AfterTest

@@ -21,8 +21,8 @@ private const val RECENT_CHAT_MESSAGES = 15
  * just saying, and the sticker shortlist. Each is read fresh and only where it applies: a private chat has
  * its history instead of a diary or recent chat, and a shortlist only where a sticker can be sent.
  *
- * The diary and shortlist come as functions: the sticker catalog resends by `file_id`, one messenger's model,
- * and nothing here should need a client. The sender's leave-alone request is read here too, since it changes
+ * The diary and shortlist come as functions: the sticker catalog resends by `file_id` through the Bot API
+ * client, which nothing here should hold. The sender's leave-alone request is read here too, since it changes
  * what the turn is told about the person.
  */
 class TurnSurroundings(
@@ -126,8 +126,8 @@ class TurnSurroundings(
  */
 internal fun recentChatSlice(
     entries: List<GroupLogEntry>,
-    senderId: String,
-    messageId: String?,
+    senderId: Long,
+    messageId: Int?,
     ambient: Boolean,
 ): List<GroupLogEntry> {
     if (!ambient) return entries.withoutExchangesWith(senderId).takeLast(RECENT_CHAT_MESSAGES)

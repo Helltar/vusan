@@ -18,7 +18,7 @@ internal class AnsweredMessages(private val retention: Duration) {
      * Claims a message for a turn, reporting whether this is the first claim; `false` means a duplicate
      * delivery.
      */
-    fun markAnswered(chatId: Long, messageId: Long, now: Instant): Boolean {
+    fun markAnswered(chatId: Long, messageId: Int, now: Instant): Boolean {
         answeredAt.values.removeIf { it.hasAgedOut(now) }
 
         return answeredAt.putIfAbsent(key(chatId, messageId), now) == null
@@ -27,5 +27,5 @@ internal class AnsweredMessages(private val retention: Duration) {
     private fun Instant.hasAgedOut(now: Instant): Boolean =
         now.isAfter(plusMillis(retention.inWholeMilliseconds))
 
-    private fun key(chatId: Long, messageId: Long): String = "$chatId:$messageId"
+    private fun key(chatId: Long, messageId: Int): String = "$chatId:$messageId"
 }

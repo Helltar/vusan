@@ -38,7 +38,7 @@ class TurnShelf(
     private val attachments: List<AttachedFile> = emptyList(),
     startedAt: Instant = Instant.now(),
     // the group log's files for this chat, where it keeps one
-    private val loggedFile: (suspend (messageId: String) -> AttachedFile)? = null,
+    private val loggedFile: (suspend (messageId: Int) -> AttachedFile)? = null,
 ) {
 
     private val calls = mutableListOf<Call>()
@@ -220,9 +220,11 @@ class TurnShelf(
         }
 
         if (reference.startsWith(MESSAGE_REFERENCE_PREFIX)) {
-            val messageId = reference.removePrefix(MESSAGE_REFERENCE_PREFIX).trim()
             val open = requireNotNull(loggedFile) { "there is no group log in this chat to take `$reference` from" }
-            require(messageId.isNotEmpty()) { "`$reference` names no message" }
+            val messageId =
+                requireNotNull(reference.removePrefix(MESSAGE_REFERENCE_PREFIX).trim().toIntOrNull()) {
+                    "`$reference` names no message number"
+                }
 
             return open(messageId)
         }

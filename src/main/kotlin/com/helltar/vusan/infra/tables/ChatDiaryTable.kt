@@ -6,13 +6,12 @@ import org.jetbrains.exposed.v1.core.Table
 // with it (see GroupLogRepository).
 object ChatDiaryTable : Table("chat_diary") {
 
-    val platform = platformColumn()
-    val chatId = externalId("chat_id")
+    val chatId = long("chat_id")
 
     // local date as `yyyy-MM-dd` in the bot's zone, the one the group log cuts days on.
     val day = varchar("day", 10)
 
     val content = text("content")
 
-    override val primaryKey = PrimaryKey(platform, chatId, day)
+    override val primaryKey = PrimaryKey(chatId, day)
 }

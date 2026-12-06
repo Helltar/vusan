@@ -4,14 +4,12 @@ import com.helltar.vusan.agent.ChatErasure
 import com.helltar.vusan.agent.grouplog.RecordedChat
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
-import com.helltar.vusan.request.Platform
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.editTextMessage
 import com.helltar.vusan.telegram.delivery.sendTextMessage
-import com.helltar.vusan.telegram.telegramChat
-import com.helltar.vusan.telegram.telegramChatId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Instant
 import java.time.LocalDate
@@ -38,7 +36,7 @@ internal class ForgetMenuHandler(
     fun handles(callbackData: String?): Boolean = callbackData?.startsWith(PREFIX) == true
 
     suspend fun sendMenu(chatId: Long, messages: Messages) {
-        val chats = telegramChats()
+        val chats = recordedChats()
 
         if (chats.isEmpty()) {
             sendTextMessage(client, ChatTarget(chatId), messages.forgetMenuEmpty, parseMode = null, replyParameters = null)
@@ -47,7 +45,7 @@ internal class ForgetMenuHandler(
 
         val rows =
             chats.map { recorded ->
-                val id = recorded.chat.telegramChatId
+                val id = recorded.chat.id
 
                 button("${titleOf(id)} · ${recorded.messages}", "$PREFIX$PICK$id")
             }.plusElement(button(messages.forgetCancelButton, "$PREFIX$CANCEL")) // a row is a list itself, which `+` would splice in
@@ -87,7 +85,7 @@ internal class ForgetMenuHandler(
 
         when (step) {
             PICK -> {
-                val recorded = telegramChats().firstOrNull { it.chat.telegramChatId == group } ?: return false
+                val recorded = recordedChats().firstOrNull { it.chat.id == group } ?: return false
                 val summary = messages.forgetChatSummary(title, recorded.messages, recorded.firstAt?.day(), recorded.lastAt?.day(), recorded.diaryDays)
 
                 val rows =
@@ -110,7 +108,7 @@ internal class ForgetMenuHandler(
 
             CONFIRM_LOG, CONFIRM_EVERYTHING -> {
                 val scope = if (step == CONFIRM_LOG) ChatErasure.Scope.LOG_AND_DIARY else ChatErasure.Scope.EVERYTHING
-                val erased = erasure.erase(telegramChat(group), scope)
+                val erased = erasure.erase(ChatRef(group), scope)
 
                 log.info { "owner erased chat=[$group] scope=[$scope] messages=[${erased.messages}] diary=[${erased.diaryEntries}]" }
                 editTextMessage(client, chatId, messageId, messages.forgetDone(title, erased), replyMarkup = null)
@@ -122,9 +120,8 @@ internal class ForgetMenuHandler(
         return true
     }
 
-    private suspend fun telegramChats(): List<RecordedChat> =
+    private suspend fun recordedChats(): List<RecordedChat> =
         erasure.recordedChats()
-            .filter { it.chat.platform == Platform.TELEGRAM }
             .sortedByDescending { it.lastAt ?: Instant.EPOCH }
 
     // a group the bot was removed from has no title to read, and is named by its id

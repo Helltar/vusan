@@ -10,7 +10,6 @@ import com.helltar.vusan.outbox.WidgetRequests
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.callback.inlineChoiceKeyboard
 import com.helltar.vusan.telegram.send
-import com.helltar.vusan.telegram.telegramMessageId
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.ByteArrayInputStream
 import org.telegram.telegrambots.meta.api.methods.ParseMode
@@ -213,7 +212,7 @@ internal object TelegramOutputSender {
         reaction: BotOutput.Reaction,
     ) {
         runCatching {
-            setMessageReaction(client, target.chatId, reaction.messageId.telegramMessageId.toInt(), reaction.emoji)
+            setMessageReaction(client, target.chatId, reaction.messageId, reaction.emoji)
         }.onFailure { e ->
             e.rethrowIfCancellation()
             // a failed reaction never breaks a turn, unless the chat is gone or flood control asked for a

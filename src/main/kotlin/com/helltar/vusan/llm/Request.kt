@@ -46,7 +46,7 @@ data class RequestOptions(
     /**
      * The same options keyed to this conversation. Reads match the latest prefixes written under a key, so
      * one key per deployment lets busy chats evict each other. The conversation is hashed: the key only
-     * routes, a collision costs nothing since a read needs an exact prefix match, and a messenger's user id
+     * routes, a collision costs nothing since a read needs an exact prefix match, and a telegram user id
      * has no business at a provider. Options without a key keep none.
      */
     fun forConversation(conversation: String): RequestOptions =

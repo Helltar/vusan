@@ -4,7 +4,6 @@ import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ConversationScope
-import com.helltar.vusan.request.Platform
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testScope
 import com.helltar.vusan.request.testUser
@@ -183,32 +182,6 @@ class TasksRepositoryTest {
         assertEquals(nextSlot, stored.nextFireAt)
     }
 
-    // a task is an owner's quota and someone's chat, so an unqualified id would let one platform's owner
-    // pause, edit and delete another's tasks.
-    @Test
-    fun `a task belongs to one platform's owner and chat`() = runBlocking {
-        val repo = TasksRepository()
-        val onTelegram = testScope(userId = 100, chatId = -200, platform = Platform.TELEGRAM)
-        val onDiscord = testScope(userId = 100, chatId = -200, platform = Platform.DISCORD)
-
-        val id = repo.create(newTask(onTelegram, "telegram digest"))
-        repo.create(newTask(onDiscord, "discord digest"))
-
-        assertNull(repo.findForUser(onDiscord.user, id))
-        assertFalse(repo.pauseForUser(onDiscord.user, id))
-        assertFalse(repo.deleteForUser(onDiscord.user, id))
-        assertNotNull(repo.findForUser(onTelegram.user, id))
-
-        assertEquals(listOf("telegram digest"), repo.listForUser(onTelegram.user).map { it.title })
-        assertEquals(listOf("discord digest"), repo.listForUser(onDiscord.user).map { it.title })
-
-        // the same chat number on another platform is a different room, and parking it leaves this one
-        // running
-        repo.pauseForChatAccess(onDiscord.chat)
-        assertTrue(repo.listForUser(onDiscord.user).single().paused)
-        assertFalse(assertNotNull(repo.findForUser(onTelegram.user, id)).paused)
-    }
-
     @Test
     fun `a task keeps its language as a code`() = runBlocking {
         val id = repo.create(newTask(testScope(userId = 100, chatId = -200), "digest").copy(language = Language.UKRAINIAN))
@@ -233,7 +206,7 @@ class TasksRepositoryTest {
             recurrence = Recurrence.Once,
             timezone = ZoneId.of("UTC"),
             nextFireAt = Instant.parse("2026-07-28T12:00:00Z"),
-            creatorMessageId = "1",
+            creatorMessageId = 1,
             creatorThreadId = null,
             creatorUsername = "tester",
             creatorDisplayName = "Test User",
@@ -251,7 +224,7 @@ class TasksRepositoryTest {
                 timezone = ZoneId.of("UTC"),
                 nextFireAt = nextFireAt,
                 creatorThreadId = null,
-                creatorMessageId = "1",
+                creatorMessageId = 1,
                 creatorUsername = "tester",
                 creatorDisplayName = "Test User",
                 chatIsPrivate = true,

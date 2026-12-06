@@ -31,10 +31,10 @@ class GroupLogEntriesTest {
             )
 
         assertEquals(testChat(-100), entry.chat)
-        assertEquals("1", entry.messageId)
+        assertEquals(1, entry.messageId)
         assertEquals("text", entry.kind)
         assertEquals("hello everyone", entry.text)
-        assertEquals("7", entry.senderId)
+        assertEquals(7L, entry.senderId)
         assertEquals("olena", entry.senderUsername)
         assertEquals("Olena Petrenko", entry.senderName)
         assertEquals(Instant.ofEpochSecond(1_774_000_000L), entry.sentAt)
@@ -170,7 +170,7 @@ class GroupLogEntriesTest {
                 ).toGroupLogEntry(),
             )
 
-        assertEquals("40", entry.replyToMessageId)
+        assertEquals(40, entry.replyToMessageId)
     }
 
     @Test
@@ -210,7 +210,7 @@ class GroupLogEntriesTest {
             )
 
         assertEquals("pinned", entry.kind)
-        assertEquals("40", entry.replyToMessageId)
+        assertEquals(40, entry.replyToMessageId)
         assertEquals("meet at noon", entry.text)
     }
 
@@ -227,7 +227,7 @@ class GroupLogEntriesTest {
 
         assertEquals("renamed the chat" to "Weekend plans", title.kind to title.text)
         assertEquals(GroupLogEntry.TOPIC_CREATED_KIND to "Trips", topic.kind to topic.text)
-        assertEquals("1", topic.threadId)
+        assertEquals(1, topic.threadId)
     }
 
     @Test
@@ -235,7 +235,7 @@ class GroupLogEntriesTest {
         val inTopic = assertNotNull(message(""""text": "hi", "message_thread_id": 12, "is_topic_message": true""").toGroupLogEntry())
         val inChain = assertNotNull(message(""""text": "hi", "message_thread_id": 12""").toGroupLogEntry())
 
-        assertEquals("12", inTopic.threadId)
+        assertEquals(12, inTopic.threadId)
         assertNull(inChain.threadId)
     }
 
@@ -330,7 +330,7 @@ class GroupLogEntriesTest {
         assertEquals(testChat(-100), entry.chat)
         assertEquals("poll answer", entry.kind)
         assertEquals("answered: Kyiv (correct)", entry.text)
-        assertEquals("7", entry.senderId)
+        assertEquals(7L, entry.senderId)
         assertEquals("olena", entry.senderUsername)
         assertEquals("Olena Petrenko", entry.senderName)
         // a vote is not a message: nothing replies to it and it has no id.

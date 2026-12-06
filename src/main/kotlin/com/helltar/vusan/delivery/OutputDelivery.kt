@@ -5,7 +5,7 @@ import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.UserRef
 
-/** How a turn's answer is sent: an adapter implements it, so nothing outside one needs a messenger client. */
+/** How a turn's answer is sent: `telegram/` implements it, so nothing outside that package needs its client. */
 interface OutputDelivery {
 
     /** Sends everything a finished turn produced. */
@@ -18,13 +18,13 @@ interface OutputDelivery {
     suspend fun deliverUnprompted(
         destination: Destination,
         outputs: List<BotOutput>,
-        anchorMessageId: String? = null,
+        anchorMessageId: Int? = null,
     ): DeliveryOutcome
 
     /** Sends one line of plain text from the bot: no anchor, no formatting fallbacks. */
     suspend fun notify(destination: Destination, text: String): DeliveryOutcome
 
-    /** [notify], into [person]'s private chat; which chat that is, is the adapter's to know. */
+    /** [notify], into [person]'s private chat. */
     suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome
 }
 
@@ -45,9 +45,9 @@ data class TurnDelivery(
  * What became of a send.
  *
  * No `Partial` on purpose: an item refused for its content goes through a fallback chain and may still land
- * in another shape, so no adapter can honestly report one. What the caller needs is a destination that is
+ * in another shape, so delivery cannot honestly report one. What the caller needs is a destination that is
  * *gone* (every later send fails, so a scheduler must stop), a person who cannot be written to privately,
- * and everything else. Do not add a state an adapter cannot actually distinguish.
+ * and everything else. Do not add a state delivery cannot actually distinguish.
  */
 sealed interface DeliveryOutcome {
 

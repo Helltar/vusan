@@ -13,7 +13,7 @@ class AccessPolicyTest {
 
     @Test
     fun `an allowlisted chat admits its members and a message without a sender`() {
-        val policy = AccessPolicy(allowed = setOf(group.key))
+        val policy = AccessPolicy(allowed = setOf(group.id))
 
         assertTrue(policy.allows(group, stranger))
         assertTrue(policy.allows(group, null))
@@ -21,7 +21,7 @@ class AccessPolicyTest {
 
     @Test
     fun `an allowlisted user is admitted in a chat that is not allowlisted`() {
-        val policy = AccessPolicy(allowed = setOf(user.key))
+        val policy = AccessPolicy(allowed = setOf(user.id))
 
         assertTrue(policy.allows(group, user))
         assertFalse(policy.allows(group, stranger))
@@ -34,7 +34,7 @@ class AccessPolicyTest {
 
     @Test
     fun `a banned user stays banned inside an allowlisted chat`() {
-        val policy = AccessPolicy(allowed = setOf(group.key), banned = setOf(user.key))
+        val policy = AccessPolicy(allowed = setOf(group.id), banned = setOf(user.id))
 
         assertFalse(policy.allows(group, user))
         assertTrue(policy.allows(group, stranger))
@@ -44,15 +44,15 @@ class AccessPolicyTest {
     fun `the ban list wins over the allowlist for the same id`() {
         val ownChat = testChat(1)
 
-        assertFalse(AccessPolicy(allowed = setOf(user.key), banned = setOf(user.key)).allows(ownChat, user))
+        assertFalse(AccessPolicy(allowed = setOf(user.id), banned = setOf(user.id)).allows(ownChat, user))
         assertFalse(
-            AccessPolicy(allowed = setOf(group.key, user.key), banned = setOf(group.key)).allows(group, user),
+            AccessPolicy(allowed = setOf(group.id, user.id), banned = setOf(group.id)).allows(group, user),
         )
     }
 
     @Test
     fun `a banned chat bans every message in it, sender or not`() {
-        val policy = AccessPolicy(banned = setOf(group.key))
+        val policy = AccessPolicy(banned = setOf(group.id))
 
         assertTrue(policy.bans(group, user))
         assertTrue(policy.bans(group, null))
@@ -61,35 +61,20 @@ class AccessPolicyTest {
 
     @Test
     fun `the owner is admitted everywhere without being listed`() {
-        val policy = AccessPolicy(allowed = setOf(group.key), owner = user.key)
+        val policy = AccessPolicy(allowed = setOf(group.id), owner = user)
 
         assertTrue(policy.isOwner(user))
         assertFalse(policy.isOwner(stranger))
         assertTrue(policy.allows(testChat(1), user))
         assertFalse(policy.allows(testChat(1), stranger))
-        assertTrue(AccessPolicy(owner = user.key).allows(group, user))
+        assertTrue(AccessPolicy(owner = user).allows(group, user))
     }
 
     @Test
     fun `a banned owner is a contradiction, and the ban wins`() {
-        val policy = AccessPolicy(owner = user.key, banned = setOf(user.key))
+        val policy = AccessPolicy(owner = user, banned = setOf(user.id))
 
         assertFalse(policy.allows(group, user))
-        assertEquals(setOf(user.key), policy.contradictory)
-    }
-
-    // both platforms issue plain numbers, so an unqualified list would ban or admit a stranger on the other
-    // by coincidence.
-    @Test
-    fun `a list entry only reaches the platform it names`() {
-        val allowed = AccessPolicy(allowed = setOf(testUser(1, Platform.TELEGRAM).key))
-
-        assertTrue(allowed.allows(group, testUser(1, Platform.TELEGRAM)))
-        assertFalse(allowed.allows(testChat(-100, Platform.DISCORD), testUser(1, Platform.DISCORD)))
-
-        val banned = AccessPolicy(banned = setOf(testUser(1, Platform.DISCORD).key))
-
-        assertTrue(banned.bans(testChat(-100, Platform.DISCORD), testUser(1, Platform.DISCORD)))
-        assertFalse(banned.bans(group, testUser(1, Platform.TELEGRAM)))
+        assertEquals(setOf(user.id), policy.contradictory)
     }
 }

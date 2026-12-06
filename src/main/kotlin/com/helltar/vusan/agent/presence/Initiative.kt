@@ -38,7 +38,7 @@ import kotlin.time.TimeSource
 import kotlin.time.toJavaDuration
 
 /**
- * A chat's stickers, as a look shows them and delivery sends them. The messenger's catalog answers both: a
+ * A chat's stickers, as a look shows them and delivery sends them. The sticker catalog answers both: a
  * look hands back the id it read from the block it was shown, so nothing here holds a sticker's own identity.
  */
 interface StickerShortlist {
@@ -303,7 +303,7 @@ class Initiative(
         return "action=[sticker] id=[${decision.id}]" + anchor?.let { " msg=[$it]" }.orEmpty()
     }
 
-    private suspend fun send(chat: ChatRef, output: BotOutput, anchor: String?) {
+    private suspend fun send(chat: ChatRef, output: BotOutput, anchor: Int?) {
         val posting = chatPosting[chat]
         if (posting?.canPost == false) return
 
@@ -315,7 +315,7 @@ class Initiative(
 
     // people who wrote a noticeable share here and have been gone longer than a weekend. asking after
     // somebody is addressing them, so a person who asked to be left alone is not missed out loud
-    private suspend fun quietLately(chat: ChatRef, now: Instant, leftAlone: Set<String>): List<String> =
+    private suspend fun quietLately(chat: ChatRef, now: Instant, leftAlone: Set<Long>): List<String> =
         groupLog.authorActivity(chat, since = now - ABSENCE_LOOKBACK)
             .filter { it.messages >= ABSENCE_MIN_MESSAGES && it.lastSeenAt.isBefore(now - ABSENCE_AFTER) }
             .filterNot { it.senderId in leftAlone }
@@ -325,7 +325,7 @@ class Initiative(
 
     // the left-alone people in the window, under the names the glance uses; someone with no line in it is
     // omitted
-    private fun leftAloneLines(entries: List<GroupLogEntry>, leftAlone: Map<String, Instant>): List<String> =
+    private fun leftAloneLines(entries: List<GroupLogEntry>, leftAlone: Map<Long, Instant>): List<String> =
         entries
             .filter { it.isFromPerson && it.senderId in leftAlone }
             .distinctBy { it.senderId }
@@ -387,9 +387,9 @@ class Initiative(
  * later line) get a number, so a decision cannot reach past what the look showed. A line by somebody in
  * [leftAlone] never gets one, so no reaction or reply can reach them.
  */
-private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: ZoneId, leftAlone: Set<String>) {
+private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: ZoneId, leftAlone: Set<Long>) {
 
-    private val targets = HashMap<Int, String>()
+    private val targets = HashMap<Int, Int>()
 
     val lines: List<ChatGlanceLine> =
         entries.mapNotNull { entry ->
@@ -410,7 +410,7 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
             )
         }
 
-    fun messageIdOf(number: Int): String? = targets[number]
+    fun messageIdOf(number: Int): Int? = targets[number]
 
     private companion object {
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

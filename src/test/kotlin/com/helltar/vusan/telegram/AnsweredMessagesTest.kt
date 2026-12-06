@@ -15,35 +15,35 @@ class AnsweredMessagesTest {
     fun `the first claim on a message wins and the next one is refused`() {
         val answered = AnsweredMessages(5.minutes)
 
-        assertTrue(answered.markAnswered(chat, messageId = 1L, now = now))
-        assertFalse(answered.markAnswered(chat, messageId = 1L, now = now.plusSeconds(299)))
+        assertTrue(answered.markAnswered(chat, messageId = 1, now = now))
+        assertFalse(answered.markAnswered(chat, messageId = 1, now = now.plusSeconds(299)))
     }
 
     @Test
     fun `a message claimed again past the retention starts a turn of its own`() {
         val answered = AnsweredMessages(5.minutes)
 
-        answered.markAnswered(chat, messageId = 1L, now = now)
+        answered.markAnswered(chat, messageId = 1, now = now)
 
-        assertTrue(answered.markAnswered(chat, messageId = 1L, now = now.plusSeconds(301)))
+        assertTrue(answered.markAnswered(chat, messageId = 1, now = now.plusSeconds(301)))
     }
 
     @Test
     fun `another message in the same chat is claimed on its own`() {
         val answered = AnsweredMessages(5.minutes)
 
-        answered.markAnswered(chat, messageId = 1L, now = now)
+        answered.markAnswered(chat, messageId = 1, now = now)
 
-        assertTrue(answered.markAnswered(chat, messageId = 2L, now = now))
+        assertTrue(answered.markAnswered(chat, messageId = 2, now = now))
     }
 
     @Test
     fun `the same message id in another chat is a different message`() {
         val answered = AnsweredMessages(5.minutes)
 
-        answered.markAnswered(chat, messageId = 1L, now = now)
+        answered.markAnswered(chat, messageId = 1, now = now)
 
-        assertTrue(answered.markAnswered(chatId = -200L, messageId = 1L, now = now))
+        assertTrue(answered.markAnswered(chatId = -200L, messageId = 1, now = now))
     }
 
     @Test
@@ -51,9 +51,9 @@ class AnsweredMessagesTest {
         // retention bounds the map, so eviction must happen on write or it grows forever
         val answered = AnsweredMessages(5.minutes)
 
-        answered.markAnswered(chat, messageId = 1L, now = now)
-        answered.markAnswered(chat, messageId = 2L, now = now.plusSeconds(301))
+        answered.markAnswered(chat, messageId = 1, now = now)
+        answered.markAnswered(chat, messageId = 2, now = now.plusSeconds(301))
 
-        assertTrue(answered.markAnswered(chat, messageId = 1L, now = now.plusSeconds(301)))
+        assertTrue(answered.markAnswered(chat, messageId = 1, now = now.plusSeconds(301)))
     }
 }

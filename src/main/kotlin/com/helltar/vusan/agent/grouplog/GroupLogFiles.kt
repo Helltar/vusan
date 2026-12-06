@@ -4,8 +4,8 @@ import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.ChatRef
 
 /**
- * Turns what a messenger's adapter wrote down about a logged message's file back into a file a tool can load.
- * A port: the log keeps the reference as opaque text, and only the adapter knows how to fetch it.
+ * Turns what `telegram/` wrote down about a logged message's file back into a file a tool can load. The log
+ * keeps the reference as text it never reads, and only `telegram/` knows how to fetch the file with it.
  */
 fun interface LoggedFiles {
 
@@ -25,7 +25,7 @@ class GroupLogFiles(
     private val files: LoggedFiles,
 ) {
 
-    suspend fun file(chat: ChatRef, messageId: String): AttachedFile {
+    suspend fun file(chat: ChatRef, messageId: Int): AttachedFile {
         val entry = requireNotNull(repository.findMessage(chat, messageId)) { "message $messageId is not in this group's log" }
 
         val media =

@@ -55,8 +55,8 @@ class GroupLogReaderTest {
     @Test
     fun `a window that fits is quoted whole and never reaches the diary`() = runBlocking {
         val diary = RecordingDiary()
-        record(1L, "first", now.minusSeconds(600))
-        record(2L, "second", now.minusSeconds(300))
+        record(1, "first", now.minusSeconds(600))
+        record(2, "second", now.minusSeconds(300))
 
         val result = reader(diary).read(window(1.hours), now = now)
 
@@ -69,7 +69,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `an overflowing window without a diary truncates and says how much it dropped`() = runBlocking {
-        repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
+        repeat(200) { record(it + 1, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary = null, budgetChars = 500)
             .read(window(1.hours), now = now)
@@ -82,7 +82,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `a truncated window reports the whole count and not the quoted one`() = runBlocking {
-        repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
+        repeat(200) { record(it + 1, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary = null, budgetChars = 500)
             .read(window(1.hours), now = now)
@@ -97,7 +97,7 @@ class GroupLogReaderTest {
     @Test
     fun `a window inside today truncates instead of widening itself to the whole day`() = runBlocking {
         val diary = RecordingDiary()
-        repeat(200) { record(it + 1L, "message number $it", now.minusSeconds(3_000L - it)) }
+        repeat(200) { record(it + 1, "message number $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 500)
             .read(window(1.hours), now = now)
@@ -111,7 +111,7 @@ class GroupLogReaderTest {
     @Test
     fun `an author query stays raw even when it overflows`() = runBlocking {
         val diary = RecordingDiary()
-        repeat(200) { record(it + 1L, "from olena $it", now.minusSeconds(3_000L - it)) }
+        repeat(200) { record(it + 1, "from olena $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 500)
             .read(window(1.hours, author = "olena"), now = now)
@@ -122,8 +122,8 @@ class GroupLogReaderTest {
 
     @Test
     fun `an author query counts that person over the whole window even when it is truncated`() = runBlocking {
-        repeat(120) { record(it + 1L, "olena $it", now.minusSeconds(3_000L - it)) }
-        repeat(30) { recordFrom(500L + it, "petro $it", now.minusSeconds(2_000L - it), "petro", "Petro Koval") }
+        repeat(120) { record(it + 1, "olena $it", now.minusSeconds(3_000L - it)) }
+        repeat(30) { recordFrom(500 + it, "petro $it", now.minusSeconds(2_000L - it), "petro", "Petro Koval") }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 500)
             .read(window(1.hours, author = "petro"), now = now)
@@ -135,11 +135,11 @@ class GroupLogReaderTest {
     fun `a search quotes its matches from every day and never reaches the diary`() = runBlocking {
         val diary = RecordingDiary()
 
-        repeat(80) { record(1_000L + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
-        record(1_500L, "the Budget is due friday", instantAt(2026, 8, 2, 11))
-        repeat(80) { record(2_000L + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
-        record(2_500L, "who approved the budget", instantAt(2026, 8, 3, 11))
-        repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(1_000 + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
+        record(1_500, "the Budget is due friday", instantAt(2026, 8, 2, 11))
+        repeat(80) { record(2_000 + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
+        record(2_500, "who approved the budget", instantAt(2026, 8, 3, 11))
+        repeat(80) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
             .search(window(3.days, match = "budget"))
@@ -156,7 +156,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `a search too big to quote shows the newest matches under the exact count`() = runBlocking {
-        repeat(200) { record(it + 1L, "budget line $it", now.minusSeconds(3_000L - it)) }
+        repeat(200) { record(it + 1, "budget line $it", now.minusSeconds(3_000L - it)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 500)
             .search(window(1.hours, author = "olena", match = "budget"))
@@ -169,7 +169,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `a search with no match says what was looked for`() = runBlocking {
-        record(1L, "first", now.minusSeconds(600))
+        record(1, "first", now.minusSeconds(600))
 
         val result = reader().search(window(1.hours, match = "budget"))
 
@@ -180,9 +180,9 @@ class GroupLogReaderTest {
     fun `an overflowing window gives closed days as diary entries and quotes today`() = runBlocking {
         val diary = RecordingDiary(LocalDate.of(2026, 8, 2) to "a quiet sunday", LocalDate.of(2026, 8, 3) to "the budget fight")
 
-        repeat(80) { record(1_000L + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
-        repeat(80) { record(2_000L + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
-        repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(1_000 + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
+        repeat(80) { record(2_000 + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
+        repeat(80) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
             .read(window(3.days), now = now)
@@ -199,9 +199,9 @@ class GroupLogReaderTest {
     fun `a closed day without an entry is named rather than left out silently`() = runBlocking {
         val diary = RecordingDiary(LocalDate.of(2026, 8, 3) to "the budget fight")
 
-        repeat(80) { record(1_000L + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
-        repeat(80) { record(2_000L + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
-        repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(1_000 + it, "two days ago $it", instantAt(2026, 8, 2, 10)) }
+        repeat(80) { record(2_000 + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
+        repeat(80) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
             .read(window(2.days), now = now)
@@ -212,8 +212,8 @@ class GroupLogReaderTest {
 
     @Test
     fun `a diary that cannot be read leaves the days without an entry instead of failing the read`() = runBlocking {
-        repeat(80) { record(2_000L + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
-        repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(2_000 + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
+        repeat(80) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, { _, _, _ -> error("database is locked") }, budgetChars = 1_200)
             .read(window(2.days), now = now)
@@ -232,8 +232,8 @@ class GroupLogReaderTest {
                 LocalDate.of(2026, 8, 3) to "third ".repeat(60),
             )
 
-        repeat(80) { record(1_000L + it, "early $it", instantAt(2026, 8, 1, 10)) }
-        repeat(80) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(1_000 + it, "early $it", instantAt(2026, 8, 1, 10)) }
+        repeat(80) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, diary, budgetChars = 1_200)
             .read(window(4.days), now = now)
@@ -247,9 +247,9 @@ class GroupLogReaderTest {
     fun `the count covers the snapped window rather than the narrower one asked for`() = runBlocking {
         // 15:00 minus 24h lands mid-day on the 3rd, and the diary path widens to that whole day; the count
         // must follow, or the header contradicts its window.
-        repeat(60) { record(1_000L + it, "early on the 3rd $it", instantAt(2026, 8, 3, 9)) }
-        repeat(60) { record(2_000L + it, "late on the 3rd $it", instantAt(2026, 8, 3, 20)) }
-        repeat(60) { record(3_000L + it, "today $it", instantAt(2026, 8, 4, 11)) }
+        repeat(60) { record(1_000 + it, "early on the 3rd $it", instantAt(2026, 8, 3, 9)) }
+        repeat(60) { record(2_000 + it, "late on the 3rd $it", instantAt(2026, 8, 3, 20)) }
+        repeat(60) { record(3_000 + it, "today $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 1_200)
             .read(window(24.hours), now = now)
@@ -260,8 +260,8 @@ class GroupLogReaderTest {
 
     @Test
     fun `a today block that does not fit says how many of its messages are quoted`() = runBlocking {
-        repeat(80) { record(2_000L + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
-        repeat(80) { record(3_000L + it, "today number $it", instantAt(2026, 8, 4, 11)) }
+        repeat(80) { record(2_000 + it, "yesterday $it", instantAt(2026, 8, 3, 10)) }
+        repeat(80) { record(3_000 + it, "today number $it", instantAt(2026, 8, 4, 11)) }
 
         val result = GroupLogReader(repository, RecordingDiary(), budgetChars = 1_200)
             .read(window(2.days), now = now)
@@ -277,7 +277,7 @@ class GroupLogReaderTest {
     @Test
     fun `a past day too long to quote is read from its start, its diary entry first, and continues by cursor`() = runBlocking {
         val diary = RecordingDiary(LocalDate.of(2026, 8, 2) to "a long sunday of plans")
-        repeat(100) { record(1_000L + it, "sunday line $it", instantAt(2026, 8, 2, 10).plusSeconds(it * 60L)) }
+        repeat(100) { record(1_000 + it, "sunday line $it", instantAt(2026, 8, 2, 10).plusSeconds(it * 60L)) }
 
         val reader = GroupLogReader(repository, diary, budgetChars = 1_200)
         val first = reader.read(day(LocalDate.of(2026, 8, 2)), now = now)
@@ -300,11 +300,11 @@ class GroupLogReaderTest {
     @Test
     fun `a tool's lines carry the message number, the reply and the topic by name`() = runBlocking {
         repository.record(
-            GroupLogEntry(CHAT, "40", GroupLogEntry.TOPIC_CREATED_KIND, now.minusSeconds(900), "1", "olena", text = "Trips", threadId = "40"),
+            GroupLogEntry(CHAT, 40, GroupLogEntry.TOPIC_CREATED_KIND, now.minusSeconds(900), 1, "olena", text = "Trips", threadId = 40),
         )
-        record(41L, "where to in may", now.minusSeconds(600))
+        record(41, "where to in may", now.minusSeconds(600))
         repository.record(
-            GroupLogEntry(CHAT, "42", "text", now.minusSeconds(300), "2", "petro", text = "the sea", replyToMessageId = "41", threadId = "40"),
+            GroupLogEntry(CHAT, 42, "text", now.minusSeconds(300), 2, "petro", text = "the sea", replyToMessageId = 41, threadId = 40),
         )
 
         val result = reader().read(window(1.hours), now = now)
@@ -315,9 +315,9 @@ class GroupLogReaderTest {
 
     @Test
     fun `around marks the message among the ones before and after it`() = runBlocking {
-        repeat(30) { record(it + 1L, "line $it", now.minusSeconds(3_000L - it * 10)) }
+        repeat(30) { record(it + 1, "line $it", now.minusSeconds(3_000L - it * 10)) }
 
-        val result = reader().around(CHAT, "15")
+        val result = reader().around(CHAT, 15)
 
         assertContains(result, "* 2026-08-04 14:12 olena (message 15): line 14")
         assertContains(result, "(message 5): line 4")
@@ -328,7 +328,7 @@ class GroupLogReaderTest {
 
     @Test
     fun `around a message the log does not have says so`() = runBlocking {
-        assertContains(reader().around(CHAT, "404"), "Message 404 is not in this group's log")
+        assertContains(reader().around(CHAT, 404), "Message 404 is not in this group's log")
     }
 
     private fun reader(diary: RememberedDays? = null) =
@@ -340,17 +340,17 @@ class GroupLogReaderTest {
     private fun day(date: LocalDate) =
         LogFilter(CHAT, date.atStartOfDay(zone).toInstant(), date.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1))
 
-    private suspend fun record(messageId: Long, text: String, at: Instant) =
+    private suspend fun record(messageId: Int, text: String, at: Instant) =
         recordFrom(messageId, text, at, username = "olena", name = "Olena Petrenko")
 
-    private suspend fun recordFrom(messageId: Long, text: String, at: Instant, username: String, name: String) {
+    private suspend fun recordFrom(messageId: Int, text: String, at: Instant, username: String, name: String) {
         repository.record(
             GroupLogEntry(
                 chat = CHAT,
-                messageId = messageId.toString(),
+                messageId = messageId,
                 kind = "text",
                 sentAt = at,
-                senderId = "1",
+                senderId = 1,
                 senderUsername = username,
                 senderName = name,
                 text = text,

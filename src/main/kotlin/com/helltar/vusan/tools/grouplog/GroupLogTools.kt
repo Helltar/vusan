@@ -56,12 +56,12 @@ class GroupLogTools(
 
     @Tool(GroupLogToolDescriptions.READ_AROUND_MESSAGE, readOnly = true)
     suspend fun readAroundMessage(
-        @Arg(GroupLogToolDescriptions.READ_AROUND_MESSAGE_ID) messageId: String,
+        @Arg(GroupLogToolDescriptions.READ_AROUND_MESSAGE_ID) messageId: Int,
     ): String = suspendToolGuard {
         if (context.chat.isPrivate)
             return@suspendToolGuard "No group chat log in a private chat — this conversation is already your history."
 
-        reader.around(context.chatRef, messageId.requireToolText("messageId", MAX_MESSAGE_ID_CHARS))
+        reader.around(context.chatRef, messageId)
     }
 
     private fun cursorOf(page: String?): LogCursor? =
@@ -71,6 +71,5 @@ class GroupLogTools(
 
     private companion object {
         const val MAX_QUERY_CHARS = 200
-        const val MAX_MESSAGE_ID_CHARS = 32
     }
 }
