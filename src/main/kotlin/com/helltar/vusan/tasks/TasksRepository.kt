@@ -214,8 +214,7 @@ class TasksRepository {
         (ScheduledTasksTable.paused eq false) and (ScheduledTasksTable.nextFireAt lessEq now)
 
     private fun firedTaskCondition(id: Long, firedAt: Instant): Op<Boolean> =
-        (ScheduledTasksTable.id eq id) and (ScheduledTasksTable.nextFireAt eq firedAt) and
-                (ScheduledTasksTable.pausedForChatAccess eq false)
+        (ScheduledTasksTable.id eq id) and (ScheduledTasksTable.nextFireAt eq firedAt)
 
     // a hand-edited row may hold a schedule nothing reads; firing on a guess would run at the wrong time, so
     // it stays due, is logged and skipped until fixed

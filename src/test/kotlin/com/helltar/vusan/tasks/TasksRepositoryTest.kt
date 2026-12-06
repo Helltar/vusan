@@ -159,6 +159,30 @@ class TasksRepositoryTest {
         assertFalse(repo.isPausedForChatAccess(expired))
     }
 
+    // a fire can outlast the membership update that pauses its chat: a one-time task that went out is done,
+    // and a recurring one moves past the slot it served, so regaining access neither keeps nor repeats them.
+    @Test
+    fun `a fire that ends after its chat was paused still completes its schedule`() = runBlocking {
+        val scope = testScope(userId = 100, chatId = -500)
+        val template = newTask(scope, "digest").copy(deliverPrivately = true)
+        val firedAt = template.nextFireAt
+        val nextSlot = firedAt.plusSeconds(3600)
+        val once = repo.create(template)
+        val recurring = repo.create(template.copy(recurrence = Recurrence.Every(1.hours)))
+
+        repo.pauseForChatAccess(scope.chat)
+
+        assertTrue(repo.deleteFinished(once, firedAt))
+        assertTrue(repo.reschedule(recurring, firedAt, nextSlot))
+
+        repo.resumeAfterChatAccess(scope.chat, firedAt.plusSeconds(60))
+
+        val stored = assertNotNull(repo.findForUser(scope.user, recurring))
+        assertEquals(listOf(recurring), repo.listForUser(scope.user).map { it.id })
+        assertFalse(stored.paused)
+        assertEquals(nextSlot, stored.nextFireAt)
+    }
+
     // a task is an owner's quota and someone's chat, so an unqualified id would let one platform's owner
     // pause, edit and delete another's tasks.
     @Test

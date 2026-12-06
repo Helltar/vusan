@@ -14,7 +14,8 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     val timezone = varchar("timezone", 64)
     val nextFireAt = timestamp("next_fire_at")
 
-    // only a pause caused by loss of chat access can be undone by a membership update.
+    // paused by the owner, or by the bot losing the right to post where it fires. a task past its last fire
+    // is deleted instead, since nothing reads it.
     val paused = bool("paused").default(false)
 
     val selfInitiated = bool("self_initiated").default(false)
@@ -28,6 +29,9 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     // what a fire sends goes to the owner's private chat instead of `chat_id`, where the task still lives
     // and takes its access from. `chat_is_private` says what kind of chat that is, not where the answer goes.
     val deliverPrivately = bool("deliver_privately").default(false)
+
+    // set beside `paused` when the bot lost the right to post in `chat_id`: only such a pause is undone when
+    // that right returns. a pause by the owner clears it.
     val pausedForChatAccess = bool("paused_for_chat_access").default(false)
 
     init {
