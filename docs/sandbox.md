@@ -52,6 +52,9 @@ both values the tools are not registered and the bot never mentions them; see
 
 - **One way in** — the bot reaches the sandbox host only through that address and token, never through
   a Docker socket.
+- **One sandbox per chat for the bot's own turns** — when Vusan does something unasked in a group, it
+  works in a home filed as `telegram:self:<chat id>`: it is in every chat, so a home that followed it
+  would carry one chat's files into another.
 - **One sandbox per person** — filed on the server under an alias, `telegram:<telegram id>`, and created
   on first use with the server's defaults.
 - **The server's settings** — image, memory, home size, idle stop, retention and network policy are set

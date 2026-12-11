@@ -21,6 +21,16 @@ interface OutputDelivery {
         anchorMessageId: Int? = null,
     ): DeliveryOutcome
 
+    /**
+     * [deliverUnprompted] for a whole turn the bot ran on its own: what the turn queued and its closing text.
+     * Nothing of it goes to a private chat, since there is no person behind the turn.
+     */
+    suspend fun deliverOwnTurn(
+        destination: Destination,
+        result: AgentResult,
+        anchorMessageId: Int? = null,
+    ): DeliveryOutcome
+
     /** Sends one line of plain text from the bot: no anchor, no formatting fallbacks. */
     suspend fun notify(destination: Destination, text: String): DeliveryOutcome
 

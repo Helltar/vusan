@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -44,6 +45,19 @@ class RequestContextBlockTest {
     }
 
     // display names and group titles are user text, each on its own line in the block.
+    // named as the sender, the bot reads its own turn as a message from someone by its name
+    @Test
+    fun `a turn of the bot's own names no sender`() {
+        val block =
+            RequestContext(
+                chat = ChatContext(id = -100, isPrivate = false),
+                sender = SenderContext(id = 99, displayName = "Vusan", isPerson = false, isSelf = true),
+            ).toPromptBlock()
+
+        assertContains(block, "Sender: nobody")
+        assertFalse("display_name" in block)
+    }
+
     @Test
     fun `a name written as a block tag cannot close the block`() {
         val prompt =

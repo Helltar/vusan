@@ -33,6 +33,19 @@ class PersonKeyTest {
         assertNull(key(1_087_968_824, -1002, private = false, isPerson = false))
     }
 
+    // the bot is in every chat, so a home that followed it would carry one chat's files into the next
+    @Test
+    fun `the bot on a turn of its own is keyed by the chat it acts in`() {
+        fun own(chatId: Long) =
+            RequestContext(
+                chat = ChatContext(id = chatId, isPrivate = false),
+                sender = SenderContext(id = 99, isPerson = false, isSelf = true),
+            ).personKeyOrNull
+
+        assertEquals("telegram:self:-1002", own(-1002))
+        assertNotEquals(own(-1002), own(-1003))
+    }
+
     @Test
     fun `the same person keeps one key across private chat and multiple groups`() {
         val inPrivate = key(7, 7, private = true)

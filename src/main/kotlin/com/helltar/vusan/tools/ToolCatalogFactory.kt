@@ -253,15 +253,17 @@ class ToolCatalogFactory(
         ) {
             tools(MessageTools(outbox, narrator))
             tools(ContextTools(toolBudget))
-            tools(InlineChoiceTools(context, outbox, conversation::revision))
+            // on a turn of its own there is nobody to press a button, and a task it set would fire as a person's:
+            // with a memory and a home that follow it from chat to chat
+            if (!context.sender.isSelf) tools(InlineChoiceTools(context, outbox, conversation::revision))
             tools(MemoryTools(memory, context))
-            tools(FollowUpTools(tasks, context, TasksRepository.MAX_FOLLOW_UPS_PER_USER))
+            if (!context.sender.isSelf) tools(FollowUpTools(tasks, context, TasksRepository.MAX_FOLLOW_UPS_PER_USER))
             // a leave-alone request names one person, which a shared account is not
             if (context.sender.isPerson) tools(LeaveAloneTools(leaveAlone, context))
             tools(ToolGroup.TELEGRAM_CHANNELS, telegramChannel)
             tools(ToolGroup.YOUTUBE, youTubeTranscript)
 
-            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER))
+            if (!context.sender.isSelf) tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER))
 
             if (chat.reactions) tools(ReactionTools(context, outbox))
             tools(ToolGroup.YOUTUBE, YouTubeMusicTools(ytDlpClient, outbox))

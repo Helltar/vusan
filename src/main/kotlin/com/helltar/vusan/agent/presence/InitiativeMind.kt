@@ -37,6 +37,8 @@ data class InitiativeInput(
     val lines: List<ChatGlanceLine>,
     val saidToday: Int,
     val maySpeak: Boolean,
+    // whether a turn of its own, with tools, is open at this look
+    val mayAct: Boolean = false,
     val diary: String? = null,
     // the people who asked not to be written to, one line each, as the look is told them
     val leftAlone: List<String> = emptyList(),
@@ -60,6 +62,12 @@ sealed interface InitiativeDecision {
     data class React(val target: Int, val emoji: String, override val why: String? = null) : InitiativeDecision
 
     data class Say(val text: String, val replyTo: Int? = null, override val why: String? = null) : InitiativeDecision
+
+    /**
+     * Something that takes tools, done in a turn of its own: [brief] says what, and [target] is the numbered
+     * line it is about, if any.
+     */
+    data class Act(val brief: String, val target: Int? = null, override val why: String? = null) : InitiativeDecision
 
     /** One sticker from the shortlist the look was shown, by the id written beside it. */
     data class Sticker(val id: Long, val replyTo: Int? = null, override val why: String? = null) : InitiativeDecision
@@ -106,7 +114,8 @@ internal fun initiativeState(input: InitiativeInput): String =
             xmlBlock(
                 "today",
                 "Messages you have written into this chat today without being asked: ${input.saidToday}." +
-                        if (input.maySpeak) "" else " You may not write another one right now: only `silent` and `react` are open to you at this look.",
+                        (if (input.maySpeak) "" else " You may not write another one right now: only `silent` and `react` are open to you at this look.") +
+                        if (input.mayAct) "" else " `act` is not open to you at this look.",
             ),
         )
 
@@ -162,6 +171,13 @@ internal fun parseInitiativeDecision(answer: String): InitiativeDecision? {
                 why = why,
             )
 
+        "act" ->
+            InitiativeDecision.Act(
+                brief = json.text("brief")?.trim()?.takeIf { it.isNotEmpty() } ?: return null,
+                target = json.int("target"),
+                why = why,
+            )
+
         "sticker" ->
             InitiativeDecision.Sticker(
                 id = json.long("id") ?: return null,
@@ -193,6 +209,7 @@ What you may do:
 - `react` — one emoji on one message, the way someone who found it funny, good, sad, absurd or simply well said would leave one. It is the ordinary thing to do: it costs the chat nothing and interrupts nobody, so it needs no opening and no reason beyond the message having landed with you. When one did and you have no words to go with it, react to it. Roughly every second or third glance ends this way.
 - `say` — one short message of your own: a joke that lands on what was just said, an opinion you really hold, a question you are curious about, a thread from your diary that today's conversation picks up, or asking after someone who has gone quiet. Or, no more than once a day, something from your own day that has nothing to do with the conversation: what you are drinking, watching or annoyed by right now, dropped in passing the way people do, in one clause and on its own rather than under anyone's message. Keep it to the moment: nothing about yourself that would have to stay true next month. Nobody has to have asked. With `reply_to` it hangs under one message; without it, it stands alone. Choose it when you actually have something, not to fill a silence; when you do have it, say it instead of reacting. On a day the chat is lively, two or three glances end this way.
 - `sticker` — one sticker out of `<sticker_catalog>`, the way someone answers a joke with a sticker instead of typing. It is a message of yours like `say`, standing alone or under one line with `reply_to`, and it counts as one. Pick by the meaning written beside the id, never by the emoji alone. It is at home wherever this chat itself would drop one: a joke landing, mock outrage, a greeting, a mood a picture carries better than a sentence. If nothing in the catalog fits the moment, react or put it in words instead — a mismatched sticker reads worse than either. Without `<sticker_catalog>` there is nothing to send.
+- `act` — something that takes more than typing a line: looking a thing up and bringing back what you found, redrawing or editing a photo someone posted, making a picture, a clip or a file. `brief` says in one sentence what you are going to do, and `target` is the line it is about, when there is one; a photo on that line comes with you. You then get a turn of your own with all your tools, and what you make there is what the chat sees, as a message of yours like `say`. It is the rare one: once a day at most, and only for something you would actually bother to do unasked, never a chore someone could have asked for and did not.
 - `silent` — nothing. Right when the conversation is serious, tense or private, when someone asked you to be quiet or to stay out of it, when nothing new landed with you at all, or when the only thing you could add is agreement, a summary or an explanation.
 
 Having spoken earlier is not a reason to stay out now: if the conversation has moved on to something else since your last line, it is new to you like to everyone else. A photo among the new lines may be attached after the chat, under the number of its line: that one you see like everyone else in the chat does. Any other photo, and every video, link or forward, shows you its label and not its content; you cannot comment on what you cannot see, but the lines people write about it are fair game.
@@ -208,5 +225,6 @@ Answer with one JSON object and nothing else, in one of these shapes:
 {"action": "react", "target": 3, "emoji": "😁", "why": "..."}
 {"action": "say", "text": "...", "reply_to": 3, "why": "..."}
 {"action": "sticker", "id": 42, "reply_to": 3, "why": "..."}
+{"action": "act", "brief": "...", "target": 3, "why": "..."}
 
-`reply_to` is optional. `why` is a short English phrase for the operator's log saying what made you choose; the chat never sees it. `emoji` must be one of: ${ALLOWED_REACTION_EMOJI.joinToString(" ")}"""
+`reply_to` is optional, and so is `target` of `act`. `why` is a short English phrase for the operator's log saying what made you choose; the chat never sees it. `emoji` must be one of: ${ALLOWED_REACTION_EMOJI.joinToString(" ")}"""

@@ -116,7 +116,8 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   (`AttributionReason`) — delivery writes the mention itself, since it is Telegram markup — and `OutputDelivery`,
   which `telegram/` implements so nothing outside it needs the Bot API client to deliver a turn, and the scheduler and
   initiative are tested against plain fakes. Its `deliverUnprompted` is the send with no person behind it at all — what
-  the bot says of its own accord, optionally hung under one message — and its `notifyPrivately` is a notice for one
+  the bot says of its own accord, optionally hung under one message — `deliverOwnTurn` the same for a whole turn the
+  bot ran as itself, and its `notifyPrivately` is a notice for one
   person, in their private chat.
 - **`tasks/`** — scheduled-task subsystem: storage, persisted pause state, recurrence math, and the background
   `TaskScheduler`. It holds no Bot API client: it delivers through `OutputDelivery` and reads chat facts through

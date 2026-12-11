@@ -40,12 +40,18 @@ internal fun RequestContext.toPromptBlock(
                 ?.let { add("- slow mode: one message every ${it}s, so answer in a single message") }
 
             add("")
-            add("Sender:")
-            add("- id: ${sender.id}")
-            sender.displayName?.asMetadataValue()?.let { add("- display_name: $it") }
-            sender.username?.asMetadataValue()?.let { add("- username: $it") }
-            sender.languageCode?.asMetadataValue()?.let { add("- client_language: $it") }
-            previousExchangeAt?.let(::elapsedSinceOrNull)?.let { add("- last_exchange: $it") }
+
+            // naming the bot as the sender of its own turn reads as someone by its name having written to it
+            if (sender.isSelf) {
+                add("Sender: nobody. This turn is your own, and its history is what you did here on your own before.")
+            } else {
+                add("Sender:")
+                add("- id: ${sender.id}")
+                sender.displayName?.asMetadataValue()?.let { add("- display_name: $it") }
+                sender.username?.asMetadataValue()?.let { add("- username: $it") }
+                sender.languageCode?.asMetadataValue()?.let { add("- client_language: $it") }
+                previousExchangeAt?.let(::elapsedSinceOrNull)?.let { add("- last_exchange: $it") }
+            }
 
             // history alone puts the message after that reply, the one order it was not written in.
             if (writtenBefore(previousExchangeAt)) {

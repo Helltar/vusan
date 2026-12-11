@@ -34,7 +34,17 @@ data class SenderContext(
     /** What the sender's client reports; see `Language.fromCode`. */
     val languageCode: String? = null,
     val isPerson: Boolean = true,
-)
+    /**
+     * The bot itself, on a turn nobody asked for. It is in every chat, so nothing of its own may follow it from
+     * one to the next: no personal memory, and a home that belongs to the chat it is acting in.
+     */
+    val isSelf: Boolean = false,
+) {
+
+    init {
+        require(!isSelf || !isPerson) { "the bot acting on its own is not a person" }
+    }
+}
 
 /**
  * Everything a turn knows about where it came from, built once at ingress and read unchanged by the runner
@@ -96,7 +106,13 @@ val UserRef.personKey: String
 
 /**
  * [personKey] for the sender of this turn. A sender without a personal identity gets none, or every anonymous
- * admin and linked channel would share one home and site.
+ * admin and linked channel would share one home and site. The bot on a turn of its own gets the chat's.
  */
 val RequestContext.personKeyOrNull: String?
-    get() = sender.takeIf { it.isPerson }?.let { user.personKey }
+    get() =
+        when {
+            // one home per chat, never one across them: what it took from this chat is not beside it in the next
+            sender.isSelf -> "telegram:self:${chat.id}"
+            sender.isPerson -> user.personKey
+            else -> null
+        }

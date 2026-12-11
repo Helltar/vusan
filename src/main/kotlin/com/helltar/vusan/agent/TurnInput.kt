@@ -195,6 +195,25 @@ internal fun scheduledTaskBlock(title: String?, recurrence: String, body: String
         },
     )
 
+/**
+ * The turn the bot runs on its own after a look at the chat, with no message behind it: [brief] is what the
+ * look set out to do, in the model's own words about a chat anyone writes in, so it is defused like user text.
+ */
+internal fun ownInitiativeBlock(brief: String): String =
+    xmlBlock(
+        "own_initiative",
+        buildString {
+            appendLine("Nobody wrote to you. Looking over this chat a moment ago you decided to do something on your own, and this turn is you doing it.")
+            appendLine("What you set out to do: ${brief.neutralizePromptBlocks()}")
+            appendLine()
+            append(
+                "Do it now, with whatever tools it takes, then put the result into the chat as a message of your own, in your usual voice: " +
+                    "the thing itself, not a report on how you made it and not an offer of more. " +
+                    "Nobody asked for this, so nothing is owed: if it turns out not worth showing, call `staySilent`.",
+            )
+        },
+    )
+
 // a rich message flattened to markdown never went through the sanitizing ordinary text gets.
 internal fun wrapRichMessage(markdown: String): String =
     xmlBlock("rich_message", markdown.neutralizePromptBlocks())

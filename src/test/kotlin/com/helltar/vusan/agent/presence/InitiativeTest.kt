@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent.presence
 
+import com.helltar.vusan.agent.AgentResult
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.grouplog.LoggedFiles
 import com.helltar.vusan.config.InitiativeConfig
@@ -279,6 +280,32 @@ class InitiativeTest {
     }
 
     @Test
+    fun `an act is a turn of its own with the photo of its line, and a line of the day`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Act(brief = "redraw it as a postcard", target = 1))
+        val acts = mutableListOf<OwnAct>()
+        val initiative =
+            initiative(mind, files = FakeFiles(), ownTurn = { chat, brief, anchor, files -> acts += OwnAct(chat, brief, anchor, files.map { it.name }); true })
+
+        val ids = lookWith(initiative, messages = 2) { groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30))) }
+        lookAgain(initiative)
+
+        assertEquals(listOf(OwnAct(CHAT, "redraw it as a postcard", ids.first() - 1, listOf("media-1.jpg"))), acts)
+        assertEquals(listOf(true, false), mind.inputs.takeLast(2).map { it.mayAct })
+        assertEquals(1, mind.inputs.last().saidToday)
+    }
+
+    @Test
+    fun `an act is not open where no turn of its own can run, and one anyway decided is dropped`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Act(brief = "look it up"))
+        val delivery = FakeDelivery()
+
+        lookWith(initiative(mind, delivery))
+
+        assertFalse(mind.inputs.last().mayAct)
+        assertTrue(delivery.sent.isEmpty())
+    }
+
+    @Test
     fun `what stood above its own last line is read, not new`() = runBlocking {
         val mind = FakeMind(InitiativeDecision.Silent())
         val initiative = initiative(mind)
@@ -520,6 +547,7 @@ class InitiativeTest {
         chatPosting: ChatPosting = ChatPosting(),
         files: LoggedFiles? = null,
         seesPhotos: () -> Boolean = { true },
+        ownTurn: (suspend (ChatRef, String, Int?, List<AttachedFile>) -> Boolean)? = null,
     ) =
         Initiative(
             mind = mind,
@@ -532,12 +560,15 @@ class InitiativeTest {
             leaveAlone = leaveAlone,
             files = files,
             seesPhotos = seesPhotos,
+            ownTurn = ownTurn,
             clock = { now },
             random = Random(1),
             chatPosting = chatPosting,
         )
 
     private data class Sent(val chat: ChatRef, val output: BotOutput, val anchor: Int?)
+
+    private data class OwnAct(val chat: ChatRef, val brief: String, val anchor: Int?, val files: List<String>)
 
     private class FakeDelivery(
         private val outcome: DeliveryOutcome = DeliveryOutcome.Handled,
@@ -553,6 +584,12 @@ class InitiativeTest {
 
         override suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome =
             error("not an unprompted send")
+
+        override suspend fun deliverOwnTurn(
+            destination: Destination,
+            result: AgentResult,
+            anchorMessageId: Int?,
+        ): DeliveryOutcome = error("not a look's send")
 
         override suspend fun deliverUnprompted(
             destination: Destination,

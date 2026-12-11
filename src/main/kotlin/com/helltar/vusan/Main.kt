@@ -22,6 +22,7 @@ import com.helltar.vusan.agent.presence.Initiative
 import com.helltar.vusan.agent.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.presence.LlmDiaryWriter
 import com.helltar.vusan.agent.presence.LlmInitiativeMind
+import com.helltar.vusan.agent.presence.OwnTurns
 import com.helltar.vusan.agent.providerOutage
 import com.helltar.vusan.config.*
 import com.helltar.vusan.config.llm.*
@@ -39,6 +40,7 @@ import com.helltar.vusan.llm.llmHttpClient
 import com.helltar.vusan.llm.typesafe.SystemOneClient
 import com.helltar.vusan.llm.codex.claimCodexClientVersion
 import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.stt.OpenAiWhisperClient
 import com.helltar.vusan.tasks.TaskScheduler
 import com.helltar.vusan.tasks.TasksRepository
@@ -321,6 +323,19 @@ suspend fun main() = coroutineScope {
                     files = loggedFiles,
                     // a look is answered by whichever model is in use, and the fallback may not read pictures
                     seesPhotos = { (fallback?.takeIf { fallbackInUse() != null } ?: llm).model.seesImages },
+                    ownTurn =
+                        OwnTurns(
+                            agentRunner, delivery, chatProfiles,
+                            self =
+                                SenderContext(
+                                    id = botProfile.userId,
+                                    displayName = botProfile.displayName,
+                                    username = botProfile.username,
+                                    isPerson = false,
+                                    isSelf = true,
+                                ),
+                            sandbox = toolCatalogFactory.sandboxClient != null,
+                        )::act,
                     chatPosting = chatPosting,
                 )
             }

@@ -63,6 +63,25 @@ class InitiativeMindTest {
     }
 
     @Test
+    fun `an act is read with its brief, and is no decision without one`() {
+        assertEquals(
+            InitiativeDecision.Act(brief = "redraw the photo as a postcard", target = 2, why = "it begs for it"),
+            parseInitiativeDecision("""{"action": "act", "brief": "redraw the photo as a postcard", "target": 2, "why": "it begs for it"}"""),
+        )
+        assertEquals(InitiativeDecision.Act(brief = "look up the ferry times"), parseInitiativeDecision("""{"action": "act", "brief": "look up the ferry times"}"""))
+        assertNull(parseInitiativeDecision("""{"action": "act", "brief": " "}"""))
+    }
+
+    @Test
+    fun `a look is told when an act is not open to it`() {
+        fun state(mayAct: Boolean) =
+            initiativeState(InitiativeInput(ZonedDateTime.parse("2026-03-02T10:00:00Z"), emptyList(), saidToday = 0, maySpeak = true, mayAct = mayAct))
+
+        assertTrue("`act` is not open" in state(mayAct = false))
+        assertFalse("`act` is not open" in state(mayAct = true))
+    }
+
+    @Test
     fun `a decision wrapped in a code fence or in prose is still read`() {
         val answer = """
             Here you go:

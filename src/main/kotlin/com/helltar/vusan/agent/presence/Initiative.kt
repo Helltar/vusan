@@ -17,6 +17,7 @@ import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.ALLOWED_REACTION_EMOJI
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.normalizeReactionEmoji
+import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -77,6 +78,10 @@ class Initiative(
     // the way back to a logged message's file, and whether the model answering right now reads pictures
     private val files: LoggedFiles? = null,
     private val seesPhotos: () -> Boolean = { true },
+    // a turn of its own in the chat, tools included, for what a look decides to do rather than say:
+    // `OwnTurns.act`, answering whether anything reached the chat
+    private val ownTurn:
+    (suspend (chat: ChatRef, brief: String, anchorMessageId: Int?, files: List<AttachedFile>) -> Boolean)? = null,
     private val zone: ZoneId = groupLog.zone,
     private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
@@ -87,6 +92,7 @@ class Initiative(
         var day: LocalDate? = null
         var said = 0
         var reacted = 0
+        var acted = 0
         var lastSaidAt: Instant? = null
 
         fun startDay(today: LocalDate) {
@@ -95,6 +101,7 @@ class Initiative(
             day = today
             said = 0
             reacted = 0
+            acted = 0
         }
     }
 
@@ -171,6 +178,8 @@ class Initiative(
             state.said < config.maxMessagesPerDay &&
                     state.lastSaidAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_LINES) } != false
         val mayReact = state.reacted < MAX_REACTIONS_PER_DAY
+        // what it makes is a line in the chat, so the day's count and the gap hold for it too
+        val mayAct = ownTurn != null && maySpeak && state.acted < MAX_ACTS_PER_DAY
 
         val skip =
             when {
@@ -203,6 +212,7 @@ class Initiative(
                 lines = glance.lines,
                 saidToday = state.said,
                 maySpeak = maySpeak,
+                mayAct = mayAct,
                 diary = diary?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
                 // both serve only a line of its own, so a spent day pays for neither
@@ -215,7 +225,7 @@ class Initiative(
         val decision = decide(chat, input)
         if (chatPosting[chat] !== posting) return
 
-        val outcome = act(chat, state, glance, decision, maySpeak, mayReact)
+        val outcome = act(chat, state, glance, decision, maySpeak, mayReact, mayAct)
 
         log.info {
             "initiative look: chat=[$chat] fresh=[$fresh] photos=[${input.photos.size}] said=[${state.said}/${config.maxMessagesPerDay}] " +
@@ -262,6 +272,7 @@ class Initiative(
         decision: InitiativeDecision?,
         maySpeak: Boolean,
         mayReact: Boolean,
+        mayAct: Boolean,
     ): String =
         when (decision) {
             null -> "action=[none] result=[no readable decision]"
@@ -305,7 +316,36 @@ class Initiative(
             }
 
             is InitiativeDecision.Sticker -> sticker(chat, state, glance, decision, maySpeak)
+
+            is InitiativeDecision.Act -> ownTurn(chat, state, glance, decision, mayAct)
         }
+
+    // counted before it runs: a turn that came to nothing still took its place in the day, or a brief that
+    // keeps failing would be tried at every look
+    private suspend fun ownTurn(
+        chat: ChatRef,
+        state: ChatState,
+        glance: Glance,
+        decision: InitiativeDecision.Act,
+        mayAct: Boolean,
+    ): String {
+        val run = ownTurn?.takeIf { mayAct } ?: return "action=[act] result=[over budget]"
+        val brief = decision.brief.limitTo(MAX_BRIEF_CHARS)
+        val anchor = decision.target?.let(glance::messageIdOf)
+
+        state.said++
+        state.acted++
+        state.lastSaidAt = clock()
+
+        val posted = run(chat, brief, anchor, listOfNotNull(decision.target?.let { photoFileOf(glance, it) }))
+
+        return "action=[act]" + anchor?.let { " msg=[$it]" }.orEmpty() + " posted=[$posted]" +
+            " brief=[${brief.collapseWhitespaceAndCap(MAX_LOGGED_TEXT_CHARS)}]"
+    }
+
+    // the photo of a numbered line, as a file the turn takes with it the way a message brings its own
+    private fun photoFileOf(glance: Glance, line: Int): AttachedFile? =
+        glance.photos.firstOrNull { it.first == line }?.second?.media?.let { files?.fileOf(it, caption = null) {} }
 
     // a sticker is a message, so it counts as a line: gap and count included
     private suspend fun sticker(
@@ -400,6 +440,10 @@ class Initiative(
         const val MAX_PHOTO_BYTES = 4L * 1024 * 1024
         const val PHOTO_MIME_TYPE = "image/jpeg"
         const val MAX_SAY_CHARS = 500
+
+        // a turn with tools costs several model calls and whatever it draws, so it is the day's exception
+        const val MAX_ACTS_PER_DAY = 1
+        const val MAX_BRIEF_CHARS = 500
         const val MAX_LOGGED_TEXT_CHARS = 200
 
         val ABSENCE_LOOKBACK = 30.days

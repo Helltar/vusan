@@ -75,7 +75,15 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   and are named to the look under `<left_alone>` so a line of its own is not meant for them either. The answer is one JSON object — `silent`, `react` (one emoji from Telegram's
   free set on one numbered line), `say` (one short plain-text line, optionally a reply to a numbered line) or `sticker`
   (one entry of the chat's `<sticker_catalog>`, the shortlist a turn is shown, optionally under a numbered line; an id
-  the catalog cannot resolve sends nothing) — and anything unreadable, failed or slower than ninety seconds is silence.
+  the catalog cannot resolve sends nothing) — or `act`: a one-sentence brief of something that takes tools, optionally
+  about a numbered line. An `act` is not done by the look. `OwnTurns` runs it as a turn through
+  `AgentRunner.handleQueued` with the bot itself as the sender (`SenderContext.isSelf`), the brief in an
+  `<own_initiative>` block and the photo of its line attached; the turn has the whole tool catalog except what needs a
+  person behind it — inline choices, follow-ups and scheduled tasks — keeps its history in a conversation of the bot's
+  own in that chat, reads no personal memory, and works in a home that is the chat's (`personKeyOrNull` answers
+  `telegram:self:<chat id>`), so nothing it took from one chat lies beside it in the next. What the turn made goes out
+  through `OutputDelivery.deliverOwnTurn`, under the line it was about; a failed turn posts nothing. An act counts as
+  one of the day's lines and there is one a day at most. Anything unreadable, failed or slower than ninety seconds is silence.
   What it writes is bounded per chat per day (three lines, a sticker being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. The line goes out
   through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a reply to
