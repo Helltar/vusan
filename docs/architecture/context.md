@@ -4,7 +4,7 @@ How a turn's history and tool results are fitted into the model's window. Part o
 
 - **History compaction** — `agent/conversation/ConversationPlanner` picks the history a prompt carries:
   `ConversationPlan.planConversation` token-budgets complete recent interactions, and `LlmConversationCompactor` rewrites the previous recap plus the next omitted interaction prefix into a
-  standalone semantic recap of at most 15,000 characters (12,000 asked) and advances a database checkpoint only after
+  standalone semantic recap of at most 25,000 characters (20,000 asked) and advances a database checkpoint only after
   that model call succeeds. A recap is an extra LLM round trip, so it runs in front of the user's reply only when the
   history does not fit the prompt (`ConversationPlan.overBudget`), at most once per turn. One that only the count of
   40 raw interactions asks for is queued by `AgentRunner` once the turn is stored and made by the planner's worker

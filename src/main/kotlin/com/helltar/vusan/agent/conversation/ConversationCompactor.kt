@@ -15,8 +15,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 
 // what the prompt asks for, under the hard cap so a slightly long recap is kept as written. the recap heads
 // the prompt and stays cached until the next one, so on the windows in use (a million tokens, 272k on codex)
-// keeping a long conversation's facts is cheap
-private const val RECAP_ASKED_CHARS = 12_000
+// keeping a long conversation's facts is cheap. a model writes to the material rather than to the number:
+// recaps that sat at a 15,000 cap came back at 17,800 to 19,400 when asked for 20,000, against 15,500 to
+// 17,300 when asked for 12,000 (gpt-6.2-sol, 2026-12-11)
+private const val RECAP_ASKED_CHARS = 20_000
 
 private const val COMPACTION_SYSTEM_PROMPT =
     """You maintain the durable recap of an ongoing personal conversation. Rewrite the previous recap and the new conversation events into one concise, standalone recap for a future assistant.
@@ -132,15 +134,15 @@ class LlmConversationCompactor(
         }
 
     private companion object {
-        const val MAX_SUMMARY_CHARS = 15_000
+        const val MAX_SUMMARY_CHARS = 25_000
         const val MAX_USER_OR_ASSISTANT_SOURCE_CHARS = 1_500
         const val MAX_TOOL_CALL_SOURCE_CHARS = 400
         const val MAX_TOOL_RESULT_SOURCE_CHARS = 600
         const val MIN_COMPACTION_INPUT_TOKENS = 2_048
 
-        // the previous recap is part of the input, about 10k tokens at full length; the ceiling must leave
+        // the previous recap is part of the input, about 16k tokens at full length; the ceiling must leave
         // room for a whole batch of events beside it
-        const val MAX_COMPACTION_INPUT_TOKENS = 32_000
+        const val MAX_COMPACTION_INPUT_TOKENS = 40_000
         val log = KotlinLogging.logger {}
     }
 }
