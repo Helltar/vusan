@@ -1,6 +1,7 @@
 package com.helltar.vusan.agent.presence
 
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.agent.grouplog.LoggedFiles
 import com.helltar.vusan.config.InitiativeConfig
 import com.helltar.vusan.config.QuietHours
 import com.helltar.vusan.config.testConfig
@@ -11,6 +12,8 @@ import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
+import com.helltar.vusan.request.AttachedFile
+import com.helltar.vusan.request.AttachedFileKind
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testUser
@@ -213,6 +216,66 @@ class InitiativeTest {
 
         assertEquals(listOf(null, null, null, 1, 2, 3), lines.map { it.number })
         assertEquals(listOf(false, false, false, true, true, true), lines.map { it.fresh })
+    }
+
+    @Test
+    fun `a photo without a caption is a line of its own, with a number`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        lookWith(initiative(mind), messages = 2) { groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30))) }
+
+        val fresh = mind.inputs.last().lines.filter { it.fresh }
+
+        assertEquals(listOf("[photo]", "plan m5", "plan m6"), fresh.map { it.content })
+        assertEquals(listOf(1, 2, 3), fresh.map { it.number })
+    }
+
+    @Test
+    fun `the newest photos among the new lines are shown under their numbers`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        lookWith(initiative(mind, files = FakeFiles()), messages = 0) {
+            (1..4).forEach { groupLog.record(photo(nextMessageId++, "media-$it", now.minusSeconds(10L - it))) }
+        }
+
+        val photos = mind.inputs.last().photos
+
+        assertEquals(listOf(2, 3, 4), photos.map { it.line })
+        assertEquals(listOf("media-2", "media-3", "media-4"), photos.map { it.bytes.decodeToString() })
+    }
+
+    @Test
+    fun `a photo that stood above the last look is not shown again`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+        val initiative = initiative(mind, files = FakeFiles())
+
+        lookWith(initiative, messages = 2) { groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30))) }
+        lookAgain(initiative)
+
+        assertEquals(listOf(1, 0), mind.inputs.takeLast(2).map { it.photos.size })
+    }
+
+    @Test
+    fun `a model that reads no pictures is shown none`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        lookWith(initiative(mind, files = FakeFiles(), seesPhotos = { false }), messages = 2) {
+            groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30)))
+        }
+
+        assertTrue(mind.inputs.last().photos.isEmpty())
+    }
+
+    @Test
+    fun `a photo that cannot be fetched leaves the look to go on without it`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        lookWith(initiative(mind, files = FakeFiles(failing = setOf("media-1"))), messages = 1) {
+            groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30)))
+            groupLog.record(photo(nextMessageId++, "media-2", now.minusSeconds(20)))
+        }
+
+        assertEquals(listOf(2), mind.inputs.last().photos.map { it.line })
     }
 
     @Test
@@ -455,6 +518,8 @@ class InitiativeTest {
         stickers: StickerShortlist? = null,
         leaveAlone: LeaveAloneRepository? = null,
         chatPosting: ChatPosting = ChatPosting(),
+        files: LoggedFiles? = null,
+        seesPhotos: () -> Boolean = { true },
     ) =
         Initiative(
             mind = mind,
@@ -465,6 +530,8 @@ class InitiativeTest {
             isAnswering = isAnswering,
             stickers = stickers,
             leaveAlone = leaveAlone,
+            files = files,
+            seesPhotos = seesPhotos,
             clock = { now },
             random = Random(1),
             chatPosting = chatPosting,
@@ -497,6 +564,19 @@ class InitiativeTest {
 
             return outcome
         }
+    }
+
+    // a logged photo whose bytes are its own reference, so a test reads which one the look was shown
+    private class FakeFiles(private val failing: Set<String> = emptySet()) : LoggedFiles {
+
+        override fun fileOf(media: String, caption: String?, keepReading: suspend (String) -> Unit): AttachedFile =
+            AttachedFile(
+                name = "$media.jpg",
+                fileSizeBytes = media.length.toLong(),
+                mimeType = "image/jpeg",
+                kind = AttachedFileKind.IMAGE,
+                loadBytes = { check(media !in failing) { "the file is gone" }; media.encodeToByteArray() },
+            )
     }
 
     private class FakeShortlist(private val stickers: Map<Long, String>) : StickerShortlist {

@@ -64,7 +64,10 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   minutes later rather than after a whole pause. A look that passes sends `InitiativeMind` up to sixty lines of the last six
   hours, the diary block, the chat's sticker shortlist while a line of its own is still open today, how much it has
   already said today, and — from `GroupLogRepository.authorActivity` — the people who used to write here and have not
-  for three days. The lines a person wrote since the last look — or since the bot's own last line, when that came later: answering
+  for three days. With them go up to three photos, the newest among the numbered lines, fetched through `LoggedFiles`
+  and sent as pictures under their line numbers, unless the model answering reads none; a photo too large or one that
+  cannot be fetched is left out, and nothing read from one is kept. A line is labeled as a turn's transcript labels it
+  (`mediaMarker`), so a photo without a caption is still a line to react to. The lines a person wrote since the last look — or since the bot's own last line, when that came later: answering
   someone is having read the chat up to there — carry a number, and a number is the only way to point at a message: message ids are never shown, so a decision cannot reach
   past what the look put in front of it. A person who asked to be left alone (`LeaveAloneRepository`, written by the
   `leaveAlone` tool of the turn that heard them) is out of a look's reach by code: their lines carry no

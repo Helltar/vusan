@@ -18,7 +18,8 @@ fun interface LoggedFiles {
  * and keeps what a tool read out of it — a transcript, a description — beside the message.
  *
  * Nothing is fetched until a tool loads the file, and nothing is read out of one unless a turn asked: a voice
- * message or a photo goes to a model only when someone in the chat wanted it to.
+ * message or a video goes to a model only when someone in the chat wanted it to. The one exception is the
+ * initiative's look, which is shown the newest photos of the lines it reads and keeps nothing of them.
  */
 class GroupLogFiles(
     private val repository: GroupLogRepository,

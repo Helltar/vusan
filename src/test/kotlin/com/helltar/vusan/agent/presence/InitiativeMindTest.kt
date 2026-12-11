@@ -1,13 +1,43 @@
 package com.helltar.vusan.agent.presence
 
+import com.helltar.vusan.llm.LlmModel
+import com.helltar.vusan.llm.Message
+import com.helltar.vusan.llm.Part
+import com.helltar.vusan.llm.RequestOptions
+import com.helltar.vusan.llm.ScriptedLlmClient
+import com.helltar.vusan.llm.textReply
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
 
 class InitiativeMindTest {
+
+    @Test
+    fun `a photo travels as a picture after the number of its line`() = runBlocking {
+        val client = ScriptedLlmClient(textReply("""{"action": "silent"}"""))
+        val mind = LlmInitiativeMind(client, LlmModel("test", contextWindowTokens = 16_384), RequestOptions(), "calm")
+        val input =
+            InitiativeInput(
+                now = ZonedDateTime.parse("2026-03-02T10:00:00Z"),
+                lines = listOf(ChatGlanceLine(2, "09:58", "Alice", "[photo]", fresh = true)),
+                saidToday = 0,
+                maySpeak = true,
+                photos = listOf(GlancePhoto(line = 2, bytes = byteArrayOf(1, 2), mimeType = "image/jpeg")),
+            )
+
+        mind.decide(input)
+
+        val parts = assertIs<Message.User>(client.requests.single().messages[1]).parts
+
+        assertEquals(initiativeState(input), assertIs<Part.Text>(parts[0]).text)
+        assertEquals("[2]", assertIs<Part.Text>(parts[1]).text)
+        assertEquals(listOf<Byte>(1, 2), assertIs<Part.Image>(parts[2]).bytes.toList())
+    }
 
     @Test
     fun `each action is read with what it needs`() {

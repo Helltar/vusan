@@ -284,13 +284,15 @@ suspend fun main() = coroutineScope {
         // lines
         val floor = ChatFloor(exempt = config.accessPolicy::isOwner)
 
+        val loggedFiles = TelegramLoggedFiles(telegramClient)
+
         val agentRunner =
             AgentRunner(
                 agentFactory, toolCatalogFactory, conversation, memory, conversationCompactor,
                 config.chatHistory,
                 TurnSurroundings(groupLog, diary?.let { it::blockFor }, stickerCatalog?.let { it::indexBlockFor }, leaveAlone),
                 { fallbackInUse()?.model }, config.maxConcurrentTurns, floor,
-                groupLog?.let { GroupLogFiles(it, TelegramLoggedFiles(telegramClient)) },
+                groupLog?.let { GroupLogFiles(it, loggedFiles) },
             )
 
         val voiceTranscriber = createVoiceTranscriber(http, config)
@@ -314,6 +316,9 @@ suspend fun main() = coroutineScope {
                     diary = diary?.let { it::blockFor },
                     stickers = stickerCatalog,
                     leaveAlone = leaveAlone,
+                    files = loggedFiles,
+                    // a look is answered by whichever model is in use, and the fallback may not read pictures
+                    seesPhotos = { (fallback?.takeIf { fallbackInUse() != null } ?: llm).model.seesImages },
                     chatPosting = chatPosting,
                 )
             }

@@ -3,6 +3,8 @@ package com.helltar.vusan.agent.presence
 import com.helltar.vusan.agent.grouplog.AuthorActivity
 import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.agent.grouplog.LoggedFiles
+import com.helltar.vusan.agent.grouplog.mediaMarker
 import com.helltar.vusan.agent.neutralizePromptBlocks
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.escapeHtml
@@ -72,6 +74,9 @@ class Initiative(
     private val diary: (suspend (ChatRef) -> String?)? = null,
     private val stickers: StickerShortlist? = null,
     private val leaveAlone: LeaveAloneRepository? = null,
+    // the way back to a logged message's file, and whether the model answering right now reads pictures
+    private val files: LoggedFiles? = null,
+    private val seesPhotos: () -> Boolean = { true },
     private val zone: ZoneId = groupLog.zone,
     private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
@@ -203,6 +208,7 @@ class Initiative(
                 // both serve only a line of its own, so a spent day pays for neither
                 quietLately = if (maySpeak) quietLately(chat, now, leftAlone.keys) else emptyList(),
                 stickerCatalog = if (maySpeak) stickers?.indexBlockFor(chat) else null,
+                photos = photosOf(glance),
             )
 
         val started = TimeSource.Monotonic.markNow()
@@ -212,10 +218,31 @@ class Initiative(
         val outcome = act(chat, state, glance, decision, maySpeak, mayReact)
 
         log.info {
-            "initiative look: chat=[$chat] fresh=[$fresh] said=[${state.said}/${config.maxMessagesPerDay}] " +
+            "initiative look: chat=[$chat] fresh=[$fresh] photos=[${input.photos.size}] said=[${state.said}/${config.maxMessagesPerDay}] " +
                     "reacted=[${state.reacted}/$MAX_REACTIONS_PER_DAY] $outcome " +
                     "ms=[${started.elapsedNow().inWholeMilliseconds}]" +
                     decision?.why?.let { " why=[$it]" }.orEmpty()
+        }
+    }
+
+    // the newest photos among the new lines, for the look to see instead of a label. half of what a chat
+    // posts is pictures, and a look that reads only labels has nothing to say about them. nothing is kept of
+    // what it saw: nobody asked about the picture, so there is no reading to find later
+    private suspend fun photosOf(glance: Glance): List<GlancePhoto> {
+        val files = files?.takeIf { seesPhotos() } ?: return emptyList()
+
+        return glance.photos.takeLast(MAX_PHOTOS).mapNotNull { (line, entry) ->
+            val file = entry.media?.let { files.fileOf(it, caption = null) {} } ?: return@mapNotNull null
+            if ((file.fileSizeBytes ?: 0) > MAX_PHOTO_BYTES) return@mapNotNull null
+
+            runCatching { file.loadBytes() }
+                .onFailure {
+                    it.rethrowIfCancellation()
+                    log.warn { "initiative photo not loaded: chat=[${entry.chat}] msg=[${entry.messageId}] cause=[$it]" }
+                }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() && it.size <= MAX_PHOTO_BYTES }
+                ?.let { GlancePhoto(line, it, file.mimeType ?: PHOTO_MIME_TYPE) }
         }
     }
 
@@ -367,6 +394,11 @@ class Initiative(
         val MIND_TIMEOUT = 90.seconds
 
         const val MAX_REACTIONS_PER_DAY = 15
+
+        // a look carries a few pictures, not an album: each is a few hundred tokens of every look's request
+        const val MAX_PHOTOS = 3
+        const val MAX_PHOTO_BYTES = 4L * 1024 * 1024
+        const val PHOTO_MIME_TYPE = "image/jpeg"
         const val MAX_SAY_CHARS = 500
         const val MAX_LOGGED_TEXT_CHARS = 200
 
@@ -390,6 +422,7 @@ class Initiative(
 private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: ZoneId, leftAlone: Set<Long>) {
 
     private val targets = HashMap<Int, Int>()
+    private val photoLines = ArrayList<Pair<Int, GroupLogEntry>>()
 
     val lines: List<ChatGlanceLine> =
         entries.mapNotNull { entry ->
@@ -401,6 +434,8 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
                     ?.takeIf { fresh && entry.isFromPerson && entry.senderId !in leftAlone }
                     ?.let { id -> (targets.size + 1).also { targets[it] = id } }
 
+            if (number != null && entry.kind == PHOTO_KIND && entry.media != null) photoLines += number to entry
+
             ChatGlanceLine(
                 number = number,
                 time = TIME.format(ZonedDateTime.ofInstant(entry.sentAt, zone)),
@@ -410,6 +445,10 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
             )
         }
 
+    /** The numbered lines that are photos the log can open, oldest first, each with its number. */
+    val photos: List<Pair<Int, GroupLogEntry>>
+        get() = photoLines
+
     fun messageIdOf(number: Int): Int? = targets[number]
 
     private companion object {
@@ -418,6 +457,9 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
 }
 
 private const val MAX_LINE_CHARS = 300
+
+// the kind the log gives a photo message; a picture sent as a document or a sticker is another kind
+private const val PHOTO_KIND = "photo"
 private const val OWN_AUTHOR = "you"
 private const val UNKNOWN_AUTHOR = "someone"
 
@@ -429,11 +471,12 @@ private val GroupLogEntry.isFromPerson: Boolean
 private fun GroupLogEntry.glanceAuthor(): String =
     (if (isFromPerson) senderUsername ?: senderName ?: UNKNOWN_AUTHOR else OWN_AUTHOR).neutralizePromptBlocks()
 
+// labeled as a turn's transcript labels it: a photo without a caption has neither a descriptor nor a text,
+// and without its `[photo]` it would count as new while showing no line to react to
 private fun GroupLogEntry.glanceContent(): String? {
-    val label = descriptor?.let { if (isFromPerson) "[$kind $it]" else "[$it]" }
     val forward = forwardFrom?.let { "[forward from $it]" }
 
-    return listOfNotNull(forward, label, text?.limitTo(MAX_LINE_CHARS))
+    return listOfNotNull(forward, mediaMarker(), text?.limitTo(MAX_LINE_CHARS))
         .joinToString(" ")
         .neutralizePromptBlocks()
         .takeIf { it.isNotBlank() }
