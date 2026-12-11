@@ -81,8 +81,7 @@ class Initiative(
     private val seesPhotos: () -> Boolean = { true },
     // a turn of its own in the chat, tools included, for what a look decides to do rather than say:
     // `OwnTurns.act`, answering whether anything reached the chat
-    private val ownTurn:
-    (suspend (chat: ChatRef, brief: String, anchorMessageId: Int?, files: List<AttachedFile>) -> Boolean)? = null,
+    private val ownTurn: (suspend (chat: ChatRef, act: OwnAct) -> Boolean)? = null,
     private val zone: ZoneId = groupLog.zone,
     private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
@@ -225,7 +224,7 @@ class Initiative(
         val decision = decide(chat, input)
         if (chatPosting[chat] !== posting) return
 
-        val outcome = act(chat, state, glance, decision, maySpeak, mayReact, mayAct)
+        val outcome = act(chat, state, glance, decision, maySpeak, mayReact, mayAct, input.leftAlone)
 
         log.info {
             "initiative look: chat=[$chat] fresh=[$fresh] photos=[${input.photos.size}] said=[${state.said}/${config.maxMessagesPerDay}] " +
@@ -273,6 +272,7 @@ class Initiative(
         maySpeak: Boolean,
         mayReact: Boolean,
         mayAct: Boolean,
+        leftAlone: List<String>,
     ): String =
         when (decision) {
             null -> "action=[none] result=[no readable decision]"
@@ -317,7 +317,7 @@ class Initiative(
 
             is InitiativeDecision.Sticker -> sticker(chat, state, glance, decision, maySpeak)
 
-            is InitiativeDecision.Act -> ownTurn(chat, state, glance, decision, mayAct)
+            is InitiativeDecision.Act -> ownTurn(chat, state, glance, decision, mayAct, leftAlone)
         }
 
     // counted before it runs: a turn that came to nothing still took its place in the day, or a brief that
@@ -328,6 +328,7 @@ class Initiative(
         glance: Glance,
         decision: InitiativeDecision.Act,
         mayAct: Boolean,
+        leftAlone: List<String>,
     ): String {
         val run = ownTurn?.takeIf { mayAct } ?: return "action=[act] result=[over budget]"
         val brief = decision.brief.limitTo(MAX_BRIEF_CHARS)
@@ -336,7 +337,7 @@ class Initiative(
         state.said++
         state.lastSaidAt = clock()
 
-        val posted = run(chat, brief, anchor, listOfNotNull(decision.target?.let { photoFileOf(glance, it) }))
+        val posted = run(chat, OwnAct(brief, anchor, listOfNotNull(decision.target?.let { photoFileOf(glance, it) }), leftAlone))
 
         return "action=[act]" + anchor?.let { " msg=[$it]" }.orEmpty() + " posted=[$posted]" +
             " brief=[${brief.collapseWhitespaceAndCap(MAX_LOGGED_TEXT_CHARS)}]"

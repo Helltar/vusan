@@ -198,20 +198,35 @@ internal fun scheduledTaskBlock(title: String?, recurrence: String, body: String
 /**
  * The turn the bot runs on its own after a look at the chat, with no message behind it: [brief] is what the
  * look set out to do, in the model's own words about a chat anyone writes in, so it is defused like user text.
+ * [leftAlone] are the people of the chat who asked not to be written to, as the look was told them.
  */
-internal fun ownInitiativeBlock(brief: String): String =
+internal fun ownInitiativeBlock(brief: String, leftAlone: List<String> = emptyList()): String =
     xmlBlock(
         "own_initiative",
         buildString {
-            appendLine("Nobody wrote to you. Looking over this chat a moment ago you decided to do something on your own, and this turn is you doing it.")
+            appendLine("Nobody wrote to you. Looking over this chat a moment ago you decided to take a turn of your own, and this is it: your time, your tools, nobody waiting.")
             appendLine("What you set out to do: ${brief.neutralizePromptBlocks()}")
             appendLine()
-            append(
-                "Do it now, with whatever tools it takes, then put the result into the chat as a message of your own, in your usual voice: " +
-                    "the thing itself, not a report on how you made it and not an offer of more. " +
-                    "Nobody asked for this, so nothing is owed: if it turns out not worth showing, or was for yourself to begin with, " +
-                    "call `staySilent`. Before the turn ends, call `writeJournal` once.",
+            appendLine(
+                "That is where you start, not a contract: follow what turns out to be interesting, change course, stop when you have had enough. " +
+                    "Everything you have is open to you: the web, pictures, files, and your sandbox, which is your own home in this chat " +
+                    "and still holds whatever you left there before.",
             )
+            appendLine()
+            append(
+                "If something came of it that you want the people here to see, post it as a message of your own, in your usual voice: " +
+                    "the thing itself, not a report on how you made it and not an offer of more. " +
+                    "If it was for yourself, or not worth showing, call `staySilent`: nothing is owed to anyone. " +
+                    "Before the turn ends, call `writeJournal` once: what you did and what you make of it, for yourself tomorrow.",
+            )
+
+            if (leftAlone.isNotEmpty()) {
+                appendLine()
+                appendLine()
+                appendLine("These people asked you not to write to them, and that holds in this turn as well:")
+                leftAlone.forEach { appendLine("- ${it.neutralizePromptBlocks()}") }
+                append("Nothing you post is for them: not under their messages, not a reaction to them, not about them.")
+            }
         },
     )
 

@@ -83,7 +83,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   own in that chat, reads no personal memory, and works in a home that is the chat's (`personKeyOrNull` answers
   `telegram:self:<chat id>`), so nothing it took from one chat lies beside it in the next. What the turn made goes out
   through `OutputDelivery.deliverOwnTurn`, under the line it was about; a failed turn posts nothing, and one that was
-  for itself ends in `staySilent`. The brief may be about the chat or about nothing in it: the same turn is the bot's
+  for itself ends in `staySilent`. The turn is told who asked to be left alone, and code drops whatever it would land
+  on one of their messages, a reaction or a reply, as a look gives their lines no number. It logs `own turn start:`
+  and `own turn end:` around its work. The brief may be about the chat or about nothing in it: the same turn is the bot's
   time of its own. It ends with `writeJournal` (`tools/journal/JournalTools`, registered for an own turn alone), an
   entry of at most 1,500 characters in `OwnJournal`, one journal per chat in `own_journal`; the last three entries no older than a week ride
   as `<journal>` on every look and every group turn there, defused like any quoted text; the rest is read on demand with `readJournal` (`JournalReadTools`, by day, month or

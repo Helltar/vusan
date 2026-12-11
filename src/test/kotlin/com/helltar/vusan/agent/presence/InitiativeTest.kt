@@ -282,14 +282,18 @@ class InitiativeTest {
     @Test
     fun `an act is a turn of its own with the photo of its line, and a line of the day`() = runBlocking {
         val mind = FakeMind(InitiativeDecision.Act(brief = "redraw it as a postcard", target = 1))
-        val acts = mutableListOf<OwnAct>()
-        val initiative =
-            initiative(mind, files = FakeFiles(), ownTurn = { chat, brief, anchor, files -> acts += OwnAct(chat, brief, anchor, files.map { it.name }); true })
+        val acts = mutableListOf<Triple<ChatRef, OwnAct, List<String>>>()
+        val initiative = initiative(mind, files = FakeFiles(), ownTurn = { chat, act -> acts += Triple(chat, act, act.files.map { it.name }); true })
 
         val ids = lookWith(initiative, messages = 2) { groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30))) }
         lookAgain(initiative)
 
-        assertEquals(listOf(OwnAct(CHAT, "redraw it as a postcard", ids.first() - 1, listOf("media-1.jpg"))), acts)
+        val (chat, act, files) = acts.single()
+
+        assertEquals(CHAT, chat)
+        assertEquals("redraw it as a postcard", act.brief)
+        assertEquals(ids.first() - 1, act.anchorMessageId)
+        assertEquals(listOf("media-1.jpg"), files)
         // what it made is a line of the day, so the gap between two lines holds for the next act as well
         assertEquals(listOf(true, false), mind.inputs.takeLast(2).map { it.mayAct })
         assertEquals(1, mind.inputs.last().saidToday)
@@ -548,7 +552,7 @@ class InitiativeTest {
         chatPosting: ChatPosting = ChatPosting(),
         files: LoggedFiles? = null,
         seesPhotos: () -> Boolean = { true },
-        ownTurn: (suspend (ChatRef, String, Int?, List<AttachedFile>) -> Boolean)? = null,
+        ownTurn: (suspend (ChatRef, OwnAct) -> Boolean)? = null,
     ) =
         Initiative(
             mind = mind,
@@ -568,8 +572,6 @@ class InitiativeTest {
         )
 
     private data class Sent(val chat: ChatRef, val output: BotOutput, val anchor: Int?)
-
-    private data class OwnAct(val chat: ChatRef, val brief: String, val anchor: Int?, val files: List<String>)
 
     private class FakeDelivery(
         private val outcome: DeliveryOutcome = DeliveryOutcome.Handled,

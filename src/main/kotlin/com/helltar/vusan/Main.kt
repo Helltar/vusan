@@ -334,7 +334,7 @@ suspend fun main() = coroutineScope {
                     ownTurn =
                         ownJournal?.let {
                             OwnTurns(
-                                agentRunner, delivery, chatProfiles,
+                                agentRunner, delivery, chatProfiles, transcript, leaveAlone,
                                 self =
                                     SenderContext(
                                         id = botProfile.userId,
