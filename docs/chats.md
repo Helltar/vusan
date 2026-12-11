@@ -122,12 +122,14 @@ member of the chat, not a notification.
   line. Not while it is answering someone there, and not within five minutes of its own last line.
 - **What it may do** — nothing, one reaction, one short message — a joke on what was just said, an
   opinion, a question about someone who has gone quiet, once a day something from its own day — one
-  sticker from the chat's catalog, or, once a day at most, something that takes its tools: looking
-  a thing up, reworking a photo someone posted. That runs as a turn of its own, in a sandbox that
-  belongs to that chat alone.
+  sticker from the chat's catalog, or a turn of its own, with its tools. That turn may be about
+  the chat — looking a thing up, reworking a photo someone posted — or time of its own, to read or
+  make something; it may post what came of it or nothing. It runs in a sandbox that belongs to
+  that chat alone, and ends with a few sentences in a journal Vusan keeps for itself, per chat,
+  which is how it knows the next day what it was up to.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
   a look. A video, a voice message or a link is only its label.
-- **How often** — at most three lines a day per chat, at least ninety minutes apart, and fifteen
+- **How often** — at most five lines a day per chat, a turn of its own being one, at least ninety minutes apart, and fifteen
   reactions; no looks from one to eight in the morning.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
 - **Removal from a group** — initiative stops when Vusan loses posting access and becomes available

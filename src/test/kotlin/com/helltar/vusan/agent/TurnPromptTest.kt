@@ -12,6 +12,26 @@ import kotlin.test.assertTrue
 class TurnPromptTest {
 
     @Test
+    fun `the journal rides after the diary and only where there is one`() {
+        val withJournal =
+            currentTurnPrompt(
+                userInput = "what have you been up to?",
+                context = context(),
+                userMemory = emptyList(),
+                chatMemory = emptyList(),
+                diary = "2026-10-03: the ferry won",
+                journal = "2026-10-03 18:00: read about tide tables",
+            )
+
+        assertContains(withJournal, "<journal>\n2026-10-03 18:00: read about tide tables\n</journal>")
+        assertTrue(withJournal.indexOf("<diary>") < withJournal.indexOf("<journal>"))
+
+        val without = currentTurnPrompt(userInput = "hello", context = context(), userMemory = emptyList(), chatMemory = emptyList())
+
+        assertFalse("<journal>" in without, "a turn with no journal paid for the block")
+    }
+
+    @Test
     fun `the diary rides ahead of the recent chat and only where there is one`() {
         val withDiary =
             currentTurnPrompt(

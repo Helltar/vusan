@@ -34,7 +34,8 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    author had not seen yet, and the agent answers it again instead of letting that reply stand. In a group the turn
    also carries `<recent_chat>`: a hard-capped slice of what the chat was saying just before, so a question with no subject ("and what do you think?")
    still has one, and — where the deployment keeps a [diary](groups.md) — `<diary>`, the bot's own
-   entries about the chat's last three written-up days. `<recent_chat>` leaves out the triggering message and this user's own exchanges with the bot, both of which the
+   entries about the chat's last three written-up days, and after it `<journal>`, the last three entries the bot wrote
+   for itself after [turns of its own](groups.md) there. `<recent_chat>` leaves out the triggering message and this user's own exchanges with the bot, both of which the
    prompt already carries — the first as the request itself, the second as replayed `user`/`assistant` turns. Other
    people's messages and the bot's replies to *them* stay, since one person's conversation never contains those. An
    ambient turn keeps this user's exchanges too and cuts the slice right before the message (`recentChatSlice`): with

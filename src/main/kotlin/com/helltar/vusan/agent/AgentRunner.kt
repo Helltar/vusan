@@ -205,6 +205,7 @@ class AgentRunner(
                 chatMemory = chatMemory,
                 leftAloneUntil = surroundings.leftAloneUntil(context),
                 diary = surroundings.diaryFor(context),
+                journal = surroundings.journalFor(context),
                 recentChat = surroundings.recentChatFor(context),
                 stickerCatalog = surroundings.stickerCatalogFor(context),
                 toolGroups = toolCatalog.menu(),

@@ -73,6 +73,7 @@ class Initiative(
     private val isAllowed: (ChatRef) -> Boolean,
     private val isAnswering: (ChatRef) -> Boolean = { false },
     private val diary: (suspend (ChatRef) -> String?)? = null,
+    private val journal: (suspend (ChatRef) -> String?)? = null,
     private val stickers: StickerShortlist? = null,
     private val leaveAlone: LeaveAloneRepository? = null,
     // the way back to a logged message's file, and whether the model answering right now reads pictures
@@ -92,7 +93,6 @@ class Initiative(
         var day: LocalDate? = null
         var said = 0
         var reacted = 0
-        var acted = 0
         var lastSaidAt: Instant? = null
 
         fun startDay(today: LocalDate) {
@@ -101,7 +101,6 @@ class Initiative(
             day = today
             said = 0
             reacted = 0
-            acted = 0
         }
     }
 
@@ -179,7 +178,7 @@ class Initiative(
                     state.lastSaidAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_LINES) } != false
         val mayReact = state.reacted < MAX_REACTIONS_PER_DAY
         // what it makes is a line in the chat, so the day's count and the gap hold for it too
-        val mayAct = ownTurn != null && maySpeak && state.acted < MAX_ACTS_PER_DAY
+        val mayAct = ownTurn != null && maySpeak
 
         val skip =
             when {
@@ -214,6 +213,7 @@ class Initiative(
                 maySpeak = maySpeak,
                 mayAct = mayAct,
                 diary = diary?.invoke(chat),
+                journal = journal?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
                 // both serve only a line of its own, so a spent day pays for neither
                 quietLately = if (maySpeak) quietLately(chat, now, leftAlone.keys) else emptyList(),
@@ -334,7 +334,6 @@ class Initiative(
         val anchor = decision.target?.let(glance::messageIdOf)
 
         state.said++
-        state.acted++
         state.lastSaidAt = clock()
 
         val posted = run(chat, brief, anchor, listOfNotNull(decision.target?.let { photoFileOf(glance, it) }))
@@ -441,8 +440,6 @@ class Initiative(
         const val PHOTO_MIME_TYPE = "image/jpeg"
         const val MAX_SAY_CHARS = 500
 
-        // a turn with tools costs several model calls and whatever it draws, so it is the day's exception
-        const val MAX_ACTS_PER_DAY = 1
         const val MAX_BRIEF_CHARS = 500
         const val MAX_LOGGED_TEXT_CHARS = 200
 

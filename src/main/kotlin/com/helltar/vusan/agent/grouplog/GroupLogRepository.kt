@@ -6,6 +6,7 @@ import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
 import com.helltar.vusan.infra.tables.GroupLogTable
+import com.helltar.vusan.infra.tables.OwnJournalTable
 import com.helltar.vusan.request.ChatRef
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
@@ -318,7 +319,7 @@ class GroupLogRepository(
 
     /**
      * Drops everything recorded for [chat]: the transcript, with what the search index and the readings of its
-     * files held, and the diary written from it. The index is merged after, so the words it held do not linger
+     * files held, and the diary and the bot's own journal written from it. The index is merged after, so the words it held do not linger
      * in its older segments.
      */
     suspend fun clear(chat: ChatRef): ClearedLog = dbTransaction {
@@ -328,11 +329,13 @@ class GroupLogRepository(
         val lookBacks =
             ChatDiaryLookBackTable.deleteWhere { ChatDiaryLookBackTable.chatId eq chat.id }
 
+        val journal = OwnJournalTable.deleteWhere { OwnJournalTable.chatId eq chat.id }
+
         val messages = GroupLogTable.deleteWhere { inChat(chat) }
 
         exec("INSERT INTO group_log_fts (group_log_fts) VALUES ('optimize')")
 
-        ClearedLog(messages, entries + lookBacks)
+        ClearedLog(messages, entries + lookBacks + journal)
     }
 }
 
@@ -415,5 +418,5 @@ data class RecordedChat(
     val diaryDays: Long,
 )
 
-/** What [GroupLogRepository.clear] removed: transcript rows, and diary entries with look-backs. */
+/** What [GroupLogRepository.clear] removed: transcript rows, and diary and journal entries with look-backs. */
 data class ClearedLog(val messages: Int, val diaryEntries: Int)

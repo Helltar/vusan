@@ -11,6 +11,7 @@ import com.helltar.vusan.infra.tables.LeaveAloneTable
 import com.helltar.vusan.infra.tables.MemoryTable
 import com.helltar.vusan.infra.tables.TelegramPendingUpdatesTable
 import com.helltar.vusan.infra.tables.TelegramPollsTable
+import com.helltar.vusan.infra.tables.OwnJournalTable
 import com.helltar.vusan.infra.tables.ScheduledTasksTable
 import com.helltar.vusan.infra.tables.TelegramStickerSetsTable
 import com.helltar.vusan.infra.tables.TelegramStickersTable
@@ -28,7 +29,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 13
+    const val VERSION = 14
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -194,6 +195,11 @@ internal object Schema {
                 "ALTER TABLE scheduled_tasks_new RENAME TO scheduled_tasks",
                 "CREATE INDEX scheduled_tasks_user_id ON scheduled_tasks (user_id)",
                 "CREATE INDEX scheduled_tasks_paused_next_fire_at ON scheduled_tasks (paused, next_fire_at)",
+            ),
+            14 to listOf(
+                "CREATE TABLE own_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id BIGINT NOT NULL, " +
+                        "written_at TEXT NOT NULL, content TEXT NOT NULL)",
+                "CREATE INDEX own_journal_chat_id_written_at ON own_journal (chat_id, written_at)",
                 "CREATE TABLE memories_new (id INTEGER PRIMARY KEY AUTOINCREMENT, scope VARCHAR(16) NOT NULL, owner_id BIGINT NOT NULL, " +
                         "content TEXT NOT NULL)",
                 "INSERT INTO memories_new (id, scope, owner_id, content) " +
@@ -241,6 +247,7 @@ internal object Schema {
             GroupLogTable,
             ChatDiaryTable,
             ChatDiaryLookBackTable,
+            OwnJournalTable,
             LeaveAloneTable,
             ScheduledTasksTable,
             MemoryTable,

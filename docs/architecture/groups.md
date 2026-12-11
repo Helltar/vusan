@@ -82,9 +82,13 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   person behind it — inline choices, follow-ups and scheduled tasks — keeps its history in a conversation of the bot's
   own in that chat, reads no personal memory, and works in a home that is the chat's (`personKeyOrNull` answers
   `telegram:self:<chat id>`), so nothing it took from one chat lies beside it in the next. What the turn made goes out
-  through `OutputDelivery.deliverOwnTurn`, under the line it was about; a failed turn posts nothing. An act counts as
-  one of the day's lines and there is one a day at most. Anything unreadable, failed or slower than ninety seconds is silence.
-  What it writes is bounded per chat per day (three lines, a sticker being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
+  through `OutputDelivery.deliverOwnTurn`, under the line it was about; a failed turn posts nothing, and one that was
+  for itself ends in `staySilent`. The brief may be about the chat or about nothing in it: the same turn is the bot's
+  time of its own. It ends with `writeJournal` (`tools/journal/JournalTools`, registered for an own turn alone), an
+  entry of at most 800 characters in `OwnJournal`, one journal per chat in `own_journal`; the last three entries ride
+  as `<journal>` on every look and every group turn there, and go with the chat's log when the owner erases it. An act
+  counts as one of the day's lines, and `LIFE_ENABLED=false` takes own turns, the tool and the journal away together. Anything unreadable, failed or slower than ninety seconds is silence.
+  What it writes is bounded per chat per day (five lines, a sticker or an own turn being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. The line goes out
   through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a reply to
   it starts an ordinary turn with that line as `<reply_context>`. A loss of posting rights or an unreachable send

@@ -73,6 +73,15 @@ class InitiativeMindTest {
     }
 
     @Test
+    fun `the journal is shown to a look that has one`() {
+        fun state(journal: String?) =
+            initiativeState(InitiativeInput(ZonedDateTime.parse("2026-03-02T10:00:00Z"), emptyList(), saidToday = 0, maySpeak = true, journal = journal))
+
+        assertTrue("<journal>\n2026-03-01 18:00: read about tide tables\n</journal>" in state("2026-03-01 18:00: read about tide tables"))
+        assertFalse("<journal>" in state(null))
+    }
+
+    @Test
     fun `a look is told when an act is not open to it`() {
         fun state(mayAct: Boolean) =
             initiativeState(InitiativeInput(ZonedDateTime.parse("2026-03-02T10:00:00Z"), emptyList(), saidToday = 0, maySpeak = true, mayAct = mayAct))

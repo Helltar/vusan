@@ -443,15 +443,18 @@ every group in `ALLOWED_IDS`.
 - **What is sent** — up to sixty lines from the chat's last six hours go to the chat model, with
   nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
-- **What it may do with them** — once a day at most a look may turn into a turn of the bot's own,
-  with its tools: a search, a picture, a file, the sandbox. Nobody asked for that turn either.
-- **How much it writes** — at most three lines a day per chat, and fifteen reactions; nothing from one
+- **What it may do with them** — a look may turn into a turn of the bot's own, with its tools: a
+  search, a picture, a file, the sandbox. It may be about the chat or about nothing in it, and
+  nobody asked for that turn either. It ends with an entry in a journal the bot keeps for itself,
+  one per chat, erased with the chat's log.
+- **How much it writes** — at most five lines a day per chat, a turn of its own being one, and fifteen reactions; nothing from one
   to eight in the morning, on the bot's clock.
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.
 
 | Variable             | Default | Description                                |
 |----------------------|---------|--------------------------------------------|
 | `INITIATIVE_ENABLED` | `true`  | `false` keeps Vusan quiet until spoken to. |
+| `LIFE_ENABLED`       | `true`  | `false` leaves looks to react and speak only: no turns of its own, no tools unasked, no journal. |
 
 It needs the [group log](#group-log); with `GROUP_LOG_ENABLED=false` it stays off.
 

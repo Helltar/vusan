@@ -67,7 +67,7 @@ answer to its name. More in [Rights in a group](docs/configuration.md#rights-in-
 ### At home in a group
 
 - **Called by name** — answers when you say its name or follow up, no mention needed.
-- **Speaks up on its own** — now and then reacts, drops a line or a sticker, asks after someone, or does something nobody asked for.
+- **Speaks up on its own** — now and then reacts, drops a line or a sticker, asks after someone, or takes a turn of its own: looks something up, reworks a photo, keeps at a thing it is into.
 - **What the group said** — recaps the chat, answers who said what, and finds when something came up.
 - **Diary** — writes down what each day was like and picks up a thread from yesterday or months ago.
 - **Each person apart** — everyone in a chat keeps their own conversation, memory and sandbox.

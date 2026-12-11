@@ -209,7 +209,8 @@ internal fun ownInitiativeBlock(brief: String): String =
             append(
                 "Do it now, with whatever tools it takes, then put the result into the chat as a message of your own, in your usual voice: " +
                     "the thing itself, not a report on how you made it and not an offer of more. " +
-                    "Nobody asked for this, so nothing is owed: if it turns out not worth showing, call `staySilent`.",
+                    "Nobody asked for this, so nothing is owed: if it turns out not worth showing, or was for yourself to begin with, " +
+                    "call `staySilent`. Before the turn ends, call `writeJournal` once.",
             )
         },
     )

@@ -290,6 +290,7 @@ class InitiativeTest {
         lookAgain(initiative)
 
         assertEquals(listOf(OwnAct(CHAT, "redraw it as a postcard", ids.first() - 1, listOf("media-1.jpg"))), acts)
+        // what it made is a line of the day, so the gap between two lines holds for the next act as well
         assertEquals(listOf(true, false), mind.inputs.takeLast(2).map { it.mayAct })
         assertEquals(1, mind.inputs.last().saidToday)
     }

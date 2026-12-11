@@ -33,6 +33,8 @@ class TurnSurroundings(
     private val stickerCatalog: (suspend (ChatRef) -> String?)? = null,
     // who asked not to be written to, and until when
     private val leaveAlone: LeaveAloneRepository? = null,
+    // what the bot wrote down after its own turns in this chat, where it takes any.
+    private val journal: (suspend (ChatRef) -> String?)? = null,
 ) {
 
     // a private chat has unasked lines too, the follow-ups; a shared account is nobody in particular to leave
@@ -58,6 +60,19 @@ class TurnSurroundings(
         } catch (e: Throwable) {
             e.rethrowIfCancellation()
             log.warn(e) { "failed to load the diary for chat=${context.chat.id}" }
+            null
+        }
+    }
+
+    // the bot takes turns of its own only in groups.
+    suspend fun journalFor(context: RequestContext): String? {
+        val entries = journal?.takeIf { !context.chat.isPrivate } ?: return null
+
+        return try {
+            entries(context.chatRef)
+        } catch (e: Throwable) {
+            e.rethrowIfCancellation()
+            log.warn(e) { "failed to load the journal for chat=${context.chat.id}" }
             null
         }
     }

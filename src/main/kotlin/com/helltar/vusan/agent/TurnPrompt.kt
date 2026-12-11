@@ -25,6 +25,7 @@ internal fun currentTurnPrompt(
     userMemory: List<MemoryEntry>,
     chatMemory: List<MemoryEntry>,
     diary: String? = null,
+    journal: String? = null,
     recentChat: String? = null,
     stickerCatalog: String? = null,
     toolGroups: String? = null,
@@ -36,6 +37,7 @@ internal fun currentTurnPrompt(
         memoryBlock("user_memory", userMemory)?.let(::add)
         memoryBlock("group_memory", chatMemory)?.let(::add)
         diary?.takeIf { it.isNotBlank() }?.let { add(xmlBlock("diary", it)) }
+        journal?.takeIf { it.isNotBlank() }?.let { add(xmlBlock("journal", it)) }
         // it changes with what the conversation loaded, so it cannot live in the system block, the prefix
         // every request shares.
         toolGroups?.takeIf { it.isNotBlank() }?.let { add(xmlBlock("tool_groups", it)) }

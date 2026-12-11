@@ -22,6 +22,7 @@ import com.helltar.vusan.agent.presence.Initiative
 import com.helltar.vusan.agent.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.presence.LlmDiaryWriter
 import com.helltar.vusan.agent.presence.LlmInitiativeMind
+import com.helltar.vusan.agent.presence.OwnJournal
 import com.helltar.vusan.agent.presence.OwnTurns
 import com.helltar.vusan.agent.providerOutage
 import com.helltar.vusan.config.*
@@ -231,6 +232,8 @@ suspend fun main() = coroutineScope {
 
         // the diary reads the group log, so it exists only with one
         val diaryRepository = groupLog?.let { DiaryRepository() }
+        // the bot's own turns and the journal it keeps of them: off with the initiative, or on their own
+        val ownJournal = groupLog?.takeIf { config.initiative?.ownLife == true }?.let { OwnJournal(it.zone) }
 
         // poll answers are read back through the group transcript; without one there is nothing to record
         // them into.
@@ -252,7 +255,7 @@ suspend fun main() = coroutineScope {
             ToolCatalogFactory(
                 http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.platformLimits, groupLog), config,
                 conversation, memory, tasks, leaveAlone, vision, groupLog, diaryRepository,
-                contextWindowPolicy.liveToolResultMaxChars, codexAuth, selfImage,
+                contextWindowPolicy.liveToolResultMaxChars, codexAuth, selfImage, ownJournal,
             )
 
         val agentFactory =
@@ -292,7 +295,10 @@ suspend fun main() = coroutineScope {
             AgentRunner(
                 agentFactory, toolCatalogFactory, conversation, memory, conversationCompactor,
                 config.chatHistory,
-                TurnSurroundings(groupLog, diary?.let { it::blockFor }, stickerCatalog?.let { it::indexBlockFor }, leaveAlone),
+                TurnSurroundings(
+                    groupLog, diary?.let { it::blockFor }, stickerCatalog?.let { it::indexBlockFor }, leaveAlone,
+                    ownJournal?.let { it::blockFor },
+                ),
                 { fallbackInUse()?.model }, config.maxConcurrentTurns, floor,
                 groupLog?.let { GroupLogFiles(it, loggedFiles) },
             )
@@ -318,24 +324,28 @@ suspend fun main() = coroutineScope {
                     transcript, delivery, initiativeConfig, isAllowedChat,
                     isAnswering = agentRunner::hasTurnUnderWayIn,
                     diary = diary?.let { it::blockFor },
+                    journal = ownJournal?.let { it::blockFor },
                     stickers = stickerCatalog,
                     leaveAlone = leaveAlone,
                     files = loggedFiles,
                     // a look is answered by whichever model is in use, and the fallback may not read pictures
                     seesPhotos = { (fallback?.takeIf { fallbackInUse() != null } ?: llm).model.seesImages },
+                    // a turn of its own and the journal it keeps of them are one switch
                     ownTurn =
-                        OwnTurns(
-                            agentRunner, delivery, chatProfiles,
-                            self =
-                                SenderContext(
-                                    id = botProfile.userId,
-                                    displayName = botProfile.displayName,
-                                    username = botProfile.username,
-                                    isPerson = false,
-                                    isSelf = true,
-                                ),
-                            sandbox = toolCatalogFactory.sandboxClient != null,
-                        )::act,
+                        ownJournal?.let {
+                            OwnTurns(
+                                agentRunner, delivery, chatProfiles,
+                                self =
+                                    SenderContext(
+                                        id = botProfile.userId,
+                                        displayName = botProfile.displayName,
+                                        username = botProfile.username,
+                                        isPerson = false,
+                                        isSelf = true,
+                                    ),
+                                sandbox = toolCatalogFactory.sandboxClient != null,
+                            )::act
+                        },
                     chatPosting = chatPosting,
                 )
             }
@@ -604,6 +614,13 @@ private fun logStartup(
                 "Initiative: interval=[${it.intervalMinutes}m] maxMessagesPerDay=[${it.maxMessagesPerDay}] " +
                         "quietHours=[${it.quietHours.from}-${it.quietHours.until}]"
             } ?: "Initiative: off (INITIATIVE_ENABLED=false)"
+        }
+
+        config.initiative?.let {
+            log.info {
+                if (it.ownLife) "Own life: on — a look may end in a turn of its own with tools, and a journal is kept per chat"
+                else "Own life: off (LIFE_ENABLED=false)"
+            }
         }
     }
 
