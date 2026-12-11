@@ -14,7 +14,9 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
 /** What the bot wrote down for itself after one turn of its own. */
@@ -55,13 +57,35 @@ class OwnJournal(
             .reversed()
     }
 
+    /** Every entry of [chat] written from [from] until [until], oldest first, however old. */
+    suspend fun between(chat: ChatRef, from: Instant, until: Instant): List<JournalEntry> = dbRead {
+        OwnJournalTable
+            .selectAll()
+            .where {
+                (OwnJournalTable.chatId eq chat.id) and (OwnJournalTable.writtenAt greaterEq from) and (OwnJournalTable.writtenAt less until)
+            }
+            .orderBy(OwnJournalTable.writtenAt to SortOrder.ASC, OwnJournalTable.id to SortOrder.ASC)
+            .map { JournalEntry(it[OwnJournalTable.writtenAt], it[OwnJournalTable.content]) }
+    }
+
+    /** When the first entry of [chat] was written, or `null` while there is none. */
+    suspend fun firstWrittenAt(chat: ChatRef): Instant? = dbRead {
+        OwnJournalTable
+            .select(OwnJournalTable.writtenAt)
+            .where { OwnJournalTable.chatId eq chat.id }
+            .orderBy(OwnJournalTable.writtenAt to SortOrder.ASC)
+            .limit(1)
+            .firstOrNull()
+            ?.get(OwnJournalTable.writtenAt)
+    }
+
     /** The text of a `<journal>` block for [chat], or `null` while nothing is written. */
     suspend fun blockFor(chat: ChatRef): String? =
         recent(chat).takeIf { it.isNotEmpty() }?.let { renderJournal(it, zone) }
 
     companion object {
-        /** An entry is a few sentences; a longer one is refused, not cut. */
-        const val MAX_ENTRY_CHARS = 800
+        /** An entry is a paragraph or two; a longer one is refused, not cut. */
+        const val MAX_ENTRY_CHARS = 1_500
 
         // every look and every group turn carries the block, so it is the last few entries and no more
         const val SHOWN_ENTRIES = 3

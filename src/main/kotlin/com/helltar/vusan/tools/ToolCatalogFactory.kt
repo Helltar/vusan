@@ -79,6 +79,7 @@ import com.helltar.vusan.tools.voice.ElevenLabsTtsClient
 import com.helltar.vusan.tools.voice.VideoNoteTools
 import com.helltar.vusan.tools.voice.VoiceTools
 import com.helltar.vusan.tools.youtube.*
+import com.helltar.vusan.tools.journal.JournalReadTools
 import com.helltar.vusan.tools.journal.JournalTools
 import io.ktor.client.*
 
@@ -261,7 +262,11 @@ class ToolCatalogFactory(
             // with a memory and a home that follow it from chat to chat
             if (!context.sender.isSelf) tools(InlineChoiceTools(context, outbox, conversation::revision))
             tools(MemoryTools(memory, context))
-            if (context.sender.isSelf) ownJournal?.let { tools(JournalTools(it, context)) }
+            ownJournal?.let { journal ->
+                // written by a turn of its own alone; read by anyone's turn in the group, since people ask
+                if (context.sender.isSelf) tools(JournalTools(journal, context))
+                if (!context.chat.isPrivate) tools(JournalReadTools(journal, context, chatReadBudgetChars))
+            }
             if (!context.sender.isSelf) tools(FollowUpTools(tasks, context, TasksRepository.MAX_FOLLOW_UPS_PER_USER))
             // a leave-alone request names one person, which a shared account is not
             if (context.sender.isPerson) tools(LeaveAloneTools(leaveAlone, context))

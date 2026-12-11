@@ -85,8 +85,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   through `OutputDelivery.deliverOwnTurn`, under the line it was about; a failed turn posts nothing, and one that was
   for itself ends in `staySilent`. The brief may be about the chat or about nothing in it: the same turn is the bot's
   time of its own. It ends with `writeJournal` (`tools/journal/JournalTools`, registered for an own turn alone), an
-  entry of at most 800 characters in `OwnJournal`, one journal per chat in `own_journal`; the last three entries no older than a week ride
-  as `<journal>` on every look and every group turn there, defused like any quoted text, and go with the chat's log when the owner erases it. An act
+  entry of at most 1,500 characters in `OwnJournal`, one journal per chat in `own_journal`; the last three entries no older than a week ride
+  as `<journal>` on every look and every group turn there, defused like any quoted text; the rest is read on demand with `readJournal` (`JournalReadTools`, by day, month or
+  a word, offered to every turn in the group), and go with the chat's log when the owner erases it. An act
   counts as one of the day's lines, and `LIFE_ENABLED=false` takes own turns, the tool and the journal away together. Anything unreadable, failed or slower than ninety seconds is silence.
   What it writes is bounded per chat per day (five lines, a sticker or an own turn being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. The line goes out

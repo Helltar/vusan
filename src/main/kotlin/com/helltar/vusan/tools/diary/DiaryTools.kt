@@ -91,7 +91,7 @@ class DiaryTools(
 private fun String.mentions(needle: String?): Boolean = needle == null || contains(needle, ignoreCase = true)
 
 // a day names itself, a month every day in it
-private fun daysNamedBy(value: String, label: String): ClosedRange<LocalDate> {
+internal fun daysNamedBy(value: String, label: String): ClosedRange<LocalDate> {
     val text = value.trim()
 
     runCatching { YearMonth.parse(text) }.getOrNull()?.let { return it.atDay(1)..it.atEndOfMonth() }

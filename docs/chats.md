@@ -126,7 +126,8 @@ member of the chat, not a notification.
   the chat — looking a thing up, reworking a photo someone posted — or time of its own, to read or
   make something; it may post what came of it or nothing. It runs in a sandbox that belongs to
   that chat alone, and ends with a few sentences in a journal Vusan keeps for itself, per chat,
-  which is how it knows the next day what it was up to.
+  which is how it knows the next day what it was up to; asked what it has been doing, it can read
+  further back in it.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
   a look. A video, a voice message or a link is only its label.
 - **How often** — at most five lines a day per chat, a turn of its own being one, at least ninety minutes apart, and fifteen
