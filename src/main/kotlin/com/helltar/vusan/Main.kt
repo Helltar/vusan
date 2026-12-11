@@ -308,10 +308,12 @@ suspend fun main() = coroutineScope {
             )
 
         val initiative =
-            groupLog?.let { transcript ->
+            config.initiative?.let { initiativeConfig ->
+                val transcript = groupLog ?: return@let null
+
                 Initiative(
                     LlmInitiativeMind(client, llm.model, llm.compactionOptions, personality),
-                    transcript, delivery, config.initiative, isAllowedChat,
+                    transcript, delivery, initiativeConfig, isAllowedChat,
                     isAnswering = agentRunner::hasTurnUnderWayIn,
                     diary = diary?.let { it::blockFor },
                     stickers = stickerCatalog,
@@ -583,10 +585,10 @@ private fun logStartup(
         log.info { "Diary: on — each group's closed day is written up by the chat model" }
 
         log.info {
-            config.initiative.let {
+            config.initiative?.let {
                 "Initiative: interval=[${it.intervalMinutes}m] maxMessagesPerDay=[${it.maxMessagesPerDay}] " +
                         "quietHours=[${it.quietHours.from}-${it.quietHours.until}]"
-            }
+            } ?: "Initiative: off (INITIATIVE_ENABLED=false)"
         }
     }
 

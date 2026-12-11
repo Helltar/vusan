@@ -23,7 +23,7 @@ and `ChatProfiles`, then `TelegramToolSets` over them, the widget registry, the 
 `ToolCatalogFactory`, `AgentFactory`, `AgentRunner` → create `TaskMenuHandler` and `InlineChoiceHandler`, and
 optionally enable voice transcription → start `TelegramBotRunner`, which builds its own `AgentTurns`,
 `CallbackRouter` and `WidgetQueryHandler` over those, and launch `TaskScheduler`, the sticker description worker and — where the group log is on — the
-`Diary` and `Initiative` loops, then block on the runner job
+`Diary` loop and, unless `INITIATIVE_ENABLED=false`, the `Initiative` one, then block on the runner job
 until shutdown (closing the executor, HTTP client, and DB in `finally`).
 
 Public URL downloads have their own `createPublicHttpClient` (`infra/PublicHttp.kt`), also closed at shutdown. Its

@@ -447,8 +447,11 @@ every group in `ALLOWED_IDS`.
   to eight in the morning, on the bot's clock.
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.
 
-It has no switch of its own: it is on wherever the [group log](#group-log) is, and
-`GROUP_LOG_ENABLED=false` turns it off with it.
+| Variable             | Default | Description                                |
+|----------------------|---------|--------------------------------------------|
+| `INITIATIVE_ENABLED` | `true`  | `false` keeps Vusan quiet until spoken to. |
+
+It needs the [group log](#group-log); with `GROUP_LOG_ENABLED=false` it stays off.
 
 ## Rights in a group
 
