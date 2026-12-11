@@ -1,8 +1,10 @@
 package com.helltar.vusan.tools.sandbox
 
 import com.helltar.vusan.common.asFileSize
+import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.agent.ShelfSandbox
 import com.helltar.vusan.common.rethrowIfCancellation
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.reified.regolith.protocol.EntryType
 import io.reified.regolith.protocol.ErrorCodes
@@ -287,12 +289,20 @@ class SandboxClient(
             block()
         } catch (e: RegolithException) {
             error(e.explain())
-        } catch (_: RegolithConnectionException) {
+        } catch (e: RegolithConnectionException) {
+            // the model is told only that the server is away; which way it was away is for the operator
+            log.warn {
+                "no answer from the sandbox server: " +
+                    "cause=[${e.cause.toString().collapseWhitespaceAndCap(CAUSE_LOG_MAX_CHARS)}]"
+            }
             error(UNAVAILABLE)
         }
 
     private companion object {
+        val log = KotlinLogging.logger {}
+
         const val OUTPUT_CHARS = 16 * 1024
+        const val CAUSE_LOG_MAX_CHARS = 300
         const val FIRST_WAIT_SECONDS = 10
         const val UNAVAILABLE = "The sandbox is temporarily unavailable. Tell the user; do not retry immediately."
 
