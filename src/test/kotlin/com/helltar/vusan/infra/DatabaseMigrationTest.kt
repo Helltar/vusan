@@ -9,6 +9,7 @@ import com.helltar.vusan.request.testUser
 import com.helltar.vusan.tasks.NewScheduledTask
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.TasksRepository
+import java.security.MessageDigest
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.time.Instant
@@ -76,6 +77,35 @@ class DatabaseMigrationTest {
         assertContains(failure.message.orEmpty(), "by hand")
         assertEquals(Schema.oldestStepped - 1, userVersion(dbPath))
         assertEquals(before, shape(dbPath))
+    }
+
+    // a deployed database has already run a released step, so a statement that drifts into a later step runs
+    // there a second time, and one edited in place never runs at all. moving every step in order ends in the
+    // same shape either way, which is why only the text itself can be held to
+    @Test
+    fun `a released step is the text it was released as`() {
+        val released =
+            mapOf(
+                5 to "e07bdf5cf24efbf6736061b22d2c42f852d285d3a483086d36b6c5bb08173855",
+                6 to "d27f3ada0a2211906cf7941c047fb0b7003d65128f593ccb57931235a200f164",
+                7 to "53aaf34146cb4196575bf60ea0928eb35947234ef5362dea301cd1c16ff23c95",
+                8 to "378ba9713d5704e9b93731a03b7a50c887280468786262c6c805bb2914198235",
+                9 to "786364a2a0a64adff182f7234e93a7180b78505ce13e0e78d1e6404fe53d931e",
+                10 to "695e418380b9735f4f043b4f8be271b9db8b53a8e70badfdc5be147895efe42d",
+                11 to "642d4bcce8a55b655e002e1ed85452a1afbba07ee168c3b5de6e2ca7b2d584e4",
+                12 to "b600d0b21a333ff40c636b8dcfbe992a81c4a606c0e75fc3fafbf288c9901ce9",
+                13 to "55f27e910c941b3ae659084238b4e0cf6f44da28319aefbb9d47c63cd36cafc2",
+                14 to "552310b0fe515e21f8d017194ea350b03b05f0fc8d263530acd6411d3c4d8ef1",
+            )
+
+        assertEquals(released.keys, Schema.steps.keys, "a new step is pinned here by the change that ships it")
+
+        released.forEach { (version, digest) ->
+            val text = Schema.steps.getValue(version).joinToString("\n")
+            val actual = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+            assertEquals(digest, actual, "step $version is not the text it was released as")
+        }
     }
 
     @Test

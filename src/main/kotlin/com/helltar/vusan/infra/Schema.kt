@@ -195,11 +195,6 @@ internal object Schema {
                 "ALTER TABLE scheduled_tasks_new RENAME TO scheduled_tasks",
                 "CREATE INDEX scheduled_tasks_user_id ON scheduled_tasks (user_id)",
                 "CREATE INDEX scheduled_tasks_paused_next_fire_at ON scheduled_tasks (paused, next_fire_at)",
-            ),
-            14 to listOf(
-                "CREATE TABLE own_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id BIGINT NOT NULL, " +
-                        "written_at TEXT NOT NULL, content TEXT NOT NULL)",
-                "CREATE INDEX own_journal_chat_id_written_at ON own_journal (chat_id, written_at)",
                 "CREATE TABLE memories_new (id INTEGER PRIMARY KEY AUTOINCREMENT, scope VARCHAR(16) NOT NULL, owner_id BIGINT NOT NULL, " +
                         "content TEXT NOT NULL)",
                 "INSERT INTO memories_new (id, scope, owner_id, content) " +
@@ -211,6 +206,11 @@ internal object Schema {
                 "DROP TABLE memories",
                 "ALTER TABLE memories_new RENAME TO memories",
                 "CREATE INDEX memories_scope_owner_id ON memories (scope, owner_id)",
+            ),
+            14 to listOf(
+                "CREATE TABLE own_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id BIGINT NOT NULL, " +
+                        "written_at TEXT NOT NULL, content TEXT NOT NULL)",
+                "CREATE INDEX own_journal_chat_id_written_at ON own_journal (chat_id, written_at)",
             ),
         )
 
