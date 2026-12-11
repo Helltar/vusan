@@ -187,15 +187,18 @@ class YtDlpClient(
             return DownloadAttempt(YtDlpResult.Failure("yt-dlp finished but no output file at $outputFile"))
         }
 
-        val bytes = withContext(Dispatchers.IO) { Files.readAllBytes(outputFile) }
+        // sized where it lies: a file over the limit is turned away without being read into the heap first
+        val sizeBytes = withContext(Dispatchers.IO) { Files.size(outputFile) }
 
-        if (bytes.size > maxFileSizeMb * 1024 * 1024) {
+        if (sizeBytes > maxFileSizeMb.toLong() * 1024 * 1024) {
             log.warn {
-                "yt-dlp download exceeds the upload limit url=[$url] bytes=${bytes.size} maxFileSizeMb=$maxFileSizeMb"
+                "yt-dlp download exceeds the upload limit url=[$url] bytes=$sizeBytes maxFileSizeMb=$maxFileSizeMb"
             }
 
-            return DownloadAttempt(YtDlpResult.TooLarge(sizeBytes = bytes.size.toLong()))
+            return DownloadAttempt(YtDlpResult.TooLarge(sizeBytes = sizeBytes))
         }
+
+        val bytes = withContext(Dispatchers.IO) { Files.readAllBytes(outputFile) }
 
         return DownloadAttempt(YtDlpResult.Success(buildPayload(bytes, info)))
     }
