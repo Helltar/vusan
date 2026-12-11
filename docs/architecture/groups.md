@@ -73,7 +73,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   free set on one numbered line), `say` (one short plain-text line, optionally a reply to a numbered line) or `sticker`
   (one entry of the chat's `<sticker_catalog>`, the shortlist a turn is shown, optionally under a numbered line; an id
   the catalog cannot resolve sends nothing) — and anything unreadable, failed or slower than ninety seconds is silence.
-  What it writes is bounded per chat per day (four lines, a sticker being one, twenty reactions) and its own lines are at least ninety minutes apart, so a lively hour
+  What it writes is bounded per chat per day (three lines, a sticker being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. The line goes out
   through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a reply to
   it starts an ordinary turn with that line as `<reply_context>`. A loss of posting rights or an unreachable send

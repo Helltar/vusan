@@ -366,7 +366,7 @@ class Initiative(
         // the chat model answers this, reasoning included, and nothing waits on it
         val MIND_TIMEOUT = 90.seconds
 
-        const val MAX_REACTIONS_PER_DAY = 20
+        const val MAX_REACTIONS_PER_DAY = 15
         const val MAX_SAY_CHARS = 500
         const val MAX_LOGGED_TEXT_CHARS = 200
 

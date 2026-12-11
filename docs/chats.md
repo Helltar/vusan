@@ -122,7 +122,7 @@ member of the chat, not a notification.
   line. Not while it is answering someone there, and not within five minutes of its own last line.
 - **What it may do** — nothing, one reaction, one short message — a joke on what was just said, an
   opinion, a question about someone who has gone quiet — or one sticker from the chat's catalog.
-- **How often** — at most four lines a day per chat, at least ninety minutes apart, and twenty
+- **How often** — at most three lines a day per chat, at least ninety minutes apart, and fifteen
   reactions; no looks from one to eight in the morning.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
 - **Removal from a group** — initiative stops when Vusan loses posting access and becomes available

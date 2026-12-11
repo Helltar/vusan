@@ -442,7 +442,7 @@ every group in `ALLOWED_IDS`.
 
 - **What is sent** — up to sixty lines from the chat's last six hours go to the chat model, with
   nobody having asked, every fifteen to forty-five minutes while people write.
-- **How much it writes** — at most four lines a day per chat, and twenty reactions; nothing from one
+- **How much it writes** — at most three lines a day per chat, and fifteen reactions; nothing from one
   to eight in the morning, on the bot's clock.
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.
 

@@ -27,7 +27,7 @@ data class InitiativeConfig(
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 30
-        const val DEFAULT_MAX_MESSAGES_PER_DAY = 4
+        const val DEFAULT_MAX_MESSAGES_PER_DAY = 3
 
         // a look is a model call over the recent lines; the floor keeps a typo from making the bot join every
         // exchange.
