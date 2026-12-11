@@ -5,12 +5,15 @@ import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.OwnJournalTable
 import com.helltar.vusan.request.ChatRef
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
@@ -37,11 +40,15 @@ class OwnJournal(
         }
     }
 
-    /** The newest [limit] entries of [chat], oldest first. */
+    /**
+     * The newest [limit] entries of [chat] that are not past [SHOWN_FOR], oldest first. An entry is written by
+     * a turn that read pages and the chat, so it may carry what one of them planted; it is shown defused, and
+     * it stops being shown on its own instead of waiting for newer entries to push it out.
+     */
     suspend fun recent(chat: ChatRef, limit: Int = SHOWN_ENTRIES): List<JournalEntry> = dbRead {
         OwnJournalTable
             .selectAll()
-            .where { OwnJournalTable.chatId eq chat.id }
+            .where { (OwnJournalTable.chatId eq chat.id) and (OwnJournalTable.writtenAt greaterEq clock().minus(SHOWN_FOR)) }
             .orderBy(OwnJournalTable.writtenAt to SortOrder.DESC, OwnJournalTable.id to SortOrder.DESC)
             .limit(limit)
             .map { JournalEntry(it[OwnJournalTable.writtenAt], it[OwnJournalTable.content]) }
@@ -58,6 +65,8 @@ class OwnJournal(
 
         // every look and every group turn carries the block, so it is the last few entries and no more
         const val SHOWN_ENTRIES = 3
+
+        val SHOWN_FOR: Duration = Duration.ofDays(7)
     }
 }
 
