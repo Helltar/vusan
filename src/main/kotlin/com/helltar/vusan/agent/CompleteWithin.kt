@@ -10,11 +10,16 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val log = KotlinLogging.logger("CompleteWithin")
 
+// a rewrite sheds about a tenth of the text whatever length it is asked for, and naming the share to drop
+// changed nothing when measured, so one round does not always get under the limit
+private const val MAX_REWRITES = 2
+
 /**
  * Completes [request] with a text of at most [maxChars], for text the bot keeps and rereads. An over-long
  * answer is handed back to be rewritten in [askedChars] rather than cut, since a cut silently drops the end
- * mid-sentence. Only a rewrite still over [maxChars] is cut, with a warning, and an empty rewrite falls back
- * to the first answer, cut. Returns the last reply, its text replaced only when cut.
+ * mid-sentence, and a rewrite still too long is handed back once more. Only the last rewrite still over
+ * [maxChars] is cut, with a warning, and an empty rewrite leaves the answer before it to be cut. Returns the
+ * last reply, its text replaced only when cut.
  */
 internal suspend fun LlmClient.completeWithin(
     model: LlmModel,
@@ -23,28 +28,34 @@ internal suspend fun LlmClient.completeWithin(
     maxChars: Int,
     what: String,
 ): Reply {
-    val first = complete(model, request)
-    val firstLength = first.message.text.trim().length
+    var reply = complete(model, request)
+    var kept = reply.message.text.trim()
 
-    if (firstLength <= maxChars) return first
+    if (kept.length <= maxChars) return reply
 
-    val rewrite =
-        complete(
-            model,
-            request.copy(messages = request.messages + first.message + Message.User(rewriteRequest(firstLength, askedChars))),
-        )
-    val rewritten = rewrite.message.text.trim()
+    var messages = request.messages
+    val lengths = mutableListOf(kept.length)
 
-    if (rewritten.isNotEmpty() && rewritten.length <= maxChars) {
-        log.info { "$what written again shorter: chars=[$firstLength] then [${rewritten.length}] max=[$maxChars]" }
+    for (_ in 1..MAX_REWRITES) {
+        messages = messages + reply.message + Message.User(rewriteRequest(kept.length, askedChars))
+        reply = complete(model, request.copy(messages = messages))
+        val rewritten = reply.message.text.trim()
 
-        return rewrite
+        if (rewritten.isEmpty()) break
+
+        kept = rewritten
+        lengths += kept.length
+
+        if (kept.length <= maxChars) {
+            log.info { "$what written again shorter: chars=$lengths max=[$maxChars]" }
+
+            return reply
+        }
     }
 
-    log.warn { "$what still over the limit when written again, cut: chars=[$firstLength] then [${rewritten.length}] max=[$maxChars]" }
+    log.warn { "$what still over the limit when written again, cut: chars=$lengths max=[$maxChars]" }
 
-    return rewritten.ifEmpty { first.message.text.trim() }
-        .let { rewrite.copy(message = Message.Assistant(it.limitTo(maxChars))) }
+    return reply.copy(message = Message.Assistant(kept.limitTo(maxChars)))
 }
 
 private fun rewriteRequest(length: Int, askedChars: Int): String =

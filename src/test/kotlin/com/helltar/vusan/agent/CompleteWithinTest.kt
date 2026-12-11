@@ -42,15 +42,30 @@ class CompleteWithinTest {
         assertContains(ask, "at most 8 characters")
     }
 
+    // a model asked for a length lands above it more often than on it, so one rewrite is not the last word
     @Test
-    fun `a rewrite still over the limit is cut, and only then`() = runBlocking {
-        val client = ScriptedLlmClient(textReply("c".repeat(15)), textReply("d".repeat(12)))
+    fun `a rewrite still over the limit is handed back once more`() = runBlocking {
+        val client = ScriptedLlmClient(textReply("c".repeat(15)), textReply("d".repeat(12)), textReply("fits"))
 
         val reply = client.completeWithin(model, request, askedChars = 8, maxChars = 10, what = "test")
 
-        assertEquals(2, client.requests.size)
+        assertEquals("fits", reply.message.text)
+        val second = client.requests[2].messages
+        assertEquals("d".repeat(12), assertIs<Message.Assistant>(second[4]).text)
+        val ask = assertIs<Message.User>(second[5]).text
+        assertContains(ask, "12 characters")
+        assertContains(ask, "at most 8 characters")
+    }
+
+    @Test
+    fun `the second rewrite still over the limit is cut, and only then`() = runBlocking {
+        val client = ScriptedLlmClient(textReply("c".repeat(15)), textReply("d".repeat(12)), textReply("f".repeat(11)))
+
+        val reply = client.completeWithin(model, request, askedChars = 8, maxChars = 10, what = "test")
+
+        assertEquals(3, client.requests.size)
         assertEquals(10, reply.message.text.length)
-        assertContains(reply.message.text, "ddd")
+        assertContains(reply.message.text, "fff")
     }
 
     @Test
@@ -59,6 +74,7 @@ class CompleteWithinTest {
 
         val reply = client.completeWithin(model, request, askedChars = 8, maxChars = 10, what = "test")
 
+        assertEquals(2, client.requests.size)
         assertEquals(10, reply.message.text.length)
         assertContains(reply.message.text, "eee")
     }
