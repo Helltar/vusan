@@ -91,6 +91,32 @@ class InitiativeMindTest {
     }
 
     @Test
+    fun `a quiet look is told what is open to it, and a look how many turns of its own it had`() {
+        val now = ZonedDateTime.parse("2026-03-02T15:00:00Z")
+        val quiet =
+            initiativeState(
+                InitiativeInput(
+                    now, emptyList(), saidToday = 1, maySpeak = false, mayAct = true,
+                    ownTurnsToday = 0, quietSince = ZonedDateTime.parse("2026-03-02T11:40:00Z"),
+                ),
+            )
+        val after =
+            initiativeState(
+                InitiativeInput(
+                    now, emptyList(), saidToday = 1, maySpeak = true, mayAct = true,
+                    ownTurnsToday = 1, lastOwnTurnAt = ZonedDateTime.parse("2026-03-02T12:05:00Z"),
+                ),
+            )
+        val withoutTurns = initiativeState(InitiativeInput(now, emptyList(), saidToday = 0, maySpeak = true))
+
+        assertTrue("quiet since 11:40: only `act` and `silent` are open" in quiet, quiet)
+        assertFalse("only `silent` and `react`" in quiet, quiet)
+        assertTrue("Turns of your own today: 0." in quiet, quiet)
+        assertTrue("Turns of your own today: 1, the last at 12:05." in after, after)
+        assertFalse("Turns of your own" in withoutTurns, withoutTurns)
+    }
+
+    @Test
     fun `a decision wrapped in a code fence or in prose is still read`() {
         val answer = """
             Here you go:

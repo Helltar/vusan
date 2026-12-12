@@ -61,9 +61,15 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   bot's own in the last five minutes, since either way the conversation already has it — a request a turn is still
   answering reads to a look as one nobody answered, and a line of its own would land beside the answer; and
   something left of the day's budget. A look a gate turned away cost no model call, so it is tried again five to ten
-  minutes later rather than after a whole pause. A look that passes sends `InitiativeMind` up to sixty lines of the last six
+  minutes later rather than after a whole pause. Where own turns run, a chat people wrote in during the last day
+  that nobody has written in for two hours gets a quiet look too, its gates of its own: no turn of its own there
+  yet today, the day's lines and gap still open, nobody being answered, and the newest line a person's — not one
+  who asked to be left alone, and not the bot's, so what an own turn posts stands unanswered at most once in a
+  row, however dead the chat. Such a look comes at most every three hours, is told since when the chat has been
+  quiet, and has only `silent` and `act` open; whatever else it answers is dropped. Its gates are rechecked every
+  ten minutes without a log line. A look that passes sends `InitiativeMind` up to sixty lines of the last six
   hours, the diary block, the chat's sticker shortlist while a line of its own is still open today, how much it has
-  already said today, and — from `GroupLogRepository.authorActivity` — the people who used to write here and have not
+  already said today and how many turns of its own it took, and — from `GroupLogRepository.authorActivity` — the people who used to write here and have not
   for three days. With them go up to three photos, the newest among the numbered lines, fetched through `LoggedFiles`
   and sent as pictures under their line numbers, unless the model answering reads none; a photo too large or one that
   cannot be fetched is left out, and nothing read from one is kept. A line is labeled as a turn's transcript labels it

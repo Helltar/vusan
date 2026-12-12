@@ -71,8 +71,9 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   part in. `GroupLogReader` answers a window from it under a character budget, giving each closed day as its diary
   entry when the window is too wide to quote — through the `RememberedDays` port, so it never names `agent/presence/`. `agent/presence/` is what the bot does in a
   group with nobody asking: `Diary` writes an entry about each closed day, and `Initiative` looks over a chat people are
-  writing in and now and then reacts or says something. Neither is a turn — no history, no tools, one model call each —
-  and both are off unless switched on; see [Background and side flows](groups.md). `LeaveAloneRepository`
+  writing in, or one gone quiet today, and now and then reacts, says something or starts a turn of its own
+  (`OwnTurns`). Neither the diary nor a look is a turn — no history, no tools, one model call each — and only a look's
+  `act` reaches the agent loop; see [Background and side flows](groups.md). `LeaveAloneRepository`
   beside them holds who asked not to be written to, which is what both, the ambient gate and the turn's context block
   keep to.
 - **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …).

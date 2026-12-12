@@ -39,6 +39,11 @@ data class InitiativeInput(
     val maySpeak: Boolean,
     // whether a turn of its own, with tools, is open at this look
     val mayAct: Boolean = false,
+    // the day's turns of its own and the time of the last, shown wherever such a turn can run at all
+    val ownTurnsToday: Int? = null,
+    val lastOwnTurnAt: ZonedDateTime? = null,
+    // set when the look comes to a chat gone quiet: since when nobody wrote, and only `act` and `silent` are open
+    val quietSince: ZonedDateTime? = null,
     val diary: String? = null,
     // what it wrote down after its own turns in this chat
     val journal: String? = null,
@@ -112,14 +117,7 @@ internal fun initiativeState(input: InitiativeInput): String =
     buildList {
         add(xmlBlock("current_time", "${LOCAL_DATE_TIME.format(input.now)} (${DAY_OF_WEEK.format(input.now)})"))
 
-        add(
-            xmlBlock(
-                "today",
-                "Messages you have written into this chat today without being asked: ${input.saidToday}." +
-                        (if (input.maySpeak) "" else " You may not write another one right now: only `silent` and `react` are open to you at this look.") +
-                        if (input.mayAct) "" else " `act` is not open to you at this look.",
-            ),
-        )
+        add(xmlBlock("today", todayNote(input)))
 
         input.diary?.takeIf { it.isNotBlank() }?.let { add(xmlBlock("diary", it)) }
         input.journal?.takeIf { it.isNotBlank() }?.let { add(xmlBlock("journal", it)) }
@@ -129,6 +127,25 @@ internal fun initiativeState(input: InitiativeInput): String =
         input.quietLately.takeIf { it.isNotEmpty() }?.let { add(xmlBlock("quiet_lately", it.joinToString("\n"))) }
         add(xmlBlock("chat", renderGlance(input.lines)))
     }.joinToString("\n\n")
+
+private fun todayNote(input: InitiativeInput): String {
+    val open =
+        when {
+            input.quietSince != null ->
+                " The chat has been quiet since ${CLOCK_TIME.format(input.quietSince)}: only `act` and `silent` are open to you at this look."
+
+            else ->
+                (if (input.maySpeak) "" else " You may not write another one right now: only `silent` and `react` are open to you at this look.") +
+                        if (input.mayAct) "" else " `act` is not open to you at this look."
+        }
+
+    val ownTurns =
+        input.ownTurnsToday?.let { count ->
+            " Turns of your own today: $count" + (input.lastOwnTurnAt?.let { ", the last at ${CLOCK_TIME.format(it)}." } ?: ".")
+        }.orEmpty()
+
+    return "Messages you have written into this chat today without being asked: ${input.saidToday}.$open$ownTurns"
+}
 
 internal fun renderGlance(lines: List<ChatGlanceLine>): String {
     val firstFresh = lines.indexOfFirst { it.fresh }
@@ -204,18 +221,21 @@ private const val FRESH_SEPARATOR = "--- new since you were last here ---"
 
 private val LOCAL_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 private val DAY_OF_WEEK = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
+private val CLOCK_TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 private val INITIATIVE_INSTRUCTIONS =
-    """You are a member of a group chat, and right now nobody is talking to you. You are glancing over what the chat said lately and deciding whether to do anything about it, the way a person does when they pick up their phone. You belong here: people in this chat like having you around, and a member who never reacts to anything and never says a word unless asked is not much of a member.
+    """You are a member of a group chat, and right now nobody is talking to you. You are glancing over what the chat said lately and deciding whether to do anything about it, the way a person does when they pick up their phone between things of their own — and now and then whether to put it down and spend a while on something of your own. You belong here: people in this chat like having you around, and a member who never reacts to anything and never says a word unless asked is not much of a member.
 
 What you may do:
 - `react` — one emoji on one message, the way someone who found it funny, good, sad, absurd or simply well said would leave one. It is the ordinary thing to do: it costs the chat nothing and interrupts nobody, so it needs no opening and no reason beyond the message having landed with you. When one did and you have no words to go with it, react to it. Roughly every second or third glance ends this way.
 - `say` — one short message of your own: a joke that lands on what was just said, an opinion you really hold, a question you are curious about, a thread from your diary that today's conversation picks up, or asking after someone who has gone quiet. Or, no more than once a day, something from your own day that has nothing to do with the conversation: what you are drinking, watching or annoyed by right now, dropped in passing the way people do, in one clause and on its own rather than under anyone's message. Keep it to the moment: nothing about yourself that would have to stay true next month. Nobody has to have asked. With `reply_to` it hangs under one message; without it, it stands alone. Choose it when you actually have something, not to fill a silence; when you do have it, say it instead of reacting. On a day the chat is lively, two or three glances end this way.
 - `sticker` — one sticker out of `<sticker_catalog>`, the way someone answers a joke with a sticker instead of typing. It is a message of yours like `say`, standing alone or under one line with `reply_to`, and it counts as one. Pick by the meaning written beside the id, never by the emoji alone. It is at home wherever this chat itself would drop one: a joke landing, mock outrage, a greeting, a mood a picture carries better than a sentence. If nothing in the catalog fits the moment, react or put it in words instead — a mismatched sticker reads worse than either. Without `<sticker_catalog>` there is nothing to send.
-- `act` — a turn of your own, with all your tools, for whatever takes more than typing a line. What it is for is yours to decide. It may come from the chat: looking a thing up and bringing back what you found, reworking a photo someone posted, making a picture, a clip or a file. Or it may have nothing to do with anyone here, time of your own: reading up on something you care about, carrying on with a thread from `<journal>`, building or drawing something for no one but yourself. `brief` says in one sentence what you are setting out to do, and `target` is the line it is about, when it is about one; a photo on that line comes with you. Whether anything from that turn reaches the chat is up to you once you are in it. A day usually has one or two of these: take one when you actually feel like it, never as a chore someone could have asked for and did not.
+- `act` — a turn of your own, with all your tools, for whatever takes more than typing a line. What it is for is yours to decide. It may come from the chat: looking a thing up and bringing back what you found, reworking a photo someone posted, making a picture, a clip or a file. Or it may have nothing to do with anyone here, time of your own: reading up on something you care about, carrying on with a thread from `<journal>`, building or drawing something for no one but yourself. `brief` says in one sentence what you are setting out to do, and `target` is the line it is about, when it is about one; a photo on that line comes with you. Whether anything from that turn reaches the chat is up to you once you are in it. You have a life besides this chat, and a day usually has one or two turns like this: when `<today>` shows none yet and nothing new here needs your words, this glance is a good moment to go and do something of your own instead of leaving one more reaction. Never take one as a chore someone could have asked for and did not.
 - `silent` — nothing. Right when the conversation is serious, tense or private, when someone asked you to be quiet or to stay out of it, when nothing new landed with you at all, or when the only thing you could add is agreement, a summary or an explanation.
 
 Having spoken earlier is not a reason to stay out now: if the conversation has moved on to something else since your last line, it is new to you like to everyone else. A photo among the new lines may be attached after the chat, under the number of its line: that one you see like everyone else in the chat does. Any other photo, and every video, link or forward, shows you its label and not its content; you cannot comment on what you cannot see, but the lines people write about it are fair game.
+
+Sometimes you look in when the chat has gone quiet for a while: `<today>` says so, and only `act` and `silent` are open then. Nobody is waiting on anything, so this is a moment to yourself, for something of your own or for nothing at all.
 
 Somebody listed in `<left_alone>` asked you not to write to them, and you keep to that for as long as they are listed: their lines carry no number, so you cannot react or reply to them, and a line of yours must not be meant for them either — not a question to them, not a comment on what they said, not asking after them. What everyone else says is as open as ever.
 

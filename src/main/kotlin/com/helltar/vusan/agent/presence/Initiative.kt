@@ -58,6 +58,11 @@ interface StickerShortlist {
  * new and the bot is not already in the conversation. A look sends the group's recent lines to the model
  * unasked, which is why it is limited to chats [isAllowed] still admits.
  *
+ * Where a turn of its own can run, a chat people wrote in today that has since gone quiet gets a quiet look
+ * too, with only `act` and `silent` open: time of its own while nobody is around. Only while it has had no
+ * such turn there today, and only when the newest line is a person's, so whatever it shows from that turn
+ * stands unanswered at most once in a row, however dead the chat.
+ *
  * It can only add something: a failure, timeout or unreadable answer is silence, and the daily output is
  * bounded whatever the model wants. A person who asked to be left alone is out of reach by code: their lines
  * carry no number, count as nothing new, and the look is told so, since its own line must not be meant for
@@ -92,7 +97,10 @@ class Initiative(
         var day: LocalDate? = null
         var said = 0
         var reacted = 0
+        var ownTurns = 0
         var lastSaidAt: Instant? = null
+        var lastOwnTurnAt: Instant? = null
+        var nextQuietLookAt: Instant = nextLookAt
 
         fun startDay(today: LocalDate) {
             if (day == today) return
@@ -100,6 +108,7 @@ class Initiative(
             day = today
             said = 0
             reacted = 0
+            ownTurns = 0
         }
     }
 
@@ -133,14 +142,18 @@ class Initiative(
 
         if (now.atZone(zone).hour in config.quietHours) return
 
-        groupLog.activeChats(now - ACTIVE_WITHIN, now)
+        val active = groupLog.activeChats(now - ACTIVE_WITHIN, now).toSet()
+        // a chat that went quiet today is a moment of its own, and only a turn of its own is open there
+        val alive = if (ownTurn != null) groupLog.activeChats(now - ALIVE_WITHIN, now) else emptyList()
+
+        (active + alive)
             .filter(isAllowed)
             .forEach { chat ->
                 val posting = chatPosting[chat]
                 if (posting?.canPost == false || (chat in unreachable && unreachable[chat] === posting)) return@forEach
 
                 unreachable.remove(chat)
-                runCatching { glanceAt(chat, now, posting) }
+                runCatching { if (chat in active) glanceAt(chat, now, posting) else quietLookAt(chat, now, posting) }
                     .onFailure {
                         it.rethrowIfCancellation()
                         log.warn(it) { "initiative look failed: chat=[$chat]" }
@@ -148,9 +161,12 @@ class Initiative(
             }
     }
 
+    // a new chat waits out a pause too, so a restart never has the bot speak up everywhere at once
+    private fun stateOf(chat: ChatRef, now: Instant): ChatState =
+        states.getOrPut(chat) { ChatState(lastLookAt = startedAt, nextLookAt = now + nextPause()) }
+
     private suspend fun glanceAt(chat: ChatRef, now: Instant, posting: ChatPosting.Change?) {
-        // a new chat waits out a pause too, so a restart never has the bot speak up everywhere at once
-        val state = states.getOrPut(chat) { ChatState(lastLookAt = startedAt, nextLookAt = now + nextPause()) }
+        val state = stateOf(chat, now)
 
         if (now < state.nextLookAt) return
 
@@ -211,6 +227,8 @@ class Initiative(
                 saidToday = state.said,
                 maySpeak = maySpeak,
                 mayAct = mayAct,
+                ownTurnsToday = state.ownTurns.takeIf { ownTurn != null },
+                lastOwnTurnAt = state.lastOwnTurnAt?.let { ZonedDateTime.ofInstant(it, zone) },
                 diary = diary?.invoke(chat),
                 journal = journal?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
@@ -230,6 +248,77 @@ class Initiative(
             "initiative look: chat=[$chat] fresh=[$fresh] photos=[${input.photos.size}] said=[${state.said}/${config.maxMessagesPerDay}] " +
                     "reacted=[${state.reacted}/$MAX_REACTIONS_PER_DAY] $outcome " +
                     "ms=[${started.elapsedNow().inWholeMilliseconds}]" +
+                    decision?.why?.let { " why=[$it]" }.orEmpty()
+        }
+    }
+
+    /**
+     * A look at a chat people wrote in today that has gone quiet since: only `act` and `silent` are open. Gates
+     * that hold for the rest of the day or until somebody writes are only rechecked now and then, without a log
+     * line, since a quiet chat would otherwise log a skip every few minutes all day.
+     */
+    private suspend fun quietLookAt(chat: ChatRef, now: Instant, posting: ChatPosting.Change?) {
+        if (ownTurn == null) return
+
+        val state = stateOf(chat, now)
+
+        if (now < state.nextQuietLookAt) return
+
+        state.nextQuietLookAt = now + QUIET_RECHECK
+        state.startDay(LocalDate.ofInstant(now, zone))
+
+        val maySpeak =
+            state.said < config.maxMessagesPerDay &&
+                    state.lastSaidAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_LINES) } != false
+
+        if (state.ownTurns > 0 || !maySpeak || isAnswering(chat)) return
+
+        val leftAlone = leaveAlone?.activeInChat(chat, now).orEmpty()
+        // its own line standing last means nobody answered what it showed: a dead chat gets nothing more
+        // from it until someone writes. a left-alone person writing last is no opening either
+        val newest = groupLog.recent(chat, 1, since = now - ALIVE_WITHIN).lastOrNull() ?: return
+        if (!newest.isFromPerson || newest.senderId in leftAlone || newest.sentAt.isAfter(now - QUIET_FOR)) return
+
+        val entries = groupLog.recent(chat, CONTEXT_LINES, since = now - CONTEXT_MAX_AGE)
+        val seenUntil =
+            entries.filterNot { it.isFromPerson }.maxOfOrNull { it.sentAt }
+                ?.takeIf { it.isAfter(state.lastLookAt) }
+                ?: state.lastLookAt
+        val glance = Glance(entries, seenUntil, zone, leftAlone.keys)
+
+        state.lastLookAt = now
+        state.nextQuietLookAt = now + QUIET_LOOK_EVERY
+
+        val input =
+            InitiativeInput(
+                now = ZonedDateTime.ofInstant(now, zone),
+                lines = glance.lines,
+                saidToday = state.said,
+                maySpeak = false,
+                mayAct = true,
+                ownTurnsToday = state.ownTurns,
+                lastOwnTurnAt = state.lastOwnTurnAt?.let { ZonedDateTime.ofInstant(it, zone) },
+                quietSince = ZonedDateTime.ofInstant(newest.sentAt, zone),
+                diary = diary?.invoke(chat),
+                journal = journal?.invoke(chat),
+                leftAlone = leftAloneLines(entries, leftAlone),
+            )
+
+        val started = TimeSource.Monotonic.markNow()
+        val decision = decide(chat, input)
+        if (chatPosting[chat] !== posting) return
+
+        val outcome =
+            when (decision) {
+                null -> "action=[none] result=[no readable decision]"
+                is InitiativeDecision.Silent -> "action=[silent]"
+                is InitiativeDecision.Act -> ownTurn(chat, state, glance, decision, mayAct = true, input.leftAlone)
+                else -> "action=[${decision::class.simpleName?.lowercase()}] result=[not open]"
+            }
+
+        log.info {
+            "initiative look: chat=[$chat] look=[quiet] quietSince=[${CLOCK_TIME.format(input.quietSince)}] " +
+                    "said=[${state.said}/${config.maxMessagesPerDay}] $outcome ms=[${started.elapsedNow().inWholeMilliseconds}]" +
                     decision?.why?.let { " why=[$it]" }.orEmpty()
         }
     }
@@ -336,6 +425,8 @@ class Initiative(
 
         state.said++
         state.lastSaidAt = clock()
+        state.ownTurns++
+        state.lastOwnTurnAt = state.lastSaidAt
 
         val posted = run(chat, OwnAct(brief, anchor, listOfNotNull(decision.target?.let { photoFileOf(glance, it) }), leftAlone))
 
@@ -413,6 +504,13 @@ class Initiative(
         const val MIN_FRESH_MESSAGES = 3
         val OWN_LINE_COOLDOWN = 5.minutes
 
+        // a quiet look comes to a chat people wrote in within the last day and nobody for the last two hours,
+        // at most every three hours; a gate that turned one away is checked again ten minutes later
+        val ALIVE_WITHIN = 24.hours
+        val QUIET_FOR = 2.hours
+        val QUIET_LOOK_EVERY = 3.hours
+        val QUIET_RECHECK = 10.minutes
+
         // a skipped look retries after this to twice this
         val RETRY_AFTER_SKIP = 5.minutes
 
@@ -450,6 +548,7 @@ class Initiative(
         const val MAX_QUIET_PEOPLE = 5
 
         val LEFT_ALONE_END: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+        val CLOCK_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
         val log = KotlinLogging.logger {}
     }

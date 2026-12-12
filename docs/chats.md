@@ -120,6 +120,10 @@ member of the chat, not a notification.
 - **When it looks** — at a chat someone wrote in during the last fifteen minutes, after a random
   pause of fifteen to forty-five minutes, with at least three new messages since its last look or
   line. Not while it is answering someone there, and not within five minutes of its own last line.
+  And at a chat people wrote in during the last day that has been quiet for two hours, at most
+  every three hours, only for a turn of its own: never twice a day, and never while its own
+  message is the newest there, so a dead chat gets at most one message of its own nobody
+  answered.
 - **What it may do** — nothing, one reaction, one short message — a joke on what was just said, an
   opinion, a question about someone who has gone quiet, once a day something from its own day — one
   sticker from the chat's catalog, or a turn of its own, with its tools. That turn may be about

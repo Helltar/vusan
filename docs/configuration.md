@@ -443,6 +443,8 @@ every group in `ALLOWED_IDS`.
 - **What is sent** — up to sixty lines from the chat's last six hours go to the chat model, with
   nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
+  A chat that went quiet after people wrote in it that day is looked at too, for a turn of the
+  bot's own only, at most every three hours.
 - **What it may do with them** — a look may turn into a turn of the bot's own, with its tools: a
   search, a picture, a file, the sandbox. It may be about the chat or about nothing in it, and
   nobody asked for that turn either. It ends with an entry in a journal the bot keeps for itself,
