@@ -108,12 +108,20 @@ class InitiativeMindTest {
                 ),
             )
         val withoutTurns = initiativeState(InitiativeInput(now, emptyList(), saidToday = 0, maySpeak = true))
+        val sinceLastEvening =
+            initiativeState(
+                InitiativeInput(
+                    now, emptyList(), saidToday = 0, maySpeak = false, mayAct = true,
+                    ownTurnsToday = 0, quietSince = ZonedDateTime.parse("2026-03-01T20:53:00Z"),
+                ),
+            )
 
         assertTrue("quiet since 11:40: only `act` and `silent` are open" in quiet, quiet)
         assertFalse("only `silent` and `react`" in quiet, quiet)
         assertTrue("Turns of your own today: 0." in quiet, quiet)
         assertTrue("Turns of your own today: 1, the last at 12:05." in after, after)
         assertFalse("Turns of your own" in withoutTurns, withoutTurns)
+        assertTrue("quiet since yesterday at 20:53:" in sinceLastEvening, sinceLastEvening)
     }
 
     @Test

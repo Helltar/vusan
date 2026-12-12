@@ -317,7 +317,7 @@ class Initiative(
             }
 
         log.info {
-            "initiative look: chat=[$chat] look=[quiet] quietSince=[${CLOCK_TIME.format(input.quietSince)}] " +
+            "initiative look: chat=[$chat] look=[quiet] quietSince=[${LOGGED_TIME.format(input.quietSince)}] " +
                     "said=[${state.said}/${config.maxMessagesPerDay}] $outcome ms=[${started.elapsedNow().inWholeMilliseconds}]" +
                     decision?.why?.let { " why=[$it]" }.orEmpty()
         }
@@ -548,7 +548,7 @@ class Initiative(
         const val MAX_QUIET_PEOPLE = 5
 
         val LEFT_ALONE_END: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-        val CLOCK_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+        val LOGGED_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
         val log = KotlinLogging.logger {}
     }

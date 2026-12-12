@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
@@ -132,7 +133,7 @@ private fun todayNote(input: InitiativeInput): String {
     val open =
         when {
             input.quietSince != null ->
-                " The chat has been quiet since ${CLOCK_TIME.format(input.quietSince)}: only `act` and `silent` are open to you at this look."
+                " The chat has been quiet since ${sinceWhen(input.quietSince, input.now)}: only `act` and `silent` are open to you at this look."
 
             else ->
                 (if (input.maySpeak) "" else " You may not write another one right now: only `silent` and `react` are open to you at this look.") +
@@ -145,6 +146,17 @@ private fun todayNote(input: InitiativeInput): String {
         }.orEmpty()
 
     return "Messages you have written into this chat today without being asked: ${input.saidToday}.$open$ownTurns"
+}
+
+// a quiet spell may have begun last evening, and a bare clock time would read as this evening
+private fun sinceWhen(since: ZonedDateTime, now: ZonedDateTime): String {
+    val days = ChronoUnit.DAYS.between(since.toLocalDate(), now.toLocalDate())
+
+    return when (days) {
+        0L -> CLOCK_TIME.format(since)
+        1L -> "yesterday at ${CLOCK_TIME.format(since)}"
+        else -> LOCAL_DATE_TIME.format(since)
+    }
 }
 
 internal fun renderGlance(lines: List<ChatGlanceLine>): String {
