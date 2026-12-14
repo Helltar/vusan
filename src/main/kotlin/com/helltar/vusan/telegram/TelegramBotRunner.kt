@@ -169,6 +169,14 @@ internal class TelegramBotRunner(
                     .build()
             }
 
+        // what the last run received and never handled, queued before the first poll. telegram redelivers
+        // whatever the last run never confirmed, so the poll callback drops those ids: a button press, a
+        // widget vote or a poll answer has no per-message claim to stop it being handled twice.
+        val owed = spool.drain()
+        val replayed = owed.mapTo(HashSet()) { it.updateId }
+
+        owed.forEach { updates.trySend(it) }
+
         // the heartbeat hooks into the generator, which the session calls before every poll: the consumer is
         // skipped on an empty batch, so a quiet bot would look dead.
         // getMe has already proved the token, so a deleteWebhook failure here is telegram's and is waited
@@ -187,7 +195,7 @@ internal class TelegramBotRunner(
                         // this, so nothing else waits.
                         runBlocking { spool.record(batch) }
 
-                        batch.forEach { updates.trySend(it) }
+                        batch.forEach { if (it.updateId !in replayed) updates.trySend(it) }
                     }
                 }.onFailure { runCatching { longPolling.unregisterBot(botToken) } }.getOrThrow()
             }
@@ -198,11 +206,6 @@ internal class TelegramBotRunner(
             heartbeat.start()
 
             client.publishCommandMenu(sandbox, accessPolicy.owner?.id.takeIf { forgetMenu != null })
-
-            // what the last run received and never handled. it queues behind the first poll, which only
-            // affects answer order: a message seen on both paths is still claimed once, by
-            // `AnsweredMessages`.
-            spool.drain().forEach { updates.trySend(it) }
 
             try {
                 processUpdates(updates, profile)

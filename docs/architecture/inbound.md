@@ -38,11 +38,12 @@ turn starts from. Next: [running a turn](turn.md).
    Every polled batch is written to `pending_updates` (`telegram/UpdateSpool.kt`) before the poll callback returns, and
    the row is deleted the moment the dispatch loop picks the update up. The write blocks the session's poller thread on
    purpose: the session confirms updates to Telegram by asking for a higher offset on its *next* request, so returning
-   from the callback is what makes them unrecoverable. At startup `drain` replays what is left, oldest first, and drops
-   anything past `SPOOL_RETENTION` rather than answering a conversation that has moved on. The boundary is what was
-   never begun: a turn already running may have sent messages, spent tokens and written history, so it is dropped
-   instead of repeated. A replay racing Telegram's own redelivery of the same update is harmless — the row is written
-   with `ignore`, and `AnsweredMessages` claims the message once either way.
+   from the callback is what makes them unrecoverable. At startup, before the first poll, `drain` queues what is left,
+   oldest first, and drops anything past `SPOOL_RETENTION` rather than answering a conversation that has moved on. The
+   boundary is what was never begun: a turn already running may have sent messages, spent tokens and written history,
+   so it is dropped instead of repeated. Telegram redelivers what the last run never confirmed, so the poll callback
+   drops every update id the replay already queued — a button press, a widget vote or a poll answer has no
+   per-message claim to stop it being handled twice.
 
 2. **Filter** — the allowlist (`ALLOWED_IDS`, and the `OWNER_ID` it never needs to list) comes first, in `TelegramBotRunner.passesAllowlist`, on the polling loop
    itself: an update from a chat and user it does not name is dropped there, before the transcript, the sticker catalog,
