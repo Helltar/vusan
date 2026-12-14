@@ -44,10 +44,12 @@ LLM_API_KEY=AIzaSy-qwerty
   window comes from Google's list, so `LLM_CONTEXT_WINDOW_TOKENS` is only an override. The list says
   nothing about images; every Gemini and Gemma 4 model takes them, so the chat model is taken to see.
 - **`LLM_REASONING_EFFORT`** — `none`, `low`, `medium`, `high` or `xhigh`. A Gemini model cannot stop
-  thinking, so `none` asks for the least it does. Which levels a model takes is the model's, and Google's
-  model list names none of them: Gemini 4 Neon and Hydrogen take `low` to `xhigh`, Carbon `low` to
-  `high`, and none of the three takes `none`; Gemini 3.5 Flash-Lite takes `none` to `high`, Gemini 3.8
-  Flash `low` to `high`, Gemma 4 only `none` and `high`. A level the model refuses fails the first turn.
+  thinking, so `none` asks for Google's `minimal`, on the models that take it. Which levels a model
+  takes is the model's, and Google's model list names none of them: Gemini 4 Neon and Hydrogen take
+  `low` to `xhigh`, Carbon `low` to `high`, and none of the three takes `none`; Gemini 3.5 Flash-Lite
+  takes `none` to `high`, Gemini 3.8 Flash `low` to `high`, Gemma 4 only `none` and `high`. A level
+  the model refuses fails its first call: the first turn for the chat model, the first outage for a
+  fallback.
 - **Limits** — Vusan takes a spent rate or daily limit as the provider being out, answering on the
   [fallback](configuration.md#a-second-provider-behind-the-first) if there is one.
 

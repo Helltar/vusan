@@ -24,9 +24,10 @@ import kotlinx.serialization.json.putJsonArray
 import java.util.*
 
 /**
- * The efforts the Gemini API takes as `thinking_level`. `none` goes out as `minimal`, since a Gemini 3 model
- * cannot stop thinking altogether. Models differ: Flash-Lite takes `minimal` to `high`, Gemini 3.8 Flash no
- * `minimal`, Gemma 4 only `minimal` and `high`, and Gemini 4 Neon `low` to `xhigh` (measured 2026-12-14).
+ * The efforts the Gemini API takes as `thinking_level`. `none` goes out as `minimal`, since a Gemini model
+ * cannot stop thinking altogether. Models differ (measured 2026-12-14): Gemini 4 Neon and Hydrogen take `low`
+ * to `xhigh`, Carbon `low` to `high`, 3.5 Flash-Lite `minimal` to `high`, 3.8 Flash `low` to `high`, Gemma 4
+ * only `minimal` and `high`.
  */
 val GOOGLE_EFFORTS: Set<ReasoningEffort> =
     setOf(ReasoningEffort.NONE, ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH)

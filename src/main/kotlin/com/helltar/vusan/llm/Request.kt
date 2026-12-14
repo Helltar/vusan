@@ -4,7 +4,7 @@ import kotlinx.serialization.json.JsonObject
 
 /**
  * How hard a reasoning model thinks before answering, spelled as the APIs spell it. Models accept different
- * ranges (OpenAI `none` to `max`, Anthropic `low` to `max`, Google `none` to `high`) and answer the rest with
+ * ranges (OpenAI `none` to `max`, Anthropic `low` to `max`, Google `none` to `xhigh`) and answer the rest with
  * a 400, so the resolvers check what they can at startup.
  */
 enum class ReasoningEffort {

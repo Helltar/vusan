@@ -92,7 +92,7 @@ class GoogleClientTest {
         assertNull(body["generation_config"])
     }
 
-    // a gemini 3 model cannot stop thinking; `minimal` is its least
+    // a gemini model cannot stop thinking; `minimal` is the least the ones taking it think
     @Test
     fun `the effort, the ceiling and a forbidden call travel in the generation config`() = runBlocking {
         val options = RequestOptions(reasoningEffort = ReasoningEffort.NONE, maxOutputTokens = 40)
