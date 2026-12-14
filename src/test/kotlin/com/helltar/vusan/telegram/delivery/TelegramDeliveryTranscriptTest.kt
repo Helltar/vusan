@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.AgentResult
@@ -80,6 +81,25 @@ class TelegramDeliveryTranscriptTest {
 
         assertEquals(listOf("I will build the game", "here it is"), lines.map { it.text })
         assertEquals(listOf(77, 77), lines.map { it.replyToMessageId })
+    }
+
+    // a forum's transcript names the topic each line was said in; a bot line without one reads as General
+    @Test
+    fun `the bot's lines are recorded in the forum topic they were said in`() = runBlocking {
+        val groupLog = GroupLogRepository()
+        val delivery = TelegramDelivery(acceptingClient, groupLog = groupLog)
+        val inTopic = requestContext(chatId = CHAT_ID, userId = 2, messageId = 77, isPrivate = false)
+
+        delivery.recordPostedMidTurn(inTopic.copy(chat = inTopic.chat.copy(threadId = 5)), "I will look into it")
+        delivery.answer(
+            AgentResult(outputs = BotOutbox().apply { enqueueText("found it") }.pending, comment = null),
+            Destination(testChat(CHAT_ID), threadId = 5),
+            anchorMessageId = 77,
+            sender = 2,
+            messages = Messages.of(Language.ENGLISH),
+        )
+
+        assertEquals(listOf(5, 5), transcript(groupLog).map { it.threadId })
     }
 
     @Test

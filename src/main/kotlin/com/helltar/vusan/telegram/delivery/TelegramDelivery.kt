@@ -245,6 +245,7 @@ class TelegramDelivery(
 
         recordBotMessage(
             chatId = context.chatRef.id,
+            threadId = context.chat.threadId,
             routedToPrivate = false,
             senderPrivateChatId = null,
             text = text,
@@ -384,6 +385,7 @@ class TelegramDelivery(
                 ItemDeliveryOutcome.Ok, ItemDeliveryOutcome.ReplyMissing -> {
                     recordBotMessage(
                         chatId = deliveryTarget.chatId,
+                        threadId = deliveryTarget.chat.threadId,
                         routedToPrivate = routedToPrivate,
                         senderPrivateChatId = senderPrivateChatId,
                         text = caption ?: output.groupLogText(),
@@ -533,6 +535,7 @@ class TelegramDelivery(
     // is delivered either way.
     private suspend fun recordBotMessage(
         chatId: Long,
+        threadId: Int?,
         routedToPrivate: Boolean,
         senderPrivateChatId: Long?,
         text: String?,
@@ -554,7 +557,9 @@ class TelegramDelivery(
                     kind = GroupLogEntry.BOT_KIND,
                     sentAt = Instant.now(),
                     text = text?.collapseWhitespaceAndCap(MAX_BOT_TEXT_CHARS),
-                    descriptor = descriptor,
+                    // a document's descriptor is its file name, which the bot chose and nothing else caps
+                    descriptor = descriptor?.collapseWhitespaceAndCap(GroupLogEntry.MAX_DESCRIPTOR_CHARS),
+                    threadId = threadId,
                     // the anchor is how the recent-chat slice knows this exchange is already in that user's
                     // own history.
                     replyToMessageId = answering,
