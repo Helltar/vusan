@@ -62,6 +62,7 @@ class ChatSettingsTools(
         telegram.requireSenderHolds(context, ChatRight.CHANGE_INFO)
 
         telegram.api { executeAsync(SetChatTitle.builder().chatId(chatId).title(newTitle).build()) }
+        profiles.forget(chatId)
 
         "The group is now called \"$newTitle\"."
     }

@@ -1,6 +1,12 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.request.ChatCapabilities
+import org.telegram.telegrambots.meta.generics.TelegramClient
+import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChat
+import kotlinx.coroutines.runBlocking
+import java.util.concurrent.CompletableFuture
+import java.lang.reflect.Proxy
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -70,6 +76,39 @@ class ChatProfilesTest {
         val capabilities = capabilitiesOf(member(), chat(permissions = allowing(), slowModeDelay = 30))
 
         assertEquals(30, capabilities.slowModeSeconds)
+    }
+
+    // a blip must not stand for ten minutes: the next turn asks again, and only an answer is kept
+    @Test
+    fun `a lookup that failed is asked again, and one that answered is kept`() = runBlocking {
+        var getChatCalls = 0
+        var failing = true
+
+        val client =
+            Proxy.newProxyInstance(TelegramClient::class.java.classLoader, arrayOf(TelegramClient::class.java)) { _, method, args ->
+                check(method.name in FAKE_CLIENT_CALLS) { "unexpected client call: ${method.name}" }
+
+                val answer: CompletableFuture<Any> =
+                    when (args.single()) {
+                        is GetChat -> {
+                            getChatCalls++
+                            if (failing) CompletableFuture.failedFuture(IOException("timeout")) else CompletableFuture.completedFuture(chat(allowing()))
+                        }
+
+                        else -> CompletableFuture.completedFuture(member())
+                    }
+
+                answer.answering(method)
+            } as TelegramClient
+
+        val profiles = ChatProfiles(client, botId = 42L)
+
+        profiles.of(-100L)
+        failing = false
+        profiles.of(-100L)
+        profiles.of(-100L)
+
+        assertEquals(2, getChatCalls)
     }
 
     @Test

@@ -48,8 +48,9 @@ class ChatProfiles(
             ?.takeIf { Instant.now().toEpochMilli() - it.readAt.toEpochMilli() < ttl.inWholeMilliseconds }
             ?.let { return it.profile }
 
-        val profile = read(chatId)
-        cached[chatId] = Cached(profile, Instant.now())
+        val (profile, complete) = read(chatId)
+        // a lookup that failed stands in as unrestricted for this turn only; the next asks again
+        if (complete) cached[chatId] = Cached(profile, Instant.now())
 
         return profile
     }
@@ -59,7 +60,8 @@ class ChatProfiles(
         cached.remove(chatId)
     }
 
-    private suspend fun read(chatId: Long): ChatProfile {
+    // the profile, and whether both lookups answered
+    private suspend fun read(chatId: Long): Pair<ChatProfile, Boolean> {
         val chat = call(chatId, "getChat") { executeAsync(GetChat.builder().chatId(chatId).build()) }
 
         val membership =
@@ -67,12 +69,15 @@ class ChatProfiles(
                 executeAsync(GetChatMember.builder().chatId(chatId).userId(botId).build())
             }
 
-        return ChatProfile(
-            kind = chat?.let { chatKindOf(it.type, it.isForum) },
-            title = chat?.title,
-            description = chat?.description,
-            capabilities = capabilitiesOf(membership, chat),
-        )
+        val profile =
+            ChatProfile(
+                kind = chat?.let { chatKindOf(it.type, it.isForum) },
+                title = chat?.title,
+                description = chat?.description,
+                capabilities = capabilitiesOf(membership, chat),
+            )
+
+        return profile to (chat != null && membership != null)
     }
 
     // a failed lookup leaves the chat looking unrestricted on purpose: guessing "forbidden" from a blip would
