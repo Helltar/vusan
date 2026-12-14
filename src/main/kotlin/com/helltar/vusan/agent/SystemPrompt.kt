@@ -203,15 +203,17 @@ internal fun systemPromptFor(
                         runtimeSection(modelId, botUsernames, botDisplayName, sandbox, images, videos),
             )
 
-// the block names the contract uses, kept beside it so the two cannot drift. only these names are neutralized
+// the block names the contract uses, kept beside it so the two cannot drift, and those of the initiative look and
+// the diary writer, which quote the same chat lines, memory and chat info. only these names are neutralized
 // in quoted text: escaping every `<` would mangle someone asking about `<div>` or `List<String>`. names
 // generic enough to appear in pasted markup (`user`, `question`, `caption`) are left out on purpose. opening
 // tags match with attributes too, so a forged one cannot survive by carrying some.
 private val PROMPT_BLOCK_TAG =
     Regex(
-        "</?(?:album|attached_file|audio_transcript|conversation_recap|current_model|current_time|diary|group_memory|" +
-                "inline_choice|message_context|operational_contract|personality|quoted_fragment|recent_chat|" +
-                "reply_context|rich_message|scheduled_task|selected_option|sticker_catalog|text_caption|tool_groups|" +
+        "</?(?:album|attached_file|audio_transcript|chat|chat_info|chat_transcript|conversation_recap|current_model|" +
+                "current_time|diary|diary_entries|earlier_entries|earlier_look_back|group_memory|inline_choice|left_alone|" +
+                "message_context|operational_contract|personality|quiet_lately|quoted_fragment|recent_chat|" +
+                "reply_context|rich_message|scheduled_task|selected_option|sticker_catalog|text_caption|today|tool_groups|" +
                 "user_memory|user_message|widget_caption|widget_chat_data|widget_data|widget_public_data|widget_request)(?:\\s[^<>\\n]*)?>",
         RegexOption.IGNORE_CASE,
     )
