@@ -16,7 +16,7 @@ Part of the [architecture index](../architecture.md).
   description a normal turn carries. A follow-up the bot set itself (`selfInitiated`), in a group or a private chat, is dropped instead of
   fired while its person's request to be left alone holds (`LeaveAloneRepository`): it is the one fire that writes to
   them unasked, and a task they asked for fires as usual. Tasks overdue beyond `TaskScheduler.MAX_LATENESS` (e.g. after downtime) get a
-  "missed" notice and are advanced/disabled rather than fired. A failed run (`AgentResult.failed`, or a thrown error)
+  "missed" notice and are advanced, or removed when nothing is left to fire, rather than fired. A failed run (`AgentResult.failed`, or a thrown error)
   delivers nothing, so it is repeated up to `MAX_ATTEMPTS` times with a short backoff, the retry prompt telling the
   agent that the earlier attempt delivered nothing; a failed *delivery* is never repeated, since part of the answer may
   already be in the chat. Once the attempts are spent the chat gets a "failed" notice. A group task may deliver to its
@@ -43,17 +43,17 @@ Part of the [architecture index](../architecture.md).
   whose output was configured for private delivery. Suspended tasks stay visible in `/tasks` and count toward the
   per-user limit. When posting rights return, `resumeAfterChatAccess` restores those tasks automatically, keeping
   future times and advancing recurring schedules past elapsed slots. An expired one-time task stays paused until
-  its owner gives it a new time and resumes it. Existing pauses carry over through the migration as ordinary pauses
-  because their cause was never recorded. A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is
+  its owner gives it a new time and resumes it. A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is
   skipped the same way, ahead of the lateness check, so losing access produces no "missed" notices either. Recurrence
   math lives in `tasks/Recurrence.kt`.
 - **Maintenance** — `infra/Maintenance` runs a pass of bounded deletes on the way up and every six hours after
-  that: conversations past `CONVERSATION_RETENTION_DAYS`, polls past their retention, and leave-alone requests past their end. Each of these is also pruned where it is written, and that is enough
-  for as long as somebody keeps writing — the pass exists for what nobody writes to any more: a conversation the person
-  left, a chat the bot still sits in, a poll never followed by another. Every step bounds its own work (a hundred
-  conversations or chats a round, the next round taking the rest) and reports what it removed, and a step that throws
-  leaves the others to run. `Main` wires the steps, because one of them belongs to a messenger and `infra/` may not
-  know that.
+  that: conversations past `CONVERSATION_RETENTION_DAYS`, polls and widgets past their retention, and leave-alone
+  requests past their end. Each of these is also pruned where it is written, and that is enough for as long as
+  somebody keeps writing — the pass exists for what nobody writes to any more: a conversation the person left, a poll
+  never followed by another. Every step bounds its own work (a hundred conversations a round, the next round taking
+  the rest) and reports what it removed, and a step that throws leaves the others to run. `Main` wires the steps,
+  because two of them belong to `telegram/` and `infra/` may not know it. The group log and the diary are never
+  pruned ([group flows](groups.md)).
 - **Self-initiated follow-ups** — `scheduleFollowUp` (`tools/tasks/FollowUpTools`) lets the agent set itself a single
   future turn when the conversation gives it a reason to come back ("ask how the exam went"). It is the one scheduling
   tool that stays visible while the rest wait behind the `scheduled_tasks` group: nobody asks to be checked on, so a

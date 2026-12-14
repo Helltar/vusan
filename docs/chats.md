@@ -18,14 +18,14 @@ Someone active in a DM and two groups has three threads, each with its own recap
 - **Across chats** — what someone said in a DM is not replayed in a group, and two groups never see
   each other's exchanges, so asking Vusan to remember something is how it follows you everywhere. A
   person's [sandbox](sandbox.md) is shared across chats too.
-- **Shared accounts** — neither memory nor the sandbox is offered to an anonymous group admin or a
-  linked channel.
+- **Shared accounts** — an anonymous group admin or a linked channel gets no personal memory and no
+  sandbox; the group's memory still applies.
 
 ## Scheduled tasks
 
 The agent schedules tasks in three forms:
 
-- **`once <datetime>`** — fires once, then is disabled.
+- **`once <datetime>`** — fires once, then is deleted.
 - **`every <interval>`** — a fixed interval of at least 5 minutes, independent of time zone.
 - **`cron <UNIX expr>`** — clock times, in the task's time zone.
 
@@ -83,8 +83,9 @@ With the [group log](configuration.md#group-log) on, Vusan records every message
 - **Files on request** — a voice message, video note, photo, video, sticker or document from the log
   is opened only when someone asks about it: then Vusan transcribes it, looks at it or reads it in
   the sandbox, and keeps what it heard or saw beside the message, so a later search finds it.
-  Nothing is sent to a model as it arrives. Files sent before Vusan began keeping them cannot be
-  opened, and Telegram serves a bot only files up to its download limit.
+  Nothing is sent to a model as it arrives, except the newest photos an initiative look is shown.
+  Files sent before Vusan began keeping them cannot be opened, and Telegram serves a bot only files
+  up to its download limit.
 - **What a row holds** — the text (up to 2,000 characters, 1,000 for a forwarded post), with the
   address of a link hidden behind words; sender and time; a short label for anything else
   (`🐤 UtyaDuck`, `0:14`, `report.pdf`); where a forward came from, what it replied to, its forum
@@ -148,9 +149,9 @@ never limited, and neither is the owner.
 
 ### What the group allows
 
-Before each turn Vusan reads what the group lets it post: a chat that forbids photos is never offered
-image generation, one that forbids polls gets no poll tools, and slow mode makes the answer one
-message instead of several Telegram would drop. A lookup that fails counts as unrestricted, so a
+Before each turn Vusan reads what the group lets it post: a chat that forbids photos is never sent
+one, one that forbids polls gets no poll tools, and slow mode makes the answer one message instead
+of several Telegram would drop. A lookup that fails counts as unrestricted, so a
 Telegram hiccup never strips tools. What a group admin can change is in
 [Rights in a group](configuration.md#rights-in-a-group).
 

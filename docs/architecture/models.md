@@ -45,7 +45,8 @@ Part of the [architecture index](../architecture.md).
   timeout where a connection idling through a long think would be dropped at the API's edge. A Claude model from
   before 4.6, which takes neither adaptive thinking nor an effort, stops startup. `openai-compatible` speaks
   either OpenAI API under `LLM_BASE_URL` (`LLM_COMPATIBLE_API`), sees images only when the server's model list says
-  the model takes them (with its window and its efforts, where it states them), leaves parallel tool calls
+  the model takes them (with its window where it states one; Ollama, which states neither, is asked through its own
+  API), leaves efforts to the first turn, takes a model missing from the list with a warning, leaves parallel tool calls
   to the server's default, sends the output ceiling as the original `max_tokens` on Chat Completions, and gets none of
   the OpenAI-only fields unless the base URL is the official API. A server there that thinks aloud in
   `reasoning_content` gets it back with the turn's calls, and a call the provider before a fallback wrote carries an
@@ -56,7 +57,7 @@ Part of the [architecture index](../architecture.md).
   (`AddressingJudge.Jev`), which is no `LlmProviderConfig`: it writes no text, so nothing else could use it.
 - **OpenRouter (`openrouter`)** — `config/llm/OpenRouterProvider` picks a client by the model's vendor prefix: a Claude
   model (`anthropic/…`) goes through the Anthropic client to OpenRouter's Messages API at `https://openrouter.ai/api`,
-  everything Anthropic gets included (adaptive thinking with signed blocks replayed, effort, the two breakpoints);
+  everything Anthropic gets included (adaptive thinking with signed blocks replayed, effort, the cache breakpoints);
   any other model streams OpenRouter's Responses API through `ResponsesClient`, stateless with the encrypted reasoning
   replayed, and on GPT-5.6 and later a breakpoint on the developer block as every upstream takes it: no mode named,
   since OpenRouter refuses `implicit` as a value and serves the unnamed one as it, and no twelve-hour lifetime, which
@@ -67,8 +68,8 @@ Part of the [architecture index](../architecture.md).
   request, as Codex does, since xAI keeps no breakpoints there ([context budget](context.md)).
 - **DeepSeek (`deepseek`)** — `config/llm/DeepSeekProvider` runs `llm/openai/ChatCompletionsClient` at
   `https://api.deepseek.com`, the base URL its docs give: `reasoning_content` echoed with the turn's calls, the output
-  ceiling as the `max_tokens` DeepSeek reads (it ignores `max_completion_tokens`), and `none` turning thinking off. Both
-  models keep an entry per request, so a turn continues the conversation's last request ([context budget](context.md)).
+  ceiling as the `max_tokens` DeepSeek reads (it ignores `max_completion_tokens`), and `none` turning thinking off.
+  DeepSeek's cache keeps an entry per request, so a turn continues the conversation's last request ([context budget](context.md)).
   The startup check reads the window, the ceiling, the eyes and the levels from `GET /models/{id}`; a level the list does
   not name stops startup, since DeepSeek would serve `medium` as `high`. A `finish_reason` of
   `insufficient_system_resource` is raised as an overload, so the call is repeated or handed to the fallback.
@@ -103,7 +104,8 @@ Part of the [architecture index](../architecture.md).
   subscription's usage windows off every response. Signing in, out, and device-code stay the CLI's job; this bridge
   requires file-backed credentials and cannot read the OS keyring. `CODEX_SERVICE_TIER` rides along as the Responses
   `service_tier` field and in the `x-codex-routing-hint` header the CLI sends beside it, both fixed for the process at
-  startup, on the chat model alone: a vision or addressing model on the plan runs at the standard tier.
+  startup, on the chat model and its fallback alone: a vision or addressing model on the plan runs at the standard
+  tier.
 
   The backend accepts streaming requests only (`stream=false` and `store=true` are both rejected), and its final
   `response.completed` event carries an empty `output`. So the client streams the call and folds the

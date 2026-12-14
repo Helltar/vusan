@@ -12,7 +12,7 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    carries the last answer instead. `telegram/` reports every person's line to the floor from the polling loop, ahead
    of the allowlist (`TelegramBotRunner.reportToFloor`, shared accounts and bots excepted), and asks it at the
    acceptance gate, before a message is claimed and before anything is transcribed, downloaded or classified for it
-   (`TelegramBotRunner.isFloorClosed`); private chats and the `OWNER_ID` are never limited, and `handleQueued` — a
+   (`MessageGate.isFloorClosed`); private chats and the `OWNER_ID` are never limited, and `handleQueued` — a
    scheduled fire or a pressed button — never asks. It then joins the conversation's line in
    `agent/ConversationLocks` and takes a place from `agent/TurnAdmission`. One turn per conversation runs at a time, because a turn reads the history when it
    starts and appends to it when it ends: the next message waits with its typing indicator and starts with the answer
@@ -65,9 +65,9 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    and the whole of them are the request's stable prefixes (`ChatRequest.stablePrefixes`): a provider that takes cache
    breakpoints gets one at the end of each, since the current message is stored in a shorter shape than it is sent and the
    next turn's request stops repeating this one's right there. A provider that takes none gets the conversation's last
-   request continued instead, where it still stands on the stored history ([context budget](context.md)). If an older prefix no longer fits or exceeds the configured recent count,
-   `LlmConversationCompactor` merges it into the persisted `<conversation_recap>` before `AgentFactory.build` creates
-   the `AgentTurn`. Every turn is capped on the way into that recap prompt, and a user turn budgets its
+   request continued instead, where it still stands on the stored history ([context budget](context.md)). If an older prefix no longer fits, `LlmConversationCompactor` merges it into the persisted
+   `<conversation_recap>` before `AgentFactory.build` creates the `AgentTurn`; one that only the count of recent
+   interactions asks for is recapped after the turn is stored ([context budget](context.md)). Every turn is capped on the way into that recap prompt, and a user turn budgets its
    `<user_message>` first: reply metadata and a quoted fragment are written ahead of the request and can outrun the cap
    between them, so capping from the front alone would recap what the user was replying to and not what they asked.
    An Anthropic model's window comes from the vendor's model list at startup, a compatible server's from that server's

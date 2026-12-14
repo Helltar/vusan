@@ -112,8 +112,9 @@ counterparts do; the timeout follows the primary's when unset.
   filter, and the primary stays in use.
 - **For how long** — a usage limit until the reset time it named, an expired sign-in for half an
   hour, a rate limit or an outage for two minutes; then Vusan tries the primary again.
-- **Vision** — switches too, so pick a fallback that sees images if the chat model does: one
-  that does not is never sent a picture, and what needed one fails until the primary is back.
+- **Vision** — where the chat model does the looking, the looks switch too, so pick a fallback
+  that sees images: one that does not is never sent a picture, and what needed one fails until the
+  primary is back. A [vision model](#vision) of its own does not switch.
 - **Window** — history is planned against the smaller of the two, so keep them close.
 - **Pictures** — do not switch: on `IMAGE_PROVIDER=codex` they fail with the spent plan, so a
   deployment that wants them through an outage uses `IMAGE_PROVIDER=openai`.
@@ -139,8 +140,9 @@ keep one face. It is the bot's Telegram avatar unless a file overrides it.
 | `APPEARANCE_FILE` | Notes on what a portrait cannot show — height, build, tattoos, usual clothes.        |
 
 Use the original photo when you have it: Telegram serves avatars at 640×640, and a sharper face gives
-the image model more to hold on to. Keep the notes to a few sentences. Only the image model reads
-them, so if the agent should describe its looks in words, put that in the personality too.
+the image model more to hold on to. Keep the notes to a few sentences. Only the image and video
+models read them, so if the agent should describe its looks in words, put that in the personality
+too.
 
 ## Interface icons
 
@@ -225,7 +227,9 @@ the [Appearance](#appearance) photo; without one, only voice messages are offere
 
 ### Voice input
 
-`OPENAI_STT_API_KEY` turns on listening, up to the first five minutes of any recording.
+`OPENAI_STT_API_KEY` turns on listening. A voice message or audio file over five minutes gets a
+reply saying it is too long; asked to transcribe a longer recording, Vusan reads its first five
+minutes.
 
 | Variable           | Default          | Description           |
 |--------------------|------------------|-----------------------|
@@ -300,9 +304,9 @@ VISION_API_KEY=sk-proj-qwerty
 | `VISION_REASONING_EFFORT`        | model default     | Effort of every look, read with `VISION_MODEL` only; the values `LLM_REASONING_EFFORT` takes.     |
 | `VISION_REQUEST_TIMEOUT_SECONDS` | the chat's        | How long one look may hang; read with `VISION_PROVIDER` only.                                     |
 
-- **On `deepseek` and `openai-compatible`** — a model sees only if the server's model list says so:
-  DeepSeek's says it of `deepseek-flash`, not of `deepseek-v4-pro`. Where the server lists nothing, as
-  on Ollama, set `VISION_MODEL`, even to the chat model itself.
+- **On `deepseek` and `openai-compatible`** — a model sees only if the server says so: DeepSeek's
+  list says it of `deepseek-flash`, not of `deepseek-v4-pro`, and Ollama is asked through its own
+  API. Where the server says nothing, set `VISION_MODEL`, even to the chat model itself.
 - **Precedence** — a vision model, once set, always does the looking, even where the chat model could.
 - **No vision at all** — startup logs a `WARN`, and attachments go unseen.
 
@@ -357,9 +361,10 @@ recorded. The record is kept for good: nothing expires and there is no limit on 
 - **Who is recorded** — in a group outside `ALLOWED_IDS`, only the people Vusan answers there. Never
   a [banned](#who-vusan-answers) sender.
 - **What a row holds** — the text, sender and time, and a short label for anything else. Of a file,
-  only the way to fetch it again from Telegram: it is opened, transcribed or looked at only when
-  someone asks about it, and what that found is kept beside it. Also who joined or left, what was
-  pinned, and the chat's and its topics' new names.
+  only the way to fetch it again from Telegram: it is opened, transcribed or looked at when someone
+  asks about it, and what that found is kept beside it. The one exception is the newest photos an
+  [initiative](#initiative) look is shown. Also who joined or left, what was pinned, and the chat's
+  and its topics' new names.
 - **Forgetting** — only `OWNER_ID` can erase it, with `/forget` in the private chat: a group's log
   and diary, or everything about it. Deleted rows are overwritten in the database file, but copies
   of it made earlier keep them. Asking the agent does nothing, and `/clear` does not touch it.
@@ -427,8 +432,8 @@ looks back over that span's entries in one. The last three days, the last week a
 along on every turn there, so it picks up yesterday's thread and remembers what came before; older
 entries it reads when a conversation reaches back to them.
 
-- **What is sent** — once per group per day with at least fifteen messages, that day's transcript,
-  up to 100,000 characters, goes to the chat model with nobody having asked. A look-back sends the
+- **What is sent** — once per group per day with at least fifteen messages from people, that day's
+  transcript, up to 100,000 characters, goes to the chat model with nobody having asked. A look-back sends the
   span's own entries, not the messages.
 - **How long** — for good, like the [group log](#group-log) they are written from.
 
@@ -445,8 +450,8 @@ every group in `ALLOWED_IDS`.
   nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
   The chat's title and description and its group memory go with them; nobody's personal memory does.
-- **How much it writes** — at most five lines a day per chat, and fifteen reactions; nothing from one
-  to eight in the morning, on the bot's clock.
+- **How much it writes** — at most five lines, three stickers and fifteen reactions a day per chat;
+  nothing from one to eight in the morning, on the bot's clock.
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.
 
 | Variable             | Default | Description                                |
@@ -457,7 +462,7 @@ It needs the [group log](#group-log); with `GROUP_LOG_ENABLED=false` it stays of
 
 ## Rights in a group
 
-Vusan reads what each group lets it post and adapts, with nothing to set, but three group settings
+Vusan reads what each group lets it post and adapts, with nothing to set, but four group settings
 change what it can do:
 
 - **Privacy mode decides what it sees** — a new bot has it on, and then Telegram hands it only
@@ -468,8 +473,8 @@ change what it can do:
 - **A plain member follows the group's defaults** — turning off photos, stickers, polls, voice
   messages or files for everyone turns them off for Vusan too. An admin is exempt, slow mode
   included.
-- **Losing the right to write pauses that chat's tasks** — they stay in `/tasks`; resume them after
-  adding Vusan back.
+- **Losing the right to write pauses that chat's tasks** — they stay in `/tasks` and resume on
+  their own once Vusan may write there again.
 - **Admin rights unlock group settings and topics** — with *Change group info* Vusan can change the
   group's photo, title and description, and with *Manage topics* in a forum it can open, rename,
   close and reopen topics. Telegram lets a bot do neither as a plain member, even where every member
@@ -480,15 +485,15 @@ change what it can do:
 The bot publishes its command menu on every start, in each language it speaks. It is the same list
 BotFather's `/setcommands` edits, so a change made there lasts only until the next restart.
 
-## How many requests at once
+## How many answers at once
 
-| Variable               | Default | Description                               |
-|------------------------|---------|-------------------------------------------|
-| `MAX_CONCURRENT_TURNS` | `8`     | Requests Vusan works on at the same time. |
+| Variable               | Default | Description                              |
+|------------------------|---------|------------------------------------------|
+| `MAX_CONCURRENT_TURNS` | `8`     | Answers Vusan works on at the same time. |
 
-It counts different people; one person's messages in a chat are answered in order. Each request is a
-model call plus its tools, so match it to what your provider accepts at once, not to what the machine
-could hold. Past the limit, people wait their turn.
+One person's messages in a chat are answered in order, so they take one place; the same person in
+two chats takes two. Each answer is model calls plus their tools, so match it to what your provider
+accepts at once, not to what the machine could hold. Past the limit, people wait their turn.
 
 ## Agent loop
 
@@ -548,27 +553,38 @@ Without it nothing changes, and nothing else needs setting up. With it:
 | `YT_DLP_COOKIES_FILE` | —                  | Cookies for YouTube videos that ask for a login.  |
 
 In Docker the `data/` directory sits beside the compose file, and `VUSAN_HOST_DIR` in `.env` moves it.
-The database is a file you copy for a backup, and `SELF_IMAGE_FILE`, `APPEARANCE_FILE` and
-`YT_DLP_COOKIES_FILE` are files you put there. Create it before the first start — `mkdir -p data` —
-because a directory Docker creates is owned by `root`, and the bot runs as uid 1000.
-
-`VUSAN_IMAGE` picks the image, `ghcr.io/helltar/vusan:latest` by default; set it to pin a release or
-run your own build.
-
-A release that changes the database moves it forward on its first start, with nothing to run by hand.
-It first leaves a copy beside it named after the old version (`vusan.db.schema-4`), which you can
-delete once the new one runs. A database from before 0.13.0, or from a newer release than the one
-starting, stops the start and says so.
+It holds the database, and `SELF_IMAGE_FILE`, `APPEARANCE_FILE` and `YT_DLP_COOKIES_FILE` are files
+you put there. Create it before the first start — `mkdir -p data` — because a directory Docker
+creates is owned by `root`, and the bot runs as uid 1000.
 
 `YT_DLP_COOKIES_FILE` is a Netscape-format `cookies.txt`; see the
 [yt-dlp wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
+
+## Updates and backups
+
+`VUSAN_IMAGE` picks the image, `ghcr.io/helltar/vusan:latest` by default; set it to pin a release or
+run your own build. To take a new release:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+- **The database moves on its own** — a release that changes it moves it forward on its first start.
+  It first leaves a copy beside it named after the old version (`vusan.db.schema-4`), which you can
+  delete once the new one runs.
+- **What stops a start** — a database from before 0.13.0, or from a newer release than the one
+  starting. Going back to an older release means going back to its copy too.
+- **Backups** — stop the bot and copy `data/` whole. A copy of the database file alone, taken while
+  the bot runs, can miss the latest writes, which SQLite keeps in the `-wal` file beside it.
+- **Copies remember** — what `/forget` erases is gone from the database, not from a backup made
+  before it.
 
 ## Logging
 
 | Variable            | Default | Description                                              |
 |---------------------|---------|----------------------------------------------------------|
 | `LOG_LEVEL`         | `INFO`  | Level for everything Vusan and its libraries log.        |
-| `PROMPT_DUMP_LEVEL` | `OFF`   | `DEBUG` prints every request sent to the model, in full. |
+| `PROMPT_DUMP_LEVEL` | `OFF`   | `DEBUG` prints every request sent to the model.          |
 
 Both are read from the process environment, not from `.env`. In the Compose deployment that makes no
 difference, since `env_file` turns `.env` into real environment variables; a local run needs them on
@@ -579,8 +595,8 @@ PROMPT_DUMP_LEVEL=DEBUG java -jar build/libs/vusan-*-all.jar
 ```
 
 `PROMPT_DUMP_LEVEL=DEBUG` is for debugging, not for leaving on: it writes tens of thousands of
-characters of raw chat per turn into the log. An unrecognized level, even an empty one, is read as
-`DEBUG`.
+characters of raw chat per turn into the log — every message in full, the tools by name, and only
+the size of an image. An unrecognized level, even an empty one, is read as `DEBUG`.
 
 ## Health check
 

@@ -5,8 +5,8 @@ projects, converts documents and media, installs user-local dependencies and sen
 Files survive new messages, `/clear` and restarts. Each person has their own home and finds the same
 files in private chat and in every group, while conversation history stays separate per chat.
 
-It runs on **[Regolith](https://github.com/reified-io/regolith)**, a self-hosted sandbox server with
-its own deployment and documentation. The bot is one of its clients: it asks for the person's sandbox,
+It runs on [Regolith](https://github.com/reified-io/regolith), a self-hosted server for sandboxes
+with its own deployment and documentation. The bot is one of its clients: it asks for the person's sandbox,
 then runs commands, moves files and reads output over HTTP. Isolation, the image and what a sandbox
 can reach are set on the server and documented by Regolith.
 
@@ -47,8 +47,8 @@ REGOLITH_TOKEN=<the same token>
 ```
 
 A bot run from source on the server's own machine can use `http://127.0.0.1:8080` as it is. Without
-both values the tools are not registered and the bot never mentions them; see
-[configuration](configuration.md#sandbox).
+`REGOLITH_URL` the tools are not registered and the bot never mentions them; a URL without a valid
+token stops startup. See [configuration](configuration.md#sandbox).
 
 - **One way in** — the bot reaches the sandbox host only through that address and token, never through
   a Docker socket.
@@ -86,8 +86,8 @@ Every command is a fresh shell starting at the home.
   environment setup go into the command itself.
 - **No terminal** — no stdin and no TTY, so an interactive prompt ends rather than hangs.
 - **Long commands do not block** — after about ten seconds the call returns a job id; the agent reads
-  more output from the offset it was given, or cancels the job. Output is kept on the server, so
-  nothing is lost between reads.
+  more output from the offset it was given, or cancels the job. Output is kept on the server between
+  reads, up to the server's own cap; past it the result says part of the output was dropped.
 - **Canceling** — stops that command and every process it started, background servers included.
 - **History outlives the chat** — recent commands can be listed even after `/clear`.
 - **`/sandbox`** — shows a person their own sandbox without a turn of the agent: whether it is running,
@@ -126,8 +126,8 @@ goes wherever the home goes.
 `sendFromSandbox` delivers finished files: images as photos, GIFs as animations, videos as videos,
 anything else as a document. The model can override that for the whole call — everything as a
 document, or a `.gif` or soundless `.mp4` as an animation, which is how an edited GIF goes back. At
-most 10 files and 50 MB per call; a kind the chat refuses is named in the result rather than reported
-as sent.
+most 10 files per call, together within the [limits](#limits) below; a kind the chat refuses is named
+in the result rather than reported as sent.
 
 ## Limits
 

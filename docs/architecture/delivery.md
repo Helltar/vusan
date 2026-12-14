@@ -54,8 +54,8 @@ Before it: [running a turn](turn.md).
       every deployment, so an icon in it is never deleted; a redrawn one goes in beside it under a new id.
     - **Announcing a plan before the work** — every output a tool produces is queued and delivered when the turn is
       over, which for a long turn means the plan arrives after the thing it planned. `announcePlan` (`MessageTools`) is
-      the way out: it writes into the live status through `TurnNarrator` — a neutral interface in `agent/`, so no
-      Telegram type reaches `tools/` — and then records the text in the outbox as an already `delivered` `OutboxItem`.
+      the way out: it writes into the live status through `TurnNarrator` — a neutral interface in `tools/`, so no
+      Telegram type reaches it — and then records the text in the outbox as an already `delivered` `OutboxItem`.
       Delivery skips such an item instead of sending it twice, and the history carries it like any other assistant
       text. Its transcript row is written the moment the words are in the chat — `TurnStatus` reports them and
       `AgentTurns` hands them to `TelegramDelivery.recordPostedMidTurn` — not by delivery: stamped at the end, the row

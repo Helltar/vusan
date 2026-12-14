@@ -10,8 +10,7 @@ searching the tree.
 
 ## Pages
 
-- [Layers](architecture/layers.md) — the packages, what each owns, and the one pair that points both ways
-  (`agent/` and `tools/`).
+- [Layers](architecture/layers.md) — the packages, what each owns, and the order they import in.
 - [Receiving a message](architecture/inbound.md) — lifecycle steps 1–3: long polling, the allowlist and group
   rules, albums, edits, and turning an update into agent input.
 - [Running a turn](architecture/turn.md) — steps 4–6: the floor, the conversation queue, the prompt, the agent
@@ -21,8 +20,8 @@ searching the tree.
 - [Scheduled work](architecture/scheduling.md) — the task scheduler, maintenance, and the agent's own follow-ups.
 - [Group flows](architecture/groups.md) — the group log, diary, initiative, poll answers and the sticker
   catalog.
-- [Commands and buttons](architecture/commands.md) — `/tasks`, `/stop`, `/clear`, `/sandbox` and agent-created inline
-  choices.
+- [Commands and buttons](architecture/commands.md) — `/tasks`, `/stop`, `/clear`, `/forget`, `/sandbox` and
+  agent-created inline choices.
 - [Context budget](architecture/context.md) — history compaction and the live budget for tool results.
 - [Model providers](architecture/models.md) — provider resolution, the fallback, and the ChatGPT subscription.
 - [Startup and deployment](architecture/startup.md) — `Main.kt` wiring, public downloads, the startup log, the
@@ -86,7 +85,7 @@ A symptom-to-source map for finding the right file fast. Paths are under
 | The reply to a failed turn says nothing about what the provider did | `llm/LlmFailure.kt` (which error body is which failure) + `agent/FailureReplies.kt` (which failure earns which canned reply: a content-policy refusal, a spent usage limit, a dead key, a 429/503 overload) + `i18n/Messages.kt` (the strings) |
 | You need to see exactly what the model was sent this turn | `agent/PromptDump.kt` (the whole request rendered per message) — `agent/AgentTurn.kt` renders it before every model call and is switched by the `PromptDump` logger in [`logback.xml`](../src/main/resources/logback.xml); what every turn starts from — the system prompt and the tool definitions, without running the bot — is `./gradlew -q exportPrompt` |
 | Vusan forgets context or the history recap looks wrong | `conversation/ConversationPlanner.kt` (a recap before the reply only when history does not fit, the rest by its worker after the turn, and what a failed or raced recap leaves) + `conversation/ConversationPlan.kt` (budget/selection) + `conversation/ConversationCompactor.kt` (semantic recap) + `conversation/ConversationRepository.kt` (storage/checkpoint) |
-| A widget shows only its caption, a press in it times out or changes nothing, or its counts stall | `telegram/callback/WidgetQueryHandler.kt` (which press is counted, which starts a turn, the once-a-second publishing) + `telegram/WidgetRegistry.kt` (what a sent widget stores, the votes and the 1024-byte cap on counts) + `telegram/tools/widget/WidgetTools.kt` (the size check and the guide the model writes from) |
+| A widget shows only its caption, a press in it times out or changes nothing, or its counts stall | `telegram/callback/WidgetQueryHandler.kt` (which press is counted, which starts a turn, the once-a-second publishing) + `telegram/WidgetRegistry.kt` (what a sent widget stores, the votes, and the 900 bytes the counts may take of the widget's 1024-byte state) + `telegram/tools/widget/WidgetTools.kt` (the size check and the guide the model writes from) |
 | Nobody's answers to a quiz reach the agent, or the wrong option is named | `telegram/PollRegistry.kt` (what a sent poll stores, and for how long) + `telegram/inbound/GroupLogEntries.kt` (`PollAnswer.toGroupLogEntry`) + `tools/quiz/QuizTools.kt` / `tools/poll/PollTools.kt` (`isAnonymous`, which decides whether Telegram reports votes at all) |
 | A group recap misses messages, `readGroupLog` returns too little, or `searchGroupLog` misses a word | `telegram/TelegramBotRunner.recordGroupLog` + `telegram/inbound/GroupLogEntries.kt` (what gets recorded at all), then `grouplog/GroupLogReader.kt` (window budget, day split, closed days from the diary, pages) and `grouplog/GroupLogRepository.kt` (filters, cursors, the full-text match) + `grouplog/LogQuery.kt` (how the model's words become an FTS5 query) |
 | Vusan misreads what "that" refers to in a group, or parrots the group's chatter | `agent/TurnSurroundings.recentChatFor` (the `<recent_chat>` slice and its caps) + `agent/SystemPrompt.kt` (the `<recent_chat>` contract) |

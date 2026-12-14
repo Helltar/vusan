@@ -9,7 +9,7 @@ agent's own inline choices. Part of the [architecture index](../architecture.md)
   show only their tasks created in that chat, as an ephemeral message for
   the caller alone, whose buttons then edit
   it through `editEphemeralMessageText` — `EditableMessage` in
-  `delivery/TelegramRequests` is the address a callback carries, ephemeral or not. Callback data carries the menu
+  `telegram/delivery/TelegramRequests` is the address a callback carries, ephemeral or not. Callback data carries the menu
   owner, every action checks ownership and group scope, and Telegram is always sent an `answerCallbackQuery`. Since
   the per-user cap is a constructor argument, the menu renders only as many tasks as fit Telegram's message limit and points
   at plain language for the rest; a rejected send falls back to the generic error reply rather than silence — except
@@ -63,7 +63,9 @@ agent's own inline choices. Part of the [architecture index](../architecture.md)
   revisions counted up as `/clear` does); a turn running in the chat takes no lock here, but it read its revision
   when it started (`revisionForTurn`, which makes the conversation's row if it has none, so a wipe has something to
   count on) and `appendInteraction` stores nothing once the revision moved; the kept requests of the chat go (`AgentRunner.forgetSentRequestsIn`), and scheduled tasks stay. The rows go with `secure_delete` on every connection, the index is merged, and
-  `Db.checkpoint` empties the WAL, so the file holds nothing of it; copies elsewhere do, which the report says.
+  `Db.checkpoint` empties the WAL, so the file holds nothing of it — unless a reader still holds part of the WAL then,
+  which leaves that part to the next checkpoint and is logged as a warning. Copies elsewhere keep it, which the report
+  says.
 - **Sandbox at a glance** — `/sandbox` bypasses the LLM and answers with the caller's own sandbox as the server
   reports it: whether it is running and how many of their commands still are, the day its files go unless it is used
   first, its snapshots with their notes, and their published site with its term. `SandboxClient.overviewReply` in

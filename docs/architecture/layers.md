@@ -87,7 +87,8 @@ the runner never names a tool set.
   memory and every conversation there.
 - **`presence/`** — what the bot does in a group with nobody asking: `Diary` writes an entry about each closed day, and
   `Initiative` looks over a chat people are writing in and now and then reacts or says something. Neither is a turn —
-  no history, no tools, one model call each; see [Background and side flows](groups.md). `LeaveAloneRepository`
+  no history and no tools: one model call each, and a second when a look wants a sticker; see
+  [Group flows](groups.md). `LeaveAloneRepository`
   beside them holds who asked not to be written to, which is what both, the ambient gate and the turn's context block
   keep to.
 - **`addressing/`** — `AmbientAddressing`, the gate that asks a classifier whether an untagged group message is meant
@@ -96,7 +97,7 @@ the runner never names a tool set.
   and at its root what every tool shares within a turn: `TurnShelf` keeps what the turn's calls made under the labels
   later calls take it by, `TurnToolBudget` the room left for results, `TurnNarrator` what a tool may say mid-turn.
   `ToolCatalogFactory` owns the clients only tools use (the ones `Main` shares — vision, speech to text, the
-  sandbox server — it is handed) and builds a per-request `ToolCatalog` from required tools, optional tools whose
+  Regolith client — it is handed) and builds a per-request `ToolCatalog` from required tools, optional tools whose
   env/config is present, and the tools `telegram/` adds through the `BotApiToolSets` port — a tool that needs the
   Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
   from what the request carries: a set registered under a `ToolGroup` is in the catalog from the first step, but its
@@ -109,7 +110,7 @@ the runner never names a tool set.
   everything else, then never changes; elsewhere the client lists what was offered up front, and a load costs the cache
   for the rest of the turn. `LoadedToolGroups` keeps the last few groups a conversation loaded and offers them again
   with its next request, which spares the model the load and, on the second kind of endpoint, keeps the array from
-  changing every turn. See the Features section of the [README](../../README.md). `tools/images/` is not a tool surface
+  changing every turn. `tools/images/` is not a tool surface
   but the pipeline every image search shares: download a provider's candidates, drop what Telegram would refuse, and
   queue the survivors.
 - **`outbox/`** — the output model. `BotOutput` is the immutable sealed set of Telegram outputs (text, inline choice,

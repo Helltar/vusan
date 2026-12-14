@@ -73,7 +73,7 @@ answer to its name. More in [Rights in a group](docs/configuration.md#rights-in-
 - **Each person apart** — everyone in a chat keeps their own conversation, memory and sandbox.
 - **Replies** — reads the message you reply to, other people's files and pictures included.
 - **Private replies** — moves the answer into your DMs when you ask.
-- **Leaves you be** — stops writing to you on its own when you ask, until you say otherwise.
+- **Leaves you be** — stops writing to you on its own when you ask, for up to a week.
 - **Stickers** — learns your chat's sticker collection and picks fitting replies from it.
 - **Forum topics** — keeps answers and reminders in their topic, and as an admin manages the topics.
 - **Group settings** — shows the group's photo, and as an admin changes its photo, title or description.
@@ -150,7 +150,7 @@ Then build and start the image:
 docker compose up --build -d
 ```
 
-Or run it on JDK 25, with `ffmpeg` and `yt-dlp` on `PATH`:
+Or run it on JDK 25, with `ffmpeg`, `yt-dlp` and `deno` on `PATH`:
 
 ```bash
 ./gradlew run

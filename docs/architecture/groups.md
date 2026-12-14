@@ -4,7 +4,8 @@ What the bot keeps and does in a group beyond answering: the transcript, the dia
 the sticker catalog. Part of the [architecture index](../architecture.md).
 
 - **Group chat log** — `grouplog/` records what a group says, so a recap or a search can be asked for later,
-  and keeps it for good: nothing expires, no chat is capped, and nothing in the running bot deletes a row. Ingestion is
+  and keeps it for good: nothing expires, no chat is capped, and only the owner's `/forget` deletes a row
+  ([commands](commands.md)). Ingestion is
   `TelegramBotRunner.recordGroupLog`, a detached write that runs before the mention filter and outside private chats;
   the bot's own group messages are recorded from `TelegramDelivery.dispatch` after a send succeeds, skipping anything
   redirected to a DM. Text is collapsed and capped on write (harder for a forwarded post), a link hidden behind words
@@ -36,9 +37,8 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   marked among the line before and after it. The lines a tool shows carry the message number, what it replies to, its
   topic and its pre-edit text (`LineDetail`); `<recent_chat>` and the diary writer's source stay without them.
   `readAroundMessage` reads ten lines either side of one message. `searchGroupLog` is a tool set of its own,
-  `GroupLogSearchTools`, behind the `group_log_search` group: in two months of turns it was called three times, always
-  by someone asking to find something, so its schema waits in the menu, while the read and the read around a message
-  stay in front of the model.
+  `GroupLogSearchTools`, behind the `group_log_search` group: it is called when someone asks to find something, so its
+  schema waits in the menu, while the read and the read around a message stay in front of the model.
 - **Diary** — `presence/Diary` gives the bot a memory of what a group's days were like, which neither history
   (one person's exchanges with it) nor durable memory (facts somebody asked to be kept) holds. Every fifteen minutes it
   looks for chats people wrote in yesterday that have no entry for that day, and has `DiaryWriter` write one from the
@@ -83,8 +83,8 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   For a want, `StickerShortlist.candidatesFor` searches the chat's whole collection and fills up to eighty with the
   catalog's draw, and `InitiativeMind.pickSticker`, a second tool-free call shown the want, the line it answers and the
   candidates' lines, names one or none. None, an id nobody offered or one the chat's collection lacks sends nothing and
-  spends nothing. The catalog stays in the look because the shown stickers are what make one chosen at all: replayed
-  without it, a look asked for a sticker once in 66, against five times with it.
+  spends nothing. The catalog stays in the look because the shown stickers are what make one chosen at all: without
+  it, a look almost never asks for a sticker.
   What it writes is bounded per chat per day (five lines, three stickers, fifteen reactions); its own lines are at least ninety minutes apart and its stickers forty-five, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. A sticker spends none of the lines: it
   answers a moment the way a reaction does, and its own count and gap keep it from becoming the bot's whole voice. The line goes out
