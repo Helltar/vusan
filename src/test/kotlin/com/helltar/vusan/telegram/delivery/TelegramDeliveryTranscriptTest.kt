@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.request.Language
+import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.infra.Db
@@ -71,7 +73,8 @@ class TelegramDeliveryTranscriptTest {
                 enqueueText("here it is")
             }
 
-        delivery.send(groupMessage(), AgentResult(outputs = outbox.pending, comment = null))
+        val message = groupMessage()
+        delivery.answer(AgentResult(outputs = outbox.pending, comment = null), message.destination, message.messageId, message.from?.id, Messages.of(Language.ENGLISH))
 
         val lines = transcript(groupLog)
 

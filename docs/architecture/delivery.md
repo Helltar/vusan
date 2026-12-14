@@ -3,7 +3,7 @@
 Step 7 of the [request lifecycle](../architecture.md#request-lifecycle): how a turn's outbox reaches the chat.
 Before it: [running a turn](turn.md).
 
-7. **Deliver** — `TelegramDelivery.send` routes each `BotOutput` to the chat, or to the user's private chat when a tool
+7. **Deliver** — `TelegramDelivery.answer` routes each `BotOutput` to the chat, or to the user's private chat when a tool
    requested it, anchoring replies to the original message. Text queued with `sendMessage(replyTo = …)` carries its own
    anchor (`OutboxItem.replyTo`), a message of the chat the model found in the group log, and hangs under that message
    instead; it is a bubble of its own, never merged with text under another anchor, and a redirect to the private chat

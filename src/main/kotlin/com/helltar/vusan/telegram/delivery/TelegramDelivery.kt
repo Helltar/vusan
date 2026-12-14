@@ -174,13 +174,20 @@ class TelegramDelivery(
             }
     }
 
-    suspend fun send(message: Message, result: AgentResult) {
+    /**
+     * The answer to a turn someone started in [destination]: under [anchorMessageId] (their message, the
+     * question whose button they pressed, the widget they tapped) while it exists, on its own after. [sender]
+     * is whose private chat a turn that asked for it writes to.
+     */
+    suspend fun answer(result: AgentResult, destination: Destination, anchorMessageId: Int?, sender: Long?, messages: Messages) {
+        val originTarget = DeliveryTarget(destination, replyToMessageId = anchorMessageId)
+
         dispatch(
             result = result,
-            originTarget = DeliveryTarget(message.destination, replyToMessageId = message.messageId),
-            currentChatTarget = DeliveryTarget(message.destination),
-            senderPrivateChatId = message.senderIdOrNull(),
-            messages = Messages.of(message.language),
+            originTarget = originTarget,
+            currentChatTarget = originTarget.withoutReply(),
+            senderPrivateChatId = sender,
+            messages = messages,
         )
     }
 
@@ -246,55 +253,10 @@ class TelegramDelivery(
         )
     }
 
-    /**
-     * [message] is the bot's question carrying the buttons. The answer goes under [originMessageId], the
-     * message the exchange started from, or under the question when a turn had no message behind it.
-     */
-    suspend fun sendCallback(
-        result: AgentResult,
-        message: Message,
-        originMessageId: Int?,
-        userId: Long,
-        messages: Messages,
-    ) {
-        val originTarget =
-            DeliveryTarget(message.destination, replyToMessageId = originMessageId ?: message.messageId)
-
-        dispatch(
-            result = result,
-            originTarget = originTarget,
-            currentChatTarget = originTarget.withoutReply(),
-            senderPrivateChatId = userId,
-            messages = messages,
-        )
-    }
-
-    /**
-     * The answer to a press inside a widget, which comes with no message of its own: it hangs under the
-     * widget, and [userId] is who pressed.
-     */
-    suspend fun sendWidgetAnswer(
-        result: AgentResult,
-        target: Destination,
-        widgetMessageId: Int,
-        userId: Long,
-        messages: Messages,
-    ) {
-        val originTarget = DeliveryTarget(target, replyToMessageId = widgetMessageId)
-
-        dispatch(
-            result = result,
-            originTarget = originTarget,
-            currentChatTarget = originTarget.withoutReply(),
-            senderPrivateChatId = userId,
-            messages = messages,
-        )
-    }
-
-    /** A canned line under a widget, for a turn a press started that failed or was stopped. */
-    suspend fun sendWidgetNotice(target: Destination, widgetMessageId: Int, text: String) {
-        withFloodWaitRetry(target.chat.id) {
-            TelegramOutputSender.sendText(client, target, text, replyParameters(widgetMessageId))
+    /** A canned line in [destination] under [anchorMessageId], e.g. for a turn a widget press started that failed. */
+    suspend fun reply(destination: Destination, anchorMessageId: Int?, text: String) {
+        withFloodWaitRetry(destination.chat.id) {
+            TelegramOutputSender.sendText(client, destination, text, replyParameters(anchorMessageId))
         }
     }
 
@@ -306,16 +268,7 @@ class TelegramDelivery(
      */
     suspend fun sendReply(message: Message, text: String, replyToMessageId: Int? = null) {
         // an ephemeral message's id is 0, which no reply can hang under
-        val anchor = replyToMessageId ?: message.messageId.takeUnless { message.isEphemeral }
-
-        withFloodWaitRetry(message.chatId) {
-            TelegramOutputSender.sendText(
-                client = client,
-                target = message.destination,
-                text = text,
-                replyParameters = replyParameters(anchor),
-            )
-        }
+        reply(message.destination, replyToMessageId ?: message.messageId.takeUnless { message.isEphemeral }, text)
     }
 
     /**

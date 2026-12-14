@@ -18,6 +18,8 @@ import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.InlineChoiceSelection
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
+import com.helltar.vusan.telegram.inbound.senderIdOrNull
+import com.helltar.vusan.telegram.delivery.destination
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.inbound.canLoadChatDescription
 import com.helltar.vusan.telegram.inbound.language
@@ -128,7 +130,9 @@ internal class AgentTurns(
             // has nothing else to show it was heard
             acknowledge =
                 agent.hasTurnUnderWay(request.context.scope) || request.context.chat.capabilities.slowModeSeconds > 0,
-            deliver = { result -> delivery.send(message, result) },
+            deliver = { result ->
+                delivery.answer(result, message.destination, message.messageId, message.senderIdOrNull(), Messages.of(message.language))
+            },
             reply = { text -> delivery.sendReply(message, text) },
         )
     }
@@ -162,13 +166,8 @@ internal class AgentTurns(
             inputKind = "inline choice",
             waitForTurn = true,
             deliver = { result ->
-                delivery.sendCallback(
-                    result = result,
-                    message = message,
-                    originMessageId = selection.originMessageId,
-                    userId = user.id,
-                    messages = messages,
-                )
+                // the question carries the buttons; the answer goes under the message the exchange started from
+                delivery.answer(result, message.destination, selection.originMessageId ?: message.messageId, user.id, messages)
             },
             reply = { text -> delivery.sendReply(message, text, selection.originMessageId) },
         )
@@ -202,8 +201,8 @@ internal class AgentTurns(
             request = request,
             inputKind = "widget request",
             waitForTurn = true,
-            deliver = { result -> delivery.sendWidgetAnswer(result, target, widget.messageId, user.id, Messages.of(language)) },
-            reply = { text -> delivery.sendWidgetNotice(target, widget.messageId, text) },
+            deliver = { result -> delivery.answer(result, target, widget.messageId, user.id, Messages.of(language)) },
+            reply = { text -> delivery.reply(target, widget.messageId, text) },
         )
     }
 

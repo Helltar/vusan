@@ -216,30 +216,15 @@ class TelegramDeliveryTest {
     fun `a callback answer replies to the message the exchange started from`() = runBlocking {
         val client = RecordingClient()
 
-        TelegramDelivery(client.proxy).sendCallback(
+        TelegramDelivery(client.proxy).answer(
             result = AgentResult(outputs = emptyList(), comment = "The reminder is set."),
-            message = choiceMessage(),
-            originMessageId = 11,
-            userId = 2L,
+            destination = choiceMessage().destination,
+            anchorMessageId = 11,
+            sender = 2L,
             messages = Messages.of(Language.ENGLISH),
         )
 
         assertEquals(11, client.replyTargets.single())
-    }
-
-    @Test
-    fun `a callback answer falls back to the question it belongs to`() = runBlocking {
-        val client = RecordingClient()
-
-        TelegramDelivery(client.proxy).sendCallback(
-            result = AgentResult(outputs = emptyList(), comment = "The reminder is set."),
-            message = choiceMessage(),
-            originMessageId = null,
-            userId = 2L,
-            messages = Messages.of(Language.ENGLISH),
-        )
-
-        assertEquals(77, client.replyTargets.single())
     }
 
     @Test

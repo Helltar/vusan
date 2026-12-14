@@ -46,7 +46,7 @@ A normal user message travels:
    [turn](architecture/turn.md)
 5. **Act** — the agent loop calls tools, which push results into the `BotOutbox`. [turn](architecture/turn.md)
 6. **Collect** — the turn's history is persisted as one interaction. [turn](architecture/turn.md)
-7. **Deliver** — `TelegramDelivery.send` routes each `BotOutput` to the chat. [delivery](architecture/delivery.md)
+7. **Deliver** — `TelegramDelivery.answer` routes each `BotOutput` to the chat. [delivery](architecture/delivery.md)
 
 ## Where to look when…
 
