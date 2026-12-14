@@ -60,8 +60,9 @@ agent's own inline choices. Part of the [architecture index](../architecture.md)
   so a restart loses nothing. `CallbackRouter` checks the owner and the private chat on every press, and every press
   is answered once. `ChatErasure` does the work: the log with its index and readings and the diary, or with
   everything also the group's memory and every person's conversation there (`ConversationRepository.clearChat`,
-  revisions counted up as `/clear` does); the kept requests of the chat go (`AgentRunner.forgetSentRequestsIn`), and
-  scheduled tasks stay. The rows go with `secure_delete` on every connection, the index is merged, and
+  revisions counted up as `/clear` does, a row made for a conversation that had none); a turn running in the chat
+  takes no lock here, but it read the revision when it started and `appendInteraction` stores nothing once the
+  revision moved; the kept requests of the chat go (`AgentRunner.forgetSentRequestsIn`), and scheduled tasks stay. The rows go with `secure_delete` on every connection, the index is merged, and
   `Db.checkpoint` empties the WAL, so the file holds nothing of it; copies elsewhere do, which the report says.
 - **Sandbox at a glance** — `/sandbox` bypasses the LLM and answers with the caller's own sandbox as the server
   reports it: whether it is running and how many of their commands still are, the day its files go unless it is used

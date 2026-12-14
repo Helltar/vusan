@@ -182,8 +182,10 @@ class AgentRunner(
         // turn's
         val memoryFingerprint = (userMemory to chatMemory).hashCode()
 
-        // read before building, so a log erased during this turn keeps its request from being kept
+        // read before building, so a log erased during this turn keeps its request from being kept, and a
+        // history cleared during it keeps the turn from writing back what it was built from
         val erasuresSeen = sentConversations?.erasuresOf(context.chatRef) ?: 0
+        val historyRevision = conversation.revision(context.scope)
 
         val outbox = BotOutbox(context.chat.capabilities)
         if (request.replyPrivately) outbox.useDirectMessages()
@@ -342,8 +344,8 @@ class AgentRunner(
         }
 
         if (turns.isNotEmpty()) {
-            val stored = conversation.appendInteraction(context.scope, turns)
-            planner.recapLater(context.scope, preparation.tokenBudget.conversationTokens)
+            val stored = conversation.appendInteraction(context.scope, turns, readAtRevision = historyRevision)
+            if (stored != null) planner.recapLater(context.scope, preparation.tokenBudget.conversationTokens)
 
             // a run that threw left nothing to continue, and its stored history is not in the kept request
             sentConversations?.let { kept ->

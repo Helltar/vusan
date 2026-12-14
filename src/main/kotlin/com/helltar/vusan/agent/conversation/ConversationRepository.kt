@@ -84,9 +84,14 @@ class ConversationRepository {
         )
     }
 
-    /** Stores [turns] as one interaction and returns its id, or `null` when there was nothing to store. */
-    suspend fun appendInteraction(scope: ConversationScope, turns: List<ChatTurn>): String? = dbTransaction {
+    /**
+     * Stores [turns] as one interaction and returns its id, or `null` when there was nothing to store or the
+     * conversation was cleared since [readAtRevision]: a turn that read the history before a `/clear` or a
+     * `/forget` would otherwise write what it was built from back.
+     */
+    suspend fun appendInteraction(scope: ConversationScope, turns: List<ChatTurn>, readAtRevision: Long? = null): String? = dbTransaction {
         if (turns.isEmpty()) return@dbTransaction null
+        if (readAtRevision != null && revisionOf(scope) != readAtRevision) return@dbTransaction null
 
         require(turns.first().role == ChatRole.USER) { "Chat interaction must start with a USER turn" }
 
@@ -224,14 +229,7 @@ class ConversationRepository {
             ?.get(ConversationMessagesTable.createdAt)
     }
 
-    suspend fun revision(scope: ConversationScope): Long = dbRead {
-        ConversationsTable
-            .select(ConversationsTable.revision)
-            .where { conversationRowIs(scope) }
-            .singleOrNull()
-            ?.get(ConversationsTable.revision)
-            ?: 0L
-    }
+    suspend fun revision(scope: ConversationScope): Long = dbRead { revisionOf(scope) }
 
     suspend fun clear(scope: ConversationScope) {
         dbTransaction {
@@ -267,6 +265,14 @@ class ConversationRepository {
                 .withDistinct()
                 .count()
 
+        // a conversation that never had a recap may have no row yet, and its wipe must count all the same
+        val userIds =
+            ConversationMessagesTable
+                .select(ConversationMessagesTable.userId)
+                .where { inChat }
+                .withDistinct()
+                .map { it[ConversationMessagesTable.userId] }
+
         val messages = ConversationMessagesTable.deleteWhere { inChat }
 
         ConversationsTable.update({ ConversationsTable.chatId eq chat.id }) {
@@ -275,8 +281,22 @@ class ConversationRepository {
             it[ConversationsTable.summarizedThroughMessageId] = 0L
         }
 
+        ConversationsTable.batchInsert(userIds, ignore = true) { userId ->
+            this[ConversationsTable.userId] = userId
+            this[ConversationsTable.chatId] = chat.id
+            this[ConversationsTable.revision] = 1L
+        }
+
         ClearedConversations(messages, people)
     }
+
+    private fun revisionOf(scope: ConversationScope): Long =
+        ConversationsTable
+            .select(ConversationsTable.revision)
+            .where { conversationRowIs(scope) }
+            .singleOrNull()
+            ?.get(ConversationsTable.revision)
+            ?: 0L
 
     private fun loadRows(scope: ConversationScope): List<StoredRow> =
         ConversationMessagesTable

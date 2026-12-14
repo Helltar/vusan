@@ -232,6 +232,33 @@ class ConversationRepositoryTest {
         assertEquals(2L, history.revision(DM))
     }
 
+    @Test
+    fun `a turn that read the history before a clear does not write it back`() = runBlocking {
+        val history = ConversationRepository()
+        history.appendInteraction(DM, exchange("first", "one"))
+        val readAt = history.revision(DM)
+
+        history.clear(DM)
+
+        assertNull(history.appendInteraction(DM, exchange("second", "two"), readAtRevision = readAt))
+        assertTrue(history.load(DM).interactions.isEmpty())
+        assertNotNull(history.appendInteraction(DM, exchange("third", "three"), readAtRevision = history.revision(DM)))
+    }
+
+    // a conversation with no recap has no row of its own, and a wipe of the whole chat must count it all the same
+    @Test
+    fun `clearing a chat counts the wipe for conversations that never had a recap`() = runBlocking {
+        val history = ConversationRepository()
+        history.appendInteraction(GROUP, exchange("in the group", "answered"))
+        val readAt = history.revision(GROUP)
+
+        history.clearChat(GROUP.chat)
+
+        assertEquals(readAt + 1, history.revision(GROUP))
+        assertNull(history.appendInteraction(GROUP, exchange("late", "reply"), readAtRevision = readAt))
+        assertEquals(0L, history.revision(DM))
+    }
+
     // the recap and the wipe count share a row, so storing one must not disturb the other.
     @Test
     fun `a recap stored after a clear keeps the revision`() = runBlocking {
