@@ -19,6 +19,7 @@ object TelegramStickersTable : LongIdTable("telegram_stickers") {
     val description = text("description").nullable()
 
     // vision refuses explicit stickers and downloads or calls fail; without this counter those rows would sit
-    // at the head of the queue and starve the rest.
+    // at the head of the queue and starve the rest. a refusal sets it past the failures' ceiling for good, while
+    // failures that reached the ceiling get one more attempt at each re-read of the set.
     val describeAttempts = integer("describe_attempts").default(0)
 }

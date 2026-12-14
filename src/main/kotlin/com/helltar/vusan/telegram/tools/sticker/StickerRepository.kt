@@ -164,6 +164,19 @@ internal class StickerRepository {
                 }
             }
 
+            // failures that ran out their attempts get one more each time the set is checked: a vision outage burns
+            // all five within the hour it lasts, and without this its stickers would stay undescribed for good
+            val reopened =
+                TelegramStickersTable.update({
+                    (TelegramStickersTable.setName eq setName) and
+                            TelegramStickersTable.description.isNull() and
+                            (TelegramStickersTable.describeAttempts eq MAX_DESCRIBE_ATTEMPTS)
+                }) {
+                    it[describeAttempts] = MAX_DESCRIBE_ATTEMPTS - 1
+                }
+
+            if (reopened > 0) log.info { "reopened $reopened sticker(s) of set=[$setName] for one more description attempt" }
+
             val fresh = live.take(maxStickers).filter { it.fileUniqueId !in stored }
 
             if (fresh.isNotEmpty()) {
@@ -317,11 +330,11 @@ internal class StickerRepository {
         attempts + 1
     }
 
-    /** Takes the sticker out of the description queue for good. */
+    /** Takes the sticker out of the description queue for good, beyond the reach of a set's re-read. */
     suspend fun giveUpOnDescribing(id: Long) {
         dbTransaction {
             TelegramStickersTable.update({ TelegramStickersTable.id eq id }) {
-                it[describeAttempts] = MAX_DESCRIBE_ATTEMPTS
+                it[describeAttempts] = REFUSED_ATTEMPTS
             }
         }
     }
@@ -369,6 +382,9 @@ internal class StickerRepository {
         // vision refuses explicit stickers, and downloads or calls fail; one failing this often leaves the
         // queue, or it would sit at the head and starve the rest.
         const val MAX_DESCRIBE_ATTEMPTS = 5
+
+        // past the failures' ceiling, so a refusal is never reopened as one
+        private const val REFUSED_ATTEMPTS = MAX_DESCRIBE_ATTEMPTS + 1
 
         private val log = KotlinLogging.logger {}
     }

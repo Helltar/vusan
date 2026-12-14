@@ -413,6 +413,36 @@ class StickerCatalogTest {
         assertNull(catalog.indexBlockFor(testChat(CHAT)))
     }
 
+    @Test
+    fun `a sticker whose attempts ran out is queued again at the set's daily check, a refused one is not`() = runBlocking {
+        val client = FakeStickerClient(setOf = listOf(sticker("a"), sticker("b")))
+        val catalog = catalog(client, visionAnswer = "penguin waving")
+
+        catalog.learn(sticker("a"))
+        awaitDescriptionPass(catalog)
+
+        // "a" as a vision outage leaves it, "b" as a refusal does
+        setDescribeAttempts("unique-a", StickerRepository.MAX_DESCRIBE_ATTEMPTS)
+        setDescribeAttempts("unique-b", StickerRepository.MAX_DESCRIBE_ATTEMPTS + 1)
+        backdateSetRefresh()
+
+        // the re-read puts "a" back in the queue for one attempt; the pass that describes it comes a poll later
+        awaitWorker(catalog) { storedStickers().first().describeAttempts < StickerRepository.MAX_DESCRIBE_ATTEMPTS }
+
+        assertEquals(
+            listOf(StickerRepository.MAX_DESCRIBE_ATTEMPTS - 1, StickerRepository.MAX_DESCRIBE_ATTEMPTS + 1),
+            storedStickers().map { it.describeAttempts },
+        )
+    }
+
+    private suspend fun setDescribeAttempts(uniqueId: String, attempts: Int) = Db.dbTransaction {
+        TelegramStickersTable.update({ TelegramStickersTable.fileUniqueId eq uniqueId }) {
+            it[description] = null
+            it[describeAttempts] = attempts
+        }
+        Unit
+    }
+
     // a set is learned only once the chat used it more than once
     private suspend fun StickerCatalog.learn(sticker: Sticker, chatId: Long = CHAT) {
         repeat(MIN_USES_IN_TEST) { observe(chatId, sticker) }

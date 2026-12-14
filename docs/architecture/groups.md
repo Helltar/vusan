@@ -118,8 +118,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   and emoji across that full chat-scoped collection, while `sendSticker` accepts only an id belonging to it and resends
   the matching `file_id`. Without a vision runtime the catalog is never constructed and neither tool is registered,
   matching the vision tools. A sticker the model refuses to describe, or one that repeatedly fails, is counted out after
-  `describe_attempts` so it neither enters the index nor blocks the queue behind it. The same worker re-reads each set a
-  day after it was last checked: a `file_id` is only a handle and a set's owner can edit or delete it, so stickers that
+  `describe_attempts` so it neither enters the index nor blocks the queue behind it. A refusal is final; a sticker that
+  ran out of attempts gets one more each time its set is re-read, since a vision outage spends all five within the hour it
+  lasts. The same worker re-reads each set a day after it was last checked: a `file_id` is only a handle and a set's owner can edit or delete it, so stickers that
   disappeared are dropped, changed handles are refreshed, and a set Telegram reports as gone (`STICKERSET_INVALID`) is
   forgotten entirely. Only that specific answer counts as gone — any other failure backs off instead of discarding
   descriptions already paid for. A send Telegram rejects for a bad `file_id` is fed back through `TelegramDelivery`'s
