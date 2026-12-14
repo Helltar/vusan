@@ -1,6 +1,5 @@
 package com.helltar.vusan.llm
 
-import com.helltar.vusan.agent.providerOutage
 import kotlinx.coroutines.runBlocking
 import java.time.Clock
 import java.time.Instant
@@ -60,7 +59,7 @@ class FallbackLlmClientTest {
     fun `a refusal is asked again of the fallback when the call allows it, and the primary stays in use`() = runBlocking {
         val primary = Refusing()
         val fallback = Scripted("from fallback")
-        val client = FallbackLlmClient(primary, "a", fallback, "b", FALLBACK_MODEL, FALLBACK_OPTIONS, { e, now -> e.providerOutage(now) }, TickingClock(start))
+        val client = FallbackLlmClient(primary, "a", fallback, "b", FALLBACK_MODEL, FALLBACK_OPTIONS, TickingClock(start))
         val allowing = ChatRequest(listOf(Message.User("hi")), options = RequestOptions(fallBackOnRefusal = true))
 
         assertEquals("from fallback", client.complete(PRIMARY_MODEL, allowing).message.text)
@@ -75,14 +74,14 @@ class FallbackLlmClientTest {
     @Test
     fun `a refusal reaches the caller when the call does not allow a second opinion`() = runBlocking {
         val fallback = Scripted("from fallback")
-        val client = FallbackLlmClient(Refusing(), "a", fallback, "b", FALLBACK_MODEL, FALLBACK_OPTIONS, { e, now -> e.providerOutage(now) }, TickingClock(start))
+        val client = FallbackLlmClient(Refusing(), "a", fallback, "b", FALLBACK_MODEL, FALLBACK_OPTIONS, TickingClock(start))
 
         assertEquals(StopReason.REFUSAL, client.complete(PRIMARY_MODEL, request()).stopReason)
         assertTrue(fallback.calls.isEmpty())
     }
 
     private fun client(primary: Scripted, fallback: Scripted, clock: Clock) =
-        FallbackLlmClient(primary, "subscription", fallback, "api key", FALLBACK_MODEL, FALLBACK_OPTIONS, { e, now -> e.providerOutage(now) }, clock)
+        FallbackLlmClient(primary, "subscription", fallback, "api key", FALLBACK_MODEL, FALLBACK_OPTIONS, clock)
 
     private fun request(cacheKey: String? = "vusan-abc") = ChatRequest(listOf(Message.User("hi")), options = RequestOptions(promptCacheKey = cacheKey))
 
@@ -104,7 +103,7 @@ class FallbackLlmClientTest {
     fun `the conversation's cache key travels to a fallback that keeps one`() = runBlocking {
         val primary = Scripted("x", failWith = LlmException("Codex", 429, USAGE_LIMIT_BODY))
         val fallback = Scripted("y")
-        val client = FallbackLlmClient(primary, "a", fallback, "b", PRIMARY_MODEL, RequestOptions(promptCacheKey = "vusan"), { e, now -> e.providerOutage(now) }, TickingClock(start))
+        val client = FallbackLlmClient(primary, "a", fallback, "b", PRIMARY_MODEL, RequestOptions(promptCacheKey = "vusan"), TickingClock(start))
 
         client.complete(PRIMARY_MODEL, request("vusan-abc"))
 

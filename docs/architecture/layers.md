@@ -55,9 +55,9 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   `telegram/` fills in the tags the contract describes instead of spelling its own, `TurnSurroundings` reads what the chat around
   the turn adds to it — the group's diary, the slice of what the group was just saying, the sticker shortlist — each only
   where it applies, `TurnHistory` decides what the finished turn leaves
-  behind, and `ProviderErrors` reads a provider's refusal out of the status and body the client kept and picks the
-  reply it earns — and, for `llm/FallbackLlmClient`, how long the primary is out for, which is also what `TurnPrompt`'s
-  `<current_model>` block and the status message's fallback line read to say who is answering. `AgentFactory` builds
+  behind, and `FailureReplies` picks the canned reply a failed turn earns from the `llm/LlmFailure` verdict — the one
+  `llm/` reads out of the status and body the client kept, and that the repeat, the fallback's outage and the reply
+  all share. `AgentFactory` builds
   the `AgentTurn` (system prompt + history + tools over the model client) and budgets its model context, and
   `AgentTurn` is the agent loop itself; `SystemPrompt` keeps the deployment's customizable personality and the
   fixed delivery/tool contract in separate XML-delimited blocks, the contract naming the model and whichever of

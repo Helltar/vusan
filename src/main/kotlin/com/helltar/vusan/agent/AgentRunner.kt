@@ -10,7 +10,8 @@ import com.helltar.vusan.llm.TokenUsage
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
-import com.helltar.vusan.llm.codex.CodexAuthException
+import com.helltar.vusan.llm.isContextOverflow
+import com.helltar.vusan.llm.llmFailure
 import com.helltar.vusan.config.ConversationConfig
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutbox
@@ -438,32 +439,27 @@ class AgentRunner(
     private fun replyForAgentFailure(context: RequestContext, e: Throwable): String {
         val messages = Messages.of(context.language)
 
-        // the ChatGPT session died mid-turn (expired, revoked, reused refresh token): nothing to retry, so
-        // say so plainly.
-        generateSequence(e) { it.cause }.filterIsInstance<CodexAuthException>().firstOrNull()?.let { authError ->
-            log.error { "codex auth failed for chat=${context.chat.id} user=${context.sender.id}: ${authError.message}" }
-            return messages.signInRequiredReply
-        }
-
         // a refusal is an answer, not an error, so there is no provider error to read
         generateSequence(e) { it.cause }.filterIsInstance<ModelRefusal>().firstOrNull()?.let { refusal ->
             log.warn { "model declined the request for chat=${context.chat.id} user=${context.sender.id}: reason=[${refusal.reason.orEmpty()}]" }
             return messages.contentPolicyReply
         }
 
-        val providerError = e.providerError()
+        val failure = e.llmFailure()
 
-        if (providerError == null) {
+        if (failure == null) {
             log.error(e) { "agent.run failed for chat=${context.chat.id} user=${context.sender.id}" }
             return messages.fallbackErrorReply
         }
 
+        // a dead sign-in (an expired or revoked ChatGPT session included) is the operator's to fix, the rest
+        // the provider's
         log.warn {
-            "agent.run provider error for chat=${context.chat.id} user=${context.sender.id}: " +
-                    providerError.message?.collapseWhitespaceAndCap(PROVIDER_ERROR_LOG_MAX_CHARS)
+            "agent.run provider error for chat=${context.chat.id} user=${context.sender.id}: failure=[$failure] " +
+                    e.message?.collapseWhitespaceAndCap(PROVIDER_ERROR_LOG_MAX_CHARS)
         }
 
-        return messages.providerErrorReply(providerError)
+        return messages.failureReply(failure)
     }
 
     private companion object {

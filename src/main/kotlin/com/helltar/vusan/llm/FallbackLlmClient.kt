@@ -28,8 +28,8 @@ class ProviderOutage(val until: Instant, val deadlineNamed: Boolean)
  * primary is left alone until the named deadline, then probed with one call.
  *
  * It wraps the client rather than the agent so every call is covered (turns, recaps, diary entries, vision on
- * the chat model) and a turn that hits the limit finishes on the fallback. [outageOf] reads a failure into
- * its outage, or `null` when the failure is not the provider's and reaches the caller.
+ * the chat model) and a turn that hits the limit finishes on the fallback. A failure that is no outage
+ * ([providerOutage]) reaches the caller.
  */
 class FallbackLlmClient(
     private val primary: LlmClient,
@@ -38,7 +38,6 @@ class FallbackLlmClient(
     private val fallbackLabel: String,
     private val fallbackModel: LlmModel,
     private val fallbackOptions: RequestOptions,
-    private val outageOf: (failure: Throwable, now: Instant) -> ProviderOutage?,
     private val clock: Clock = Clock.systemUTC(),
 ) : LlmClient {
 
@@ -76,7 +75,7 @@ class FallbackLlmClient(
                 primary.complete(model, request).also { if (known != null) recovered() }
             } catch (e: Throwable) {
                 e.rethrowIfCancellation()
-                val outage = outageOf(e, now) ?: throw e
+                val outage = e.providerOutage(now) ?: throw e
 
                 primaryOutage = outage
 

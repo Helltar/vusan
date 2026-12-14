@@ -36,6 +36,14 @@ class RetryingLlmClientTest {
         assertFalse(isRepeatableFailure(IllegalStateException("not a provider failure")))
     }
 
+    // the repeat reads the same verdict as the fallback, so a phrase learned for one holds for both
+    @Test
+    fun `a spent budget or a moderation refusal behind a server status is final too`() {
+        assertFalse(isRepeatableFailure(error(503, "You have run out of credits")))
+        assertFalse(isRepeatableFailure(error(502, "budget limit exceeded, resets at 2026-07-28T09:00:00Z")))
+        assertFalse(isRepeatableFailure(error(500, """{"error":{"code":"moderation_blocked"}}""")))
+    }
+
     @Test
     fun `a call that fails once on the server's side is made again`() = runBlocking {
         var calls = 0

@@ -13,15 +13,6 @@ import kotlin.time.Duration.Companion.seconds
 private val REPEATABLE_STATUSES = setOf(500, 502, 503, 504)
 private val REPEATABLE_BODY_REGEX = Regex("server_error|overloaded", RegexOption.IGNORE_CASE)
 
-// what a repeat cannot fix under any status: a spent allowance names its deadline and goes to the fallback at
-// once, and a refused request is refused again.
-private val FINAL_BODY_REGEX =
-    Regex(
-        "usage_limit_reached|usage limit reached|usage_not_included|quota|" +
-                "cyber_policy|content[_ ]policy|content[_ ]filter|invalid_prompt|was flagged",
-        RegexOption.IGNORE_CASE,
-    )
-
 /**
  * Whether a call that failed with [failure] is worth repeating as is. Rate limits are left out on purpose: on
  * the subscription a `429` is the allowance running out, and elsewhere the fallback is faster. So are
@@ -30,7 +21,10 @@ private val FINAL_BODY_REGEX =
  */
 internal fun isRepeatableFailure(failure: Throwable): Boolean {
     if (failure !is LlmException) return false
-    if (failure.body?.let(FINAL_BODY_REGEX::containsMatchIn) == true) return false
+
+    // what a repeat cannot fix under any status: a spent allowance names its deadline and goes to the
+    // fallback at once, and a refused request is refused again.
+    if (failure.llmFailure() is LlmFailure.ContentRefused || failure.llmFailure() is LlmFailure.AllowanceSpent) return false
 
     return failure.cutShort ||
             failure.status in REPEATABLE_STATUSES ||

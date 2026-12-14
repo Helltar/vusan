@@ -4,6 +4,11 @@ import com.helltar.vusan.i18n.EnglishMessages
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.llm.LlmException
+import com.helltar.vusan.llm.isContextOverflow
+import com.helltar.vusan.llm.llmFailure
+import com.helltar.vusan.llm.providerError
+import com.helltar.vusan.llm.providerOutage
+import com.helltar.vusan.llm.usageLimitResetIn
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,14 +50,14 @@ class ProviderErrorReplyTest {
 
     @Test
     fun `a spent subscription is answered with the wait it reported`() {
-        val reply = EnglishMessages.providerErrorReply(error(429, usageLimitBody), now)
+        val reply = EnglishMessages.failureReply(error(429, usageLimitBody).llmFailure(now))
 
         assertEquals("Usage limit reached, resets in about 10min, try again then", reply)
     }
 
     @Test
     fun `a spent subscription without a reset time stays vague`() {
-        val reply = EnglishMessages.providerErrorReply(error(429, "insufficient_quota"), now)
+        val reply = EnglishMessages.failureReply(error(429, "insufficient_quota").llmFailure(now))
 
         assertEquals(EnglishMessages.subscriptionLimitReply(null), reply)
         assertTrue("try again later" in reply, reply)
@@ -70,14 +75,14 @@ class ProviderErrorReplyTest {
 
     @Test
     fun `an ordinary rate limit and an overloaded server ask for a retry instead`() {
-        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.providerErrorReply(error(429, "rate_limit_exceeded"), now))
-        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.providerErrorReply(error(529, """{"type":"overloaded_error"}"""), now))
+        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.failureReply(error(429, "rate_limit_exceeded").llmFailure(now)))
+        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.failureReply(error(529, """{"type":"overloaded_error"}""").llmFailure(now)))
     }
 
     @Test
     fun `an expired key asks for a new sign-in`() {
-        assertEquals(EnglishMessages.signInRequiredReply, EnglishMessages.providerErrorReply(error(401, "token_expired"), now))
-        assertEquals(EnglishMessages.signInRequiredReply, EnglishMessages.providerErrorReply(error(401, ""), now))
+        assertEquals(EnglishMessages.signInRequiredReply, EnglishMessages.failureReply(error(401, "token_expired").llmFailure(now)))
+        assertEquals(EnglishMessages.signInRequiredReply, EnglishMessages.failureReply(error(401, "").llmFailure(now)))
     }
 
     // an unserved region or a model the key may not use is not a dead sign-in
@@ -85,7 +90,7 @@ class ProviderErrorReplyTest {
     fun `a forbidden request is not taken for a dead sign-in`() {
         val forbidden = error(403, """{"error":{"type":"permission_error"}}""")
 
-        assertEquals(EnglishMessages.fallbackErrorReply, EnglishMessages.providerErrorReply(forbidden, now))
+        assertEquals(EnglishMessages.fallbackErrorReply, EnglishMessages.failureReply(forbidden.llmFailure(now)))
         assertNull(forbidden.providerOutage(now))
     }
 
@@ -97,12 +102,12 @@ class ProviderErrorReplyTest {
             """{"type":"error","error":{"type":"invalid_request","code":"cyber_policy",""" +
                     """"message":"This request was flagged as a security risk. Try rephrasing it."}}"""
 
-        assertEquals(EnglishMessages.contentPolicyReply, EnglishMessages.providerErrorReply(error(200, body), now))
+        assertEquals(EnglishMessages.contentPolicyReply, EnglishMessages.failureReply(error(200, body).llmFailure(now)))
     }
 
     @Test
     fun `a moderation refusal on any provider reads the same`() {
-        assertEquals(EnglishMessages.contentPolicyReply, EnglishMessages.providerErrorReply(error(400, "content_policy_violation"), now))
+        assertEquals(EnglishMessages.contentPolicyReply, EnglishMessages.failureReply(error(400, "content_policy_violation").llmFailure(now)))
     }
 
     @Test
@@ -114,7 +119,7 @@ class ProviderErrorReplyTest {
 
     @Test
     fun `an unrecognized provider error falls back`() {
-        assertEquals(EnglishMessages.fallbackErrorReply, EnglishMessages.providerErrorReply(error(500, "server_error"), now))
+        assertEquals(EnglishMessages.fallbackErrorReply, EnglishMessages.failureReply(error(500, "server_error").llmFailure(now)))
     }
 
     @Test
@@ -136,7 +141,7 @@ class ProviderErrorReplyTest {
         // xai's answer on 2026-10-22 once the account's credits ran out
         val paymentRequired = error(402, """{"code":"personal-team-blocked:spending-limit","error":"You have run out of credits or need a Grok subscription."}""")
         assertEquals(now.plusSeconds(1800), assertNotNull(paymentRequired.providerOutage(now)).until)
-        assertEquals(EnglishMessages.subscriptionLimitReply(null), EnglishMessages.providerErrorReply(paymentRequired, now))
+        assertEquals(EnglishMessages.subscriptionLimitReply(null), EnglishMessages.failureReply(paymentRequired.llmFailure(now)))
         assertNotNull(error(403, "You have run out of credits").providerOutage(now), "the same words behind a 403")
 
         val rateLimited = assertNotNull(error(429, "rate_limit_exceeded").providerOutage(now))
@@ -174,7 +179,7 @@ class ProviderErrorReplyTest {
         val spent = assertNotNull(keyLimit.providerOutage(now))
         assertEquals(now.plusSeconds(800), spent.until)
         assertTrue(spent.deadlineNamed)
-        assertEquals(EnglishMessages.subscriptionLimitReply(800.seconds), EnglishMessages.providerErrorReply(keyLimit, now))
+        assertEquals(EnglishMessages.subscriptionLimitReply(800.seconds), EnglishMessages.failureReply(keyLimit.llmFailure(now)))
 
         val budget = error(403, """{"error":{"message":"Budget limit exceeded (monthly limit). Contact your org admin.","code":403}}""")
         assertEquals(now.plusSeconds(1800), assertNotNull(budget.providerOutage(now)).until, "no deadline, so the default wait")
@@ -213,7 +218,7 @@ class ProviderErrorReplyTest {
         val body = "error.resets_at=<null>\nerror.resets_in_seconds=<null>\nerror.type=usage_limit_reached"
 
         assertNull(usageLimitResetIn(body, now))
-        assertEquals(EnglishMessages.subscriptionLimitReply(null), EnglishMessages.providerErrorReply(error(429, body), now))
+        assertEquals(EnglishMessages.subscriptionLimitReply(null), EnglishMessages.failureReply(error(429, body).llmFailure(now)))
     }
 
     @Test
