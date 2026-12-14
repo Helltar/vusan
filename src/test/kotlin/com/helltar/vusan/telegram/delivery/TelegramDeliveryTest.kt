@@ -6,6 +6,7 @@ import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
+import com.helltar.vusan.outbox.OutboxItem
 import java.io.Serializable
 import java.lang.reflect.Proxy
 import java.net.SocketTimeoutException
@@ -28,6 +29,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.telegram.telegrambots.meta.api.methods.ActionType
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage
+import org.telegram.telegrambots.meta.api.methods.send.SendPhoto
 import org.telegram.telegrambots.meta.api.methods.send.SendVideo
 import org.telegram.telegrambots.meta.api.objects.ApiResponse
 import org.telegram.telegrambots.meta.api.objects.chat.Chat
@@ -304,6 +306,27 @@ class TelegramDeliveryTest {
         )
     }
 
+    // the photo went to the chat and the closing words to the private chat: as a caption they would be posted in
+    // the chat and never reach the person
+    @Test
+    fun `a comment meant for the private chat never rides on the chat's photo`() = runBlocking {
+        val client = RecordingClient()
+        val photo = OutboxItem(BotOutput.Photo(oneByte, "p.png"), toPrivate = false)
+
+        TelegramDelivery(client.proxy).deliver(
+            TurnDelivery(
+                result = AgentResult(outputs = listOf(photo), comment = "only for you", commentToPrivate = true),
+                destination = Destination(testChat(-7)),
+                recipient = testUser(2),
+                language = Language.ENGLISH,
+            ),
+        )
+
+        assertEquals(listOf<String?>(null), client.photoCaptions)
+        assertEquals(listOf("only for you"), client.sentTexts)
+        assertEquals(listOf("2"), client.textChats)
+    }
+
     // a task fired in a forum after its creator message is gone has only the topic to keep the answer out of
     // General.
     @Test
@@ -445,7 +468,9 @@ class TelegramDeliveryTest {
 
         val replyTargets = mutableListOf<Int?>()
         val sentTexts = mutableListOf<String>()
+        val textChats = mutableListOf<String>()
         val threadIds = mutableListOf<Int?>()
+        val photoCaptions = mutableListOf<String?>()
 
         val proxy: TelegramClient =
             Proxy.newProxyInstance(
@@ -461,7 +486,13 @@ class TelegramDeliveryTest {
                 is SendMessage -> {
                     replyTargets += request.replyParameters?.messageId
                     sentTexts += request.text
+                    textChats += request.chatId
                     threadIds += request.messageThreadId
+                    CompletableFuture.completedFuture(Message())
+                }
+
+                is SendPhoto -> {
+                    photoCaptions += request.caption
                     CompletableFuture.completedFuture(Message())
                 }
 

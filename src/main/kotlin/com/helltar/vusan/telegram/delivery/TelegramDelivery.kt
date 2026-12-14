@@ -419,7 +419,7 @@ class TelegramDelivery(
         }
 
         val captionIndex =
-            comment?.takeIf { it.length <= MAX_CAPTION_CHARS }?.let { singleCaptionIndex(result.outputs) } ?: -1
+            comment?.takeIf { it.length <= MAX_CAPTION_CHARS }?.let { singleCaptionIndex(result.outputs, result.commentToPrivate) } ?: -1
         var captionArrived = false
 
         for ((index, item) in result.outputs.withIndex()) {
@@ -444,8 +444,9 @@ class TelegramDelivery(
         return DispatchOutcome(replyUnavailable, chatUnreachable, privateBlocked)
     }
 
-    // an already delivered item can neither carry the caption nor keep the last media output from taking it.
-    private fun singleCaptionIndex(outputs: List<OutboxItem>): Int {
+    // an already delivered item can neither carry the caption nor keep the last media output from taking it, and
+    // a caption goes only where the comment goes: words meant for the private chat must not ride on the chat's media.
+    private fun singleCaptionIndex(outputs: List<OutboxItem>, commentToPrivate: Boolean): Int {
         val pending = outputs.withIndex().filter { !it.value.delivered }
 
         if (
@@ -457,7 +458,7 @@ class TelegramDelivery(
         ) {
             return -1
         }
-        val captionables = pending.filter { it.value.output.acceptsCaption }
+        val captionables = pending.filter { it.value.output.acceptsCaption && it.value.toPrivate == commentToPrivate }
 
         return if (captionables.size == 1) captionables.single().index else -1
     }
