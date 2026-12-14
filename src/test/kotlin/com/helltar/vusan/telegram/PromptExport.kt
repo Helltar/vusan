@@ -29,7 +29,6 @@ import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.tasks.TasksRepository
-import com.helltar.vusan.telegram.WidgetRegistry
 import com.helltar.vusan.telegram.tools.TelegramToolSets
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.tools.ToolCatalogFactory

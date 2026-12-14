@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.inbound
 
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import org.telegram.telegrambots.meta.api.objects.EntityType
 import org.telegram.telegrambots.meta.api.objects.MessageEntity
 

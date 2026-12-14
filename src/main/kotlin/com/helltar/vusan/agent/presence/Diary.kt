@@ -4,7 +4,7 @@ import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.grouplog.dayEntries
 import com.helltar.vusan.agent.grouplog.renderedDay
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging

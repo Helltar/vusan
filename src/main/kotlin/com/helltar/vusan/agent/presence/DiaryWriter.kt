@@ -5,7 +5,7 @@ import com.helltar.vusan.llm.LlmClient
 import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.llm.RequestOptions
-import com.helltar.vusan.agent.completeWithin
+import com.helltar.vusan.llm.completeWithin
 import com.helltar.vusan.common.xmlBlock
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.LocalDate

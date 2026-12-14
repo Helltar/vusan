@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent.conversation
 
-import com.helltar.vusan.agent.estimateTokens
+import com.helltar.vusan.llm.estimateTokens
 import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.request.ChatRef

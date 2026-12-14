@@ -25,6 +25,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import com.helltar.vusan.llm.estimateTokens
+import com.helltar.vusan.llm.ESTIMATED_BYTES_PER_TOKEN
 
 data class ToolEvent(
     val toolCallId: String,

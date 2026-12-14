@@ -12,6 +12,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import com.helltar.vusan.llm.estimateTokens
 
 class TurnCompactionTest {
 

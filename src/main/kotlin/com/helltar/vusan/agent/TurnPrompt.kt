@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import com.helltar.vusan.common.neutralizePromptBlocks
 
 /**
  * Everything the model is shown for this turn, request last.

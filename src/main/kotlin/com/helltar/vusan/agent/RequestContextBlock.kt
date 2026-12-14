@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import com.helltar.vusan.common.neutralizePromptBlocks
 
 /**
  * The turn's origin rendered for the model: where it answers and whom.

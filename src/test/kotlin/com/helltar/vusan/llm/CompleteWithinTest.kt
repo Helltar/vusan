@@ -1,10 +1,5 @@
-package com.helltar.vusan.agent
+package com.helltar.vusan.llm
 
-import com.helltar.vusan.llm.ChatRequest
-import com.helltar.vusan.llm.LlmModel
-import com.helltar.vusan.llm.Message
-import com.helltar.vusan.llm.ScriptedLlmClient
-import com.helltar.vusan.llm.textReply
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals

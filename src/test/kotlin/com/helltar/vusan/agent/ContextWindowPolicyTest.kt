@@ -5,6 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import com.helltar.vusan.llm.estimateTokens
+import com.helltar.vusan.llm.ESTIMATED_BYTES_PER_TOKEN
 
 class ContextWindowPolicyTest {
 

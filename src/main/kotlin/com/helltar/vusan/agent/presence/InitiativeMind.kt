@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent.presence
 
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.llm.ChatRequest
 import com.helltar.vusan.llm.LlmClient
 import com.helltar.vusan.llm.LlmModel

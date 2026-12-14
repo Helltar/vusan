@@ -2,21 +2,12 @@ package com.helltar.vusan.agent
 
 import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.ToolDefinition
-import kotlin.math.ceil
-
-// bytes/3 overestimates typical latin text while staying usable for cyrillic, CJK, emoji, JSON and code. real
-// tokenizers differ, so [ContextWindowPolicy] keeps a separate safety reserve.
-internal const val ESTIMATED_BYTES_PER_TOKEN = 3
+import com.helltar.vusan.llm.estimateTokens
+import com.helltar.vusan.llm.ESTIMATED_BYTES_PER_TOKEN
 
 // the widest character this bot handles: cyrillic is two bytes in UTF-8, latin one. turns a token budget into
 // a character cap that does not double on cyrillic.
 private const val ESTIMATED_BYTES_PER_CHAR = 2
-
-internal fun estimateTokens(text: String): Int {
-    if (text.isEmpty()) return 0
-
-    return ceil(text.encodeToByteArray().size.toDouble() / ESTIMATED_BYTES_PER_TOKEN).toInt().coerceAtLeast(1)
-}
 
 data class ContextTokenBudget(
     val contextWindowTokens: Int,

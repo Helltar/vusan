@@ -6,8 +6,8 @@ import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.llm.RequestOptions
 import com.helltar.vusan.agent.ContextWindowPolicy
-import com.helltar.vusan.agent.completeWithin
-import com.helltar.vusan.agent.estimateTokens
+import com.helltar.vusan.llm.completeWithin
+import com.helltar.vusan.llm.estimateTokens
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.xmlBlock

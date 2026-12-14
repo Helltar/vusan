@@ -5,7 +5,7 @@ import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.grouplog.LoggedFiles
 import com.helltar.vusan.agent.grouplog.mediaMarker
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.limitTo

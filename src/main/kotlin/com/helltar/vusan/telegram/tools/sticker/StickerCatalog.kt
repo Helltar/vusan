@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram.tools.sticker
 
 import com.helltar.vusan.agent.presence.StickerCandidate
 import com.helltar.vusan.agent.presence.StickerShortlist
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.xmlBlock

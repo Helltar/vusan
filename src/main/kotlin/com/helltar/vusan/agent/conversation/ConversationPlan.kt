@@ -1,8 +1,8 @@
 package com.helltar.vusan.agent.conversation
 
-import com.helltar.vusan.agent.ESTIMATED_BYTES_PER_TOKEN
-import com.helltar.vusan.agent.MESSAGE_OVERHEAD_TOKENS
-import com.helltar.vusan.agent.estimateTokens
+import com.helltar.vusan.llm.ESTIMATED_BYTES_PER_TOKEN
+import com.helltar.vusan.llm.MESSAGE_OVERHEAD_TOKENS
+import com.helltar.vusan.llm.estimateTokens
 import com.helltar.vusan.common.limitTo
 import java.time.Instant
 

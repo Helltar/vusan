@@ -2,7 +2,6 @@ package com.helltar.vusan.telegram.inbound
 
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.UserRef
-import com.helltar.vusan.telegram.inbound.realReplyOrNull
 import com.helltar.vusan.agent.addressing.AmbientCandidate
 import org.telegram.telegrambots.meta.api.objects.message.Message
 

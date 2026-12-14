@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent.grouplog
 
-import com.helltar.vusan.agent.neutralizePromptBlocks
+import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import java.time.LocalDate

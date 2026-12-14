@@ -5,14 +5,9 @@ import com.helltar.vusan.llm.Part
 import com.helltar.vusan.llm.ToolDefinition
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.helltar.vusan.llm.estimateTokens
 
 internal const val FOLDED_RESULT = "[result dropped to make room in the context; its label still holds the whole of it for any argument that takes a label, or call the tool again]"
-
-// what a message costs beyond its text: role, ids, the provider's framing
-internal const val MESSAGE_OVERHEAD_TOKENS = 12
-
-// what a tool schema costs beyond its text: the JSON framing of its parameters
-internal const val TOOL_SCHEMA_OVERHEAD_TOKENS = 32
 
 // shorter arguments say what the call was (a path, a query) and are kept whole
 private const val KEPT_ARGUMENTS_CHARS = 200
@@ -49,29 +44,6 @@ internal fun List<Message>.foldedToFit(ceilingTokens: Int, turnStart: Int): List
 
     return folded
 }
-
-/** A message's cost in the budget's estimate; an image is a size, not a text. */
-internal fun estimateTokens(message: Message): Int =
-    MESSAGE_OVERHEAD_TOKENS +
-            when (message) {
-                is Message.System -> estimateTokens(message.text)
-                is Message.User -> message.parts.sumOf(::estimateTokens)
-                is Message.Assistant -> message.parts.sumOf(::estimateTokens)
-                is Message.ToolResults -> message.results.sumOf { estimateTokens(it.output) + MESSAGE_OVERHEAD_TOKENS }
-                // its schemas count with the tools the model is shown
-                is Message.ToolsOffered -> message.names.sumOf(::estimateTokens)
-            }
-
-internal fun estimateTokens(tools: List<ToolDefinition>): Int =
-    tools.sumOf { estimateTokens("${it.name} ${it.description} ${it.parameters}") + TOOL_SCHEMA_OVERHEAD_TOKENS }
-
-private fun estimateTokens(part: Part): Int =
-    when (part) {
-        is Part.Text -> estimateTokens(part.text)
-        is Part.ToolCall -> estimateTokens(part.arguments.toString()) + MESSAGE_OVERHEAD_TOKENS
-        is Part.Reasoning -> estimateTokens(part.raw.toString())
-        is Part.Image -> part.bytes.size / ESTIMATED_BYTES_PER_TOKEN
-    }
 
 internal fun Message.ToolResults.isFolded(): Boolean = results.all { it.output.endsWith(FOLDED_RESULT) }
 

@@ -1,11 +1,6 @@
-package com.helltar.vusan.agent
+package com.helltar.vusan.llm
 
 import com.helltar.vusan.common.limitTo
-import com.helltar.vusan.llm.ChatRequest
-import com.helltar.vusan.llm.LlmClient
-import com.helltar.vusan.llm.LlmModel
-import com.helltar.vusan.llm.Message
-import com.helltar.vusan.llm.Reply
 import io.github.oshai.kotlinlogging.KotlinLogging
 
 private val log = KotlinLogging.logger("CompleteWithin")

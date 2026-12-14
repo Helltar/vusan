@@ -169,7 +169,7 @@ what they describe:
   parrot them.
 - Text a model writes for the bot to keep — a recap, a diary entry, a memory
   item — is held to its limit by asking the model again: `completeWithin` in
-  [`agent/CompleteWithin.kt`](src/main/kotlin/com/helltar/vusan/agent/CompleteWithin.kt)
+  [`llm/CompleteWithin.kt`](src/main/kotlin/com/helltar/vusan/llm/CompleteWithin.kt)
   for a side call, a refusal the model reads for a tool argument. Never cut it
   silently: a cut drops what was written last.
 - The blocks the current request arrives in — `<reply_context>`,
