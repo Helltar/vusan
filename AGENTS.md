@@ -28,7 +28,9 @@ searching broadly. Prefer clean removals over compatibility shims.
 
 ## Architecture Rules
 
-Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture/layers.md).
+Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture/layers.md):
+top-level packages form layers, and `PackageLayersTest` fails on any import
+that closes a cycle — move what both sides need down instead.
 
 - Vusan is a Telegram bot and nothing else; there is no second messenger to
   keep code neutral for. Telegram's ids, formatting and limits may appear
@@ -42,7 +44,7 @@ Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture
   Identity is Telegram's own numbers: `UserRef` and `ChatRef` wrap the `Long`
   ids, message and topic ids are `Int`, as the Bot API has them.
 - Outside `telegram/`, deliver through `delivery/OutputDelivery` and read chat
-  facts through `request/ChatProfileLookup`. Shared code, `tasks/` included,
+  facts through `request/ChatProfileLookup`. Shared code, `scheduler/` included,
   holds no `TelegramClient` and imports neither the SDK nor `telegram/`;
   `PlatformBoundaryTest`'s allowlist may only shrink.
 - Tools enqueue an immutable `BotOutput` (invariants in `init {}` blocks) into

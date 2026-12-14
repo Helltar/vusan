@@ -2,24 +2,35 @@
 
 The packages under `src/main/kotlin/com/helltar/vusan/` and what each one owns. Part of the [architecture index](../architecture.md).
 
+The packages form layers: each imports only from the ones below it, and none reaches back up, directly or
+through another (`PackageLayersTest` fails on a cycle). From the top:
+
 ```
-Telegram ──► telegram/ ──► agent/ ◄──► tools/ ──► external services
-                │            │           │
-                │            │           └─ writes outputs into ─► outbox/
-                │            ├─ asks the model through ─► llm/ ──► model providers
-                │            ├─ reads/stores the dialogue via ─► conversation/ ─► infra/
-                │            └─ reads/stores memory via ──► memory/ ──► infra/
-                ├─ records every group message into ─► grouplog/ ─► infra/
-                │                                          ▲
-                │            presence/ ── reads ─────┘  (and speaks through delivery/)
-                └─ delivers outbox back to Telegram
+Main.kt         the composition root: builds everything and wires telegram/ in
+telegram/       Telegram I/O: receiving, delivering, buttons, the tools that need the Bot API client
+scheduler/      fires scheduled tasks as agent turns
+agent/          the turn engine: the queue, the prompt, the loop, what a turn leaves behind
+i18n/           the canned strings, one file per language
+tools/          the tool sets, their catalog, and the per-turn shelf, budget and narrator they share
+addressing/     whether an untagged group message is for the bot
+presence/       the diary and the initiative, and who asked to be left alone
+tasks/          scheduled tasks as stored: the repository, recurrence, parsing
+grouplog/       the group transcript, its reader, and erasing a group
+delivery/       the delivery port and its addresses
+stt/            speech to text
+config/         .env into settings, and the model wiring
+conversation/   history per conversation and its recap
+memory/         what the bot keeps about a person or a group
+outbox/         the output model: what a turn queues, and the result it hands to delivery
+request/        the input model: who, where, what was attached, in which language
+llm/            the model clients, what a failure means, the context budget; knows nothing about the bot
+infra/          the database and the HTTP clients
+common/         small helpers with no knowledge of the bot
 ```
 
-`agent/` and `tools/` point both ways, and are one layer rather than two: the runner has to name the tool sets it
-recognizes (`ToolActivity` maps a tool's own method reference to what the chat is shown while it runs, so a rename
-cannot silently break the mapping), and a tool reads the store its capability is about — `MemoryTools` the memory
-repository, `GroupLogTools` the transcript. Those stores sit under `agent/` because
-that is who owns writing them, not because only `agent/` reads them. No other arrow here is bidirectional.
+A store sits below everything that reads it, whoever writes it: `MemoryTools` reads `memory/` as the runner does,
+`GroupLogTools` `grouplog/` as `telegram/` does. A tool says what the chat is shown while it runs (`@Activity`), so
+the runner never names a tool set.
 
 - **`telegram/`** — Telegram I/O, split by direction. `TelegramBotRunner` at the root receives updates (text, voice,
   audio, sticker, photo, video, video note, GIF, document, album, callback query), filters them by allowlist and ban
@@ -49,8 +60,7 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
 - **`agent/`** — agent orchestration. `AgentRunner` serializes the turns of one conversation, assembles
   the current user turn (chat metadata + durable memory + request), and owns every history write for it, so no other
   layer appends or clears turns behind a running turn's back. What it orchestrates sits beside it, one file per concern:
-  `TurnPrompt` renders the blocks the model is shown for this turn, `TurnShelf` keeps what the turn's tool calls made
-  under the labels later calls take it by, `TurnInput` writes the ones the request itself
+  `TurnPrompt` renders the blocks the model is shown for this turn, `TurnInput` writes the ones the request itself
   arrives in — what it replies to, the quoted fragment, the attachment, an album, a transcript, a pressed choice — so
   `telegram/` fills in the tags the contract describes instead of spelling its own, `TurnSurroundings` reads what the chat around
   the turn adds to it — the group's diary, the slice of what the group was just saying, the sticker shortlist — each only
@@ -61,21 +71,29 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   the `AgentTurn` (system prompt + history + tools over the model client) and budgets its model context, and
   `AgentTurn` is the agent loop itself; `SystemPrompt` keeps the deployment's customizable personality and the
   fixed delivery/tool contract in separate XML-delimited blocks, the contract naming the model and whichever of
-  pictures and videos this deployment cannot make. `conversation/` groups turns into complete
-  interactions, persists raw history and maintains its semantic recap; `ConversationPlanner` picks what of it a prompt
-  carries, recapping first when it does not fit. All of it is keyed by a `ConversationScope` — one
-  person in one chat, so a private exchange can never be replayed as that person's own words inside a group, and what
-  travels between chats is durable memory rather than raw turns; `memory/` stores that memory under a
-  `MemoryOwner` (one person, or one group), which survives a history clear and is injected as
-  `<user_memory>`/`<group_memory>`; `grouplog/` is the group transcript, keyed by chat alone, holding every message the bot saw in a group rather than only the turns it took
-  part in. `GroupLogReader` answers a window from it under a character budget, giving each closed day as its diary
-  entry when the window is too wide to quote — through the `RememberedDays` port, so it never names `presence/`. `presence/` is what the bot does in a
-  group with nobody asking: `Diary` writes an entry about each closed day, and `Initiative` looks over a chat people are
-  writing in and now and then reacts or says something. Neither is a turn — no history, no tools, one model call each;
-  see [Background and side flows](groups.md). `LeaveAloneRepository`
+  pictures and videos this deployment cannot make.
+- **`conversation/`** — groups turns into complete interactions, persists raw history and maintains its semantic
+  recap; `ConversationPlanner` picks what of it a prompt carries, recapping first when it does not fit. All of it is
+  keyed by a `ConversationScope` — one person in one chat, so a private exchange can never be replayed as that person's
+  own words inside a group, and what travels between chats is durable memory rather than raw turns. A turn reads its
+  conversation's revision when it starts and stores nothing once a `/clear` or a `/forget` moved it.
+- **`memory/`** — durable memory under a `MemoryOwner` (one person, or one group), which survives a history clear and
+  is injected as `<user_memory>`/`<group_memory>`.
+- **`grouplog/`** — the group transcript, keyed by chat alone, holding every message the bot saw in a group rather than
+  only the turns it took part in. `GroupLogReader` answers a window from it under a character budget, giving each
+  closed day as its diary entry when the window is too wide to quote — through the `RememberedDays` port, so it never
+  names `presence/`. `ChatErasure` forgets a group for the owner: its log and diary, or with everything also its
+  memory and every conversation there.
+- **`presence/`** — what the bot does in a group with nobody asking: `Diary` writes an entry about each closed day, and
+  `Initiative` looks over a chat people are writing in and now and then reacts or says something. Neither is a turn —
+  no history, no tools, one model call each; see [Background and side flows](groups.md). `LeaveAloneRepository`
   beside them holds who asked not to be written to, which is what both, the ambient gate and the turn's context block
   keep to.
-- **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …).
+- **`addressing/`** — `AmbientAddressing`, the gate that asks a classifier whether an untagged group message is meant
+  for the bot, and the classifiers behind it.
+- **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …),
+  and at its root what every tool shares within a turn: `TurnShelf` keeps what the turn's calls made under the labels
+  later calls take it by, `TurnToolBudget` the room left for results, `TurnNarrator` what a tool may say mid-turn.
   `ToolCatalogFactory` owns clients and builds a per-request `ToolCatalog` from required tools, optional tools whose
   env/config is present, and the tools `telegram/` adds through the `PlatformToolSets` port — a tool that needs the
   Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
@@ -94,7 +112,8 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   queue the survivors.
 - **`outbox/`** — the output model. `BotOutput` is the immutable sealed set of Telegram outputs (text, inline choice,
   rich message, photo, voice, audio, video, document, poll, reaction, …); `BotOutbox` is the per-request queue tools
-  write into, holding each `BotOutput` as an `OutboxItem` that captures its private-routing decision.
+  write into, holding each `BotOutput` as an `OutboxItem` that captures its private-routing decision; `AgentResult` is
+  what a finished turn hands to delivery.
 - **`request/`** — the request-scoped input model shared across layers. `RequestContext` is the single record
   `telegram/` builds at ingress and the runner and every tool then read: a `ChatContext` (where the turn is — id, flavor,
   sub-conversation, title, description and what the chat allows), a `SenderContext` (who sent it, and whether that
@@ -118,9 +137,10 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   initiative are tested against plain fakes. Its `deliverUnprompted` is the send with no person behind it at all — what
   the bot says of its own accord, optionally hung under one message — and its `notifyPrivately` is a notice for one
   person, in their private chat.
-- **`tasks/`** — scheduled-task subsystem: storage, persisted pause state, recurrence math, and the background
-  `TaskScheduler`. It holds no Bot API client: it delivers through `OutputDelivery` and reads chat facts through
-  `ChatProfileLookup`.
+- **`tasks/`** — scheduled tasks as stored: the repository, persisted pause state, recurrence math and the schedule
+  parser, which the task tools and the `/tasks` menu read and write.
+- **`scheduler/`** — the background `TaskScheduler` that fires due tasks as agent turns. It holds no Bot API client: it
+  delivers through `OutputDelivery` and reads chat facts through `ChatProfileLookup`.
 - **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton and the Ktor `Http` client. Tables
   key their rows on Telegram's own ids, as numbers. `Db.connect` creates a fresh database whole and stamps the version
   declared in `infra/Schema.kt` into SQLite's own `PRAGMA user_version`. Nothing is inferred by comparing declarations
@@ -138,13 +158,13 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   `AddressingJudge`, either one more `LlmProviderConfig` or TypeSafe's Jev with a key of its own.
 - **`stt/`** — OpenAI speech-to-text client (`OpenAiWhisperClient`, default model `gpt-transcribe`); used for voice
   transcription and for the sound of a video the vision tool watches, opt-in via `OPENAI_STT_API_KEY`.
-- **`i18n/`** — user-facing message strings: the `Messages` interface, and one implementation per `Language` in a file
-  of its own (English, Ukrainian, Russian, Spanish). `Language.ofText` reads the language off the message itself —
+- **`i18n/`** — user-facing message strings: the `Messages` interface, and one implementation per `Language` (which
+  lives in `request/`, beside the context it is part of) in a file of its own (English, Ukrainian, Russian, Spanish). `Language.ofText` reads the language off the message itself —
   Ukrainian and Russian by the letters and everyday words only one of them has — and leaves what it cannot tell, Latin
   script or a bare `ок`, to `Language.fromCode` on the sender's Telegram language code, falling back to English; a
   Cyrillic message from a client set to neither is answered in Ukrainian. The strings are plain and gender-neutral,
   because a deployment's personality is its own and the bot's grammatical gender is not known here. Adding a
   language is an enum entry plus a `Messages` file — the exhaustive
   `when` in `Messages.of` and the interface itself make the compiler name everything still missing.
-- **`common/`** — tiny shared utilities: prompt/text helpers (`Strings.kt`) and cancellation rethrow
-  (`Cancellation.kt`).
+- **`common/`** — tiny shared utilities: prompt/text helpers (`Strings.kt`), the tag names every prompt defuses in
+  quoted text (`PromptBlocks.kt`) and cancellation rethrow (`Cancellation.kt`).
