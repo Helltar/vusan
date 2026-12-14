@@ -1,4 +1,4 @@
-package com.helltar.vusan.agent
+package com.helltar.vusan.tools
 
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.common.mimeTypeOfName
@@ -8,9 +8,6 @@ import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
 import com.helltar.vusan.request.attachedFileKindOf
 import com.helltar.vusan.request.isAnimationFile
-import com.helltar.vusan.tools.CallShelf
-import com.helltar.vusan.tools.MESSAGE_REFERENCE_PREFIX
-import com.helltar.vusan.tools.SANDBOX_REFERENCE_PREFIX
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex

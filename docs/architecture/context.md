@@ -30,6 +30,6 @@ How a turn's history and tool results are fitted into the model's window. Part o
   run, converting the agent reserve back to characters at the same ratio `estimateTokens` reads them. It scales
   with the window on purpose: a fixed ceiling starves a large-window model, since a single full-length YouTube
   transcript would consume the whole run and leave later tool results with nothing. What is left of it during a run
-  lives in `agent/TurnToolBudget.kt`: the loop charges each result against it, `checkContextBudget`
+  lives in `tools/TurnToolBudget.kt`: the loop charges each result against it, `checkContextBudget`
   (`tools/context/`) is how the model reads it before deciding how much to ask for, and `TurnToolBudget.report()` is the
   single wording both that tool and the run's own low-reserve notice state it in.

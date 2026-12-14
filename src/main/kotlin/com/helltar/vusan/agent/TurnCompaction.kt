@@ -6,6 +6,7 @@ import com.helltar.vusan.llm.ToolDefinition
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.helltar.vusan.llm.estimateTokens
+import com.helltar.vusan.tools.resultLabelOrNull
 
 internal const val FOLDED_RESULT = "[result dropped to make room in the context; its label still holds the whole of it for any argument that takes a label, or call the tool again]"
 

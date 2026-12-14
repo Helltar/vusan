@@ -1,8 +1,8 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.agent.DEFAULT_PERSONALITY
-import com.helltar.vusan.agent.TurnShelf
-import com.helltar.vusan.agent.TurnToolBudget
+import com.helltar.vusan.tools.TurnShelf
+import com.helltar.vusan.tools.TurnToolBudget
 import com.helltar.vusan.conversation.ConversationRepository
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.memory.MemoryRepository

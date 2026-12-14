@@ -3,7 +3,7 @@ package com.helltar.vusan.telegram
 import com.helltar.vusan.telegram.InterfaceIcons.Icon
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.tools.ToolActivity
-import com.helltar.vusan.agent.TurnNarrator
+import com.helltar.vusan.tools.TurnNarrator
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages

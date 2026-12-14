@@ -16,6 +16,8 @@ import com.helltar.vusan.tools.ToolCatalog
 import com.helltar.vusan.common.neutralizePromptBlocks
 import com.helltar.vusan.llm.ContextTokenBudget
 import com.helltar.vusan.llm.ContextWindowPolicy
+import com.helltar.vusan.tools.TurnShelf
+import com.helltar.vusan.tools.TurnToolBudget
 
 data class AgentPromptPreparation(
     val toolCatalog: ToolCatalog,

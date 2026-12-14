@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.tools.chat
 
-import com.helltar.vusan.agent.TurnShelf
+import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.ChatCapabilities

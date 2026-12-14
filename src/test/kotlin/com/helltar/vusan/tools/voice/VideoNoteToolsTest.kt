@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.voice
 
-import com.helltar.vusan.agent.TurnShelf
+import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.config.ElevenLabsTtsConfig
 import com.helltar.vusan.infra.Http
 import com.helltar.vusan.outbox.BotOutbox

@@ -5,7 +5,7 @@ import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
-import com.helltar.vusan.agent.TurnNarrator
+import com.helltar.vusan.tools.TurnNarrator
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.tools.requireToolText
 import com.helltar.vusan.tools.suspendToolGuard

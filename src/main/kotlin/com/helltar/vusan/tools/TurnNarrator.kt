@@ -1,4 +1,4 @@
-package com.helltar.vusan.agent
+package com.helltar.vusan.tools
 
 /**
  * How a turn speaks while still running. Tool output is queued and delivered when the turn ends, so minutes

@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.context
 
-import com.helltar.vusan.agent.TurnToolBudget
+import com.helltar.vusan.tools.TurnToolBudget
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse

@@ -10,7 +10,7 @@ import com.helltar.vusan.request.ChatCapabilities
 import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import io.ktor.http.content.*
-import com.helltar.vusan.agent.TurnShelf
+import com.helltar.vusan.tools.TurnShelf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

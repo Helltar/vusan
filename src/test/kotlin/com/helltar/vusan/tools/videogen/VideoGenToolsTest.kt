@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.videogen
 
-import com.helltar.vusan.agent.TurnShelf
+import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.config.XaiVideoConfig
 import com.helltar.vusan.infra.Http
 import com.helltar.vusan.outbox.BotOutbox

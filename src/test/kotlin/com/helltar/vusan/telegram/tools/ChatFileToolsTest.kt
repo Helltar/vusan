@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram.tools
 
 import com.helltar.vusan.tools.Activity
 import com.helltar.vusan.tools.ToolActivity
-import com.helltar.vusan.agent.TurnShelf
+import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.ChatCapabilities

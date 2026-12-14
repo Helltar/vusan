@@ -40,6 +40,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import com.helltar.vusan.llm.estimateTokens
+import com.helltar.vusan.tools.TurnShelf
+import com.helltar.vusan.tools.TurnToolBudget
 
 // where parallel calls meet: each waits briefly for the other and reports whether it arrived
 private class Rendezvous(private val expected: Int) {

@@ -2,7 +2,7 @@ package com.helltar.vusan.tools.sandbox
 
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.common.collapseWhitespaceAndCap
-import com.helltar.vusan.agent.ShelfSandbox
+import com.helltar.vusan.tools.ShelfSandbox
 import com.helltar.vusan.common.rethrowIfCancellation
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient

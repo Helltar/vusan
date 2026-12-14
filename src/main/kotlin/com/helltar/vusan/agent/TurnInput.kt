@@ -6,6 +6,7 @@ import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
 import com.helltar.vusan.common.neutralizePromptBlocks
+import com.helltar.vusan.tools.report
 
 // the blocks the current request is wrapped in. `telegram/` fills them, but the tags and wording live here,
 // beside the contract that defines them, so they cannot drift from what the system prompt promises.

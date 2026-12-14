@@ -17,6 +17,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import com.helltar.vusan.tools.TurnShelf
+import com.helltar.vusan.tools.TurnToolBudget
 
 class AgentFactoryTest {
 
