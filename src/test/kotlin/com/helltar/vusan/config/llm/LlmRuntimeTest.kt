@@ -90,6 +90,9 @@ class LlmRuntimeTest {
     private fun deepSeek(model: String = "deepseek-flash", effort: ReasoningEffort? = null) =
         LlmProviderConfig.DeepSeek(apiKey = "key", model = model, reasoningEffort = effort, requestTimeout = TIMEOUT)
 
+    private fun google(model: String = "gemini-4-neon", effort: ReasoningEffort? = null) =
+        LlmProviderConfig.Google(apiKey = "key", model = model, reasoningEffort = effort, requestTimeout = TIMEOUT)
+
     private fun codexAuth() = CodexAuthStore(Http.createClient(MockEngine { error("no refresh expected") }))
 
     // --- openai ---
@@ -392,6 +395,16 @@ class LlmRuntimeTest {
     }
 
     // the models measured 2026-10-24: a mid-conversation tool offer where this says so, listed up front
+    // --- google ---
+
+    // gemini 4 thinks up to `xhigh`; `max` is no level google has
+    @Test
+    fun `a google runtime takes every thinking level google has and stops on one it lacks`() {
+        assertEquals(ReasoningEffort.XHIGH, resolveLlmRuntime(google(effort = ReasoningEffort.XHIGH)).chatOptions.reasoningEffort)
+        assertEquals("Google", resolveLlmRuntime(google()).providerLabel)
+        assertFailsWith<IllegalArgumentException> { resolveLlmRuntime(google(effort = ReasoningEffort.MAX)) }
+    }
+
     // elsewhere
     @Test
     fun `which models take a tool offered partway through`() {
@@ -405,6 +418,7 @@ class LlmRuntimeTest {
         assertFalse(resolveLlmRuntime(compatible()).model.offersToolsMidConversation)
         assertFalse(resolveLlmRuntime(xai()).model.offersToolsMidConversation)
         assertTrue(resolveLlmRuntime(codex(), codexAuth = codexAuth()).model.offersToolsMidConversation)
+        assertFalse(resolveLlmRuntime(google()).model.offersToolsMidConversation)
     }
 
     // the routes measured 2026-10-27: where this says so, a turn continues the last request
@@ -420,6 +434,7 @@ class LlmRuntimeTest {
         assertFalse(resolveLlmRuntime(openRouter("openai/gpt-5.6-luna")).model.cachesOnlyRepeatedPrefix)
         assertFalse(resolveLlmRuntime(openAi()).model.cachesOnlyRepeatedPrefix)
         assertFalse(resolveLlmRuntime(anthropic()).model.cachesOnlyRepeatedPrefix)
+        assertFalse(resolveLlmRuntime(google()).model.cachesOnlyRepeatedPrefix)
     }
 
     @Test
