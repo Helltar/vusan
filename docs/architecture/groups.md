@@ -62,7 +62,8 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   answering reads to a look as one nobody answered, and a line of its own would land beside the answer; and
   something left of the day's budget. A look a gate turned away cost no model call, so it is tried again five to ten
   minutes later rather than after a whole pause. A look that passes sends `InitiativeMind` up to sixty lines of the last six
-  hours, the diary block, the chat's sticker shortlist while a line of its own is still open today, how much it has
+  hours, the chat's title and description (`ChatProfileLookup`, the cached profile a turn reads too), its group
+  memory as `<group_memory>` without the ids a turn needs for `forgetMemory`, defused like a chat line, the diary block, the chat's sticker shortlist while a line of its own is still open today, how much it has
   already said today, and — from `GroupLogRepository.authorActivity` — the people who used to write here and have not
   for three days. With them go up to three photos, the newest among the numbered lines, fetched through `LoggedFiles`
   and sent as pictures under their line numbers, unless the model answering reads none; a photo too large or one that

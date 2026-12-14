@@ -67,6 +67,7 @@ class ChatProfiles(
             }
 
         return ChatProfile(
+            title = chat?.title,
             description = chat?.description,
             capabilities = capabilitiesOf(membership, chat),
         )

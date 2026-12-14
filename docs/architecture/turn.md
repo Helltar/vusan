@@ -45,7 +45,7 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    people sent; and where the Messages API does take a system message inside the conversation, OpenRouter hands its text
    to Claude as the assistant's own words (measured 2026-10-24), so `llm/anthropic/AnthropicClient` moves every system
    message into the top-level system field regardless of where it sat — the only one it sends inside is a tool offer. In a group the turn also carries what that chat lets the bot post, read through
-   `telegram/ChatProfiles.kt`: one cached `getChat` + `getChatMember` pair yields the chat description, the permissions
+   `telegram/ChatProfiles.kt`: one cached `getChat` + `getChatMember` pair yields the chat's title and description (the title only an initiative look reads, a turn having it from the message), the permissions
    binding a bot that is a plain member (an administrator is bound by none of them, slow mode included), the
    slow-mode delay, and an administrator's rights to change the chat's info and, in a forum, to manage topics. `ChatCapabilities` travels in `RequestContext.chat` and reaches three places — a tool that makes
    something is registered whatever the chat accepts, since with `send` it is a producer first, and checks the chat

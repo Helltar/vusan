@@ -14,6 +14,8 @@ import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
+import com.helltar.vusan.request.ChatProfile
+import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testUser
@@ -148,6 +150,25 @@ class InitiativeTest {
         val ids = lookWith(initiative(FakeMind(InitiativeDecision.React(target = 3, emoji = "❤️")), delivery))
 
         assertEquals(listOf(Sent(CHAT, BotOutput.Reaction(ids[2], "❤"), anchor = null)), delivery.sent)
+    }
+
+    @Test
+    fun `a look is told the chat's title, description and group memory`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+        val profile = ChatProfile(title = "Harbor club", description = "boats and bridges")
+
+        lookWith(
+            initiative(
+                mind,
+                chatProfile = { chat -> if (chat == CHAT) profile else ChatProfile.NONE },
+                groupMemory = { chat -> if (chat == CHAT) listOf("bob keeps a sailboat") else emptyList() },
+            ),
+        )
+
+        val input = mind.inputs.single()
+        assertEquals("Harbor club", input.chatTitle)
+        assertEquals("boats and bridges", input.chatDescription)
+        assertEquals(listOf("bob keeps a sailboat"), input.groupMemory)
     }
 
     @Test
@@ -520,6 +541,8 @@ class InitiativeTest {
         chatPosting: ChatPosting = ChatPosting(),
         files: LoggedFiles? = null,
         seesPhotos: () -> Boolean = { true },
+        chatProfile: ChatProfileLookup? = null,
+        groupMemory: (suspend (ChatRef) -> List<String>)? = null,
     ) =
         Initiative(
             mind = mind,
@@ -532,6 +555,8 @@ class InitiativeTest {
             leaveAlone = leaveAlone,
             files = files,
             seesPhotos = seesPhotos,
+            chatProfile = chatProfile,
+            groupMemory = groupMemory,
             clock = { now },
             random = Random(1),
             chatPosting = chatPosting,

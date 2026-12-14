@@ -6,6 +6,7 @@ package com.helltar.vusan.request
  * build a [ChatContext] from.
  */
 data class ChatProfile(
+    val title: String? = null,
     val description: String? = null,
     val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICTED,
 ) {

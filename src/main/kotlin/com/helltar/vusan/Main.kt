@@ -16,6 +16,7 @@ import com.helltar.vusan.agent.grouplog.GroupLogFiles
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.common.workingImageCodecs
 import com.helltar.vusan.agent.memory.MemoryRepository
+import com.helltar.vusan.agent.memory.memoryOwner
 import com.helltar.vusan.agent.presence.Diary
 import com.helltar.vusan.agent.presence.DiaryRepository
 import com.helltar.vusan.agent.presence.Initiative
@@ -316,6 +317,8 @@ suspend fun main() = coroutineScope {
                     transcript, delivery, initiativeConfig, isAllowedChat,
                     isAnswering = agentRunner::hasTurnUnderWayIn,
                     diary = diary?.let { it::blockFor },
+                    chatProfile = chatProfiles,
+                    groupMemory = { chat -> memory.load(chat.memoryOwner).map { it.content } },
                     stickers = stickerCatalog,
                     leaveAlone = leaveAlone,
                     files = loggedFiles,

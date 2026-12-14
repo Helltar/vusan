@@ -443,6 +443,7 @@ every group in `ALLOWED_IDS`.
 - **What is sent** — up to sixty lines from the chat's last six hours go to the chat model, with
   nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
+  The chat's title and description and its group memory go with them; nobody's personal memory does.
 - **How much it writes** — at most five lines a day per chat, and fifteen reactions; nothing from one
   to eight in the morning, on the bot's clock.
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.

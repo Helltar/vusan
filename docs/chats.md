@@ -124,7 +124,8 @@ member of the chat, not a notification.
   opinion, a question about someone who has gone quiet, once a day something from its own day — or one
   sticker from the chat's catalog.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
-  a look. A video, a voice message or a link is only its label.
+  a look; the group's title, description and what it was asked to remember about the group, but
+  nobody's personal memory. A video, a voice message or a link is only its label.
 - **How often** — at most five lines a day per chat, at least ninety minutes apart, and fifteen
   reactions; no looks from one to eight in the morning.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.

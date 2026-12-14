@@ -17,6 +17,7 @@ import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.ALLOWED_REACTION_EMOJI
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.normalizeReactionEmoji
+import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +73,9 @@ class Initiative(
     private val isAllowed: (ChatRef) -> Boolean,
     private val isAnswering: (ChatRef) -> Boolean = { false },
     private val diary: (suspend (ChatRef) -> String?)? = null,
+    // the chat's title and description, and the entries of its group memory
+    private val chatProfile: ChatProfileLookup? = null,
+    private val groupMemory: (suspend (ChatRef) -> List<String>)? = null,
     private val stickers: StickerShortlist? = null,
     private val leaveAlone: LeaveAloneRepository? = null,
     // the way back to a logged message's file, and whether the model answering right now reads pictures
@@ -197,12 +201,17 @@ class Initiative(
         val glance = Glance(entries, seenUntil, zone, leftAlone.keys)
         state.lastLookAt = now
 
+        val profile = chatProfile?.of(chat)
+
         val input =
             InitiativeInput(
                 now = ZonedDateTime.ofInstant(now, zone),
                 lines = glance.lines,
                 saidToday = state.said,
                 maySpeak = maySpeak,
+                chatTitle = profile?.title,
+                chatDescription = profile?.description,
+                groupMemory = groupMemory?.invoke(chat).orEmpty(),
                 diary = diary?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
                 // both serve only a line of its own, so a spent day pays for neither
