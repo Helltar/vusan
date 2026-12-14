@@ -296,6 +296,7 @@ class CodexAuthStore(
                     )
                 }
             }.getOrElse {
+                it.rethrowIfCancellation()
                 codexAuthError("Could not reach $CODEX_TOKEN_URL to refresh the ChatGPT session.", it)
             }
 
@@ -304,7 +305,10 @@ class CodexAuthStore(
 
         val body =
             runCatching { response.body<CodexRefreshResponse>() }
-                .getOrElse { codexAuthError("Unexpected reply from $CODEX_TOKEN_URL.", it) }
+                .getOrElse {
+                    it.rethrowIfCancellation()
+                    codexAuthError("Unexpected reply from $CODEX_TOKEN_URL.", it)
+                }
 
         val accessToken =
             body.accessToken?.takeIf { it.isNotBlank() }

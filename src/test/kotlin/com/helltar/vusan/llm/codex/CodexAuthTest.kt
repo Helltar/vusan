@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.*
 import io.ktor.http.*
 import io.ktor.http.content.*
 import io.ktor.utils.io.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -267,6 +268,15 @@ class CodexAuthTest {
 
         assertTrue("expired" in error.message.orEmpty(), error.message.orEmpty())
         assertTrue("codex login" in error.message.orEmpty(), error.message.orEmpty())
+    }
+
+    @Test
+    fun `a refresh canceled midway stays a cancellation`() = runBlocking {
+        val file = authFile(accessToken = jwt(expiresInMinutes = 1))
+        val http = Http.createClient(MockEngine { throw CancellationException("turn stopped") })
+
+        // read as a failed sign-in, a stopped turn would tell the operator to log in again
+        assertFailsWith<CancellationException> { CodexAuthStore(http, file).credentials() }
     }
 
     @Test

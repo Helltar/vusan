@@ -1,5 +1,6 @@
 package com.helltar.vusan.config.llm
 
+import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.config.ImageProviderConfig
 import java.nio.file.Path
@@ -160,6 +161,7 @@ suspend fun verifyCodexModel(http: HttpClient, auth: CodexAuthStore, config: Llm
     val catalog =
         runCatching { fetchCodexModels(http, auth) }
             .getOrElse { e ->
+                e.rethrowIfCancellation()
                 if (e is CodexAuthException) throw e
 
                 // a refused token is the sign-in failing, not the endpoint changing shape
