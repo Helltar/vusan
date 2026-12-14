@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.ChatRef
-import com.helltar.vusan.tasks.TaskScheduler
+import com.helltar.vusan.scheduler.TaskScheduler
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

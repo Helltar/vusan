@@ -24,7 +24,7 @@ import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.UserRef
-import com.helltar.vusan.tasks.TaskScheduler
+import com.helltar.vusan.scheduler.TaskScheduler
 import com.helltar.vusan.telegram.callback.CallbackRouter
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.OwnViewHandler

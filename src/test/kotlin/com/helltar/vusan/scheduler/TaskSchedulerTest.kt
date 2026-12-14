@@ -1,4 +1,4 @@
-package com.helltar.vusan.tasks
+package com.helltar.vusan.scheduler
 
 import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.delivery.AttributionReason
@@ -20,6 +20,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
+import com.helltar.vusan.tasks.Recurrence
+import com.helltar.vusan.tasks.ScheduledTask
+import com.helltar.vusan.tasks.attribution
+import com.helltar.vusan.tasks.toRequestContext
 
 class TaskSchedulerTest {
 

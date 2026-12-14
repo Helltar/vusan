@@ -1,4 +1,4 @@
-package com.helltar.vusan.tasks
+package com.helltar.vusan.scheduler
 
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.agent.withAgentRunner
@@ -26,6 +26,10 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import com.helltar.vusan.tasks.NewScheduledTask
+import com.helltar.vusan.tasks.Recurrence
+import com.helltar.vusan.tasks.TasksRepository
+import com.helltar.vusan.tasks.destination
 
 class TaskSchedulerFireTest {
 

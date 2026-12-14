@@ -40,7 +40,7 @@ import com.helltar.vusan.llm.typesafe.SystemOneClient
 import com.helltar.vusan.llm.codex.claimCodexClientVersion
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.stt.OpenAiWhisperClient
-import com.helltar.vusan.tasks.TaskScheduler
+import com.helltar.vusan.scheduler.TaskScheduler
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.telegram.ChatProfiles
 import com.helltar.vusan.telegram.PollRegistry
