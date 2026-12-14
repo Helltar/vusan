@@ -169,7 +169,8 @@ class ConversationRepositoryTest {
         val pruned =
             history.pruneExpired(
                 maxStoredInteractions = 1,
-                rawRetentionCutoff = Instant.now(),
+                // a row written in this same millisecond is not older than now, so the cutoff is a moment ahead
+                rawRetentionCutoff = Instant.now().plusSeconds(1),
                 maxConversations = 10,
             )
 
