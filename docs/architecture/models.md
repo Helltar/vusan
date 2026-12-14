@@ -83,7 +83,9 @@ Part of the [architecture index](../architecture.md).
 - **Google (`google`)** — `config/llm/GoogleProvider` runs `llm/google/GoogleClient` on the Gemini API's Interactions
   endpoint, the vendor's default since June 2026, stateless (`store: false`): the conversation goes out whole as steps,
   system messages lifted into `system_instruction`. A `thought` step carries the signature the turn's next request is
-  checked against, so it is kept as reasoning tagged with the endpoint and replayed verbatim to it alone. `none` goes out
+  checked against, so it is kept as reasoning tagged with the endpoint and replayed verbatim to it alone; a call no
+  Google thought signed (another provider's, before a fallback switch) carries Google's
+  `skip_thought_signature_validator`, without which it is a 400 inside its tool loop. `none` goes out
   as `thinking_level: minimal`. The startup check reads the window, the output ceiling and whether the model thinks from
   `GET /v1beta/models/{id}`; the list says nothing of images, which every Gemini and Gemma 4 model takes. The cache is
   implicit, with no breakpoint to place.

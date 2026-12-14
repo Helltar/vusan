@@ -42,7 +42,9 @@ val GOOGLE_EFFORTS: Set<ReasoningEffort> =
  * A `thought` step carries the signature the turn's next request is checked against; without it the second
  * call is a 400 (measured 2026-10-29 on gemini-3.5-flash-lite). So a thought is kept as a [Part.Reasoning]
  * tagged with this endpoint and replayed verbatim to it alone. Gemma 4 puts its thinking in the same step as
- * a summary.
+ * a summary. A call no thought of this endpoint signed, one another provider made before a fallback switch, carries
+ * Google's `skip_thought_signature_validator` instead: without a signature, a call in the current tool loop is a
+ * 400 on Gemini 4 (measured 2026-12-14 on Neon, and the sentinel passed).
  *
  * Caching is implicit: a repeated prefix is read back on its own (21,720 of 21,769 tokens on a repeat with
  * the full tool list), with no breakpoint to place. Unknown step and content types are skipped with a
@@ -158,6 +160,7 @@ class GoogleClient(
     private fun assistantSteps(message: Message.Assistant): List<JsonObject> =
         buildList {
             val texts = mutableListOf<JsonObject>()
+            var signed = false
 
             fun flushTexts() {
                 if (texts.isNotEmpty()) add(buildJsonObject { put("type", "model_output"); put("content", JsonArray(texts.toList())) })
@@ -172,6 +175,7 @@ class GoogleClient(
                         if (part.source == reasoningSource) {
                             flushTexts()
                             add(part.raw)
+                            signed = true
                         }
 
                     is Part.ToolCall -> {
@@ -182,6 +186,7 @@ class GoogleClient(
                                 put("id", part.id)
                                 put("name", part.name)
                                 put("arguments", part.arguments)
+                                if (!signed) put("signature", SKIP_SIGNATURE_VALIDATION)
                             },
                         )
                     }
@@ -273,6 +278,9 @@ class GoogleClient(
         const val DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
 
         private const val MINIMAL_THINKING = "minimal"
+
+        // google's documented stand-in for a signature it never issued
+        private const val SKIP_SIGNATURE_VALIDATION = "skip_thought_signature_validator"
 
         // a failed interaction answers 200 with a status saying so
         private const val FAILED_STATUS = 200

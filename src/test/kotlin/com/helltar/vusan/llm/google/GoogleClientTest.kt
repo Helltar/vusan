@@ -146,6 +146,7 @@ class GoogleClientTest {
         assertEquals(listOf("user_input", "thought", "function_call", "function_result"), input.map { it.getValue("type").jsonPrimitive.content })
         assertEquals("EmAKXgFp", input[1].getValue("signature").jsonPrimitive.content)
         assertEquals("cats", input[2].getValue("arguments").jsonObject.getValue("query").jsonPrimitive.content)
+        assertNull(input[2]["signature"], "a call its own thought signed needs no stand-in")
         assertEquals("call_37979", input[3].getValue("call_id").jsonPrimitive.content)
         assertEquals("found", input[3].getValue("result").jsonPrimitive.content)
         assertEquals("true", input[3].getValue("is_error").jsonPrimitive.content)
@@ -168,6 +169,8 @@ class GoogleClientTest {
         )
         assertEquals("on it", input[1].getValue("content").jsonArray.single().jsonObject.getValue("text").jsonPrimitive.content)
         assertFalse(input.any { it.getValue("type").jsonPrimitive.content == "thinking" })
+        // a call no google thought signed is a 400 inside its tool loop unless it says so
+        assertEquals("skip_thought_signature_validator", input[2].getValue("signature").jsonPrimitive.content)
     }
 
     @Test
