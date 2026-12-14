@@ -22,4 +22,8 @@ object TelegramStickersTable : LongIdTable("telegram_stickers") {
     // at the head of the queue and starve the rest. a refusal sets it past the failures' ceiling for good, while
     // failures that reached the ceiling get one more attempt at each re-read of the set.
     val describeAttempts = integer("describe_attempts").default(0)
+
+    // the wording the description was written under (`STICKER_DESCRIPTION_VERSION`); older ones are rewritten in
+    // the background, the most used sets first
+    val descriptionVersion = integer("description_version").default(0)
 }

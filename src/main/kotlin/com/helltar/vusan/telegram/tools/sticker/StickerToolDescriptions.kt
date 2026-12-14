@@ -5,11 +5,11 @@ internal object StickerToolDescriptions {
     const val SEARCH_STICKERS =
         "Searches every described sticker from the sets this chat uses, including ones not shown in `<sticker_catalog>`. " +
                 "Use it when a sticker fits the moment but nothing in the short catalog does. " +
-                "Search by a short English phrase naming the subject, action, feeling, or mood, and try at most one concise synonym if nothing matches. " +
+                "Search by a short English phrase naming what it shows or the moment it is for, or by words written on the sticker, and try at most one concise synonym if nothing matches. " +
                 "The returned ids are candidates for `sendSticker`; inspect their descriptions and send nothing if none fits."
 
     const val SEARCH_QUERY =
-        "Required short English search phrase, for example `confused cat`, `mock outrage`, or `warm greeting`."
+        "Required short search phrase: English for what a sticker shows or is for, such as `confused cat`, `mock outrage` or `warm greeting`, or words written on one."
 
     const val MAX_RESULTS =
         "Maximum candidates to return, from `1` to `12`. " +

@@ -303,22 +303,53 @@ internal class StickerRepository {
             }
             .orderBy(TelegramStickersTable.id to SortOrder.ASC)
             .limit(limit)
-            .map { row ->
-                PendingSticker(
-                    id = row[TelegramStickersTable.id].value,
-                    fileId = row[TelegramStickersTable.fileId],
-                    thumbnailFileId = row[TelegramStickersTable.thumbnailFileId],
-                    describeAttempts = row[TelegramStickersTable.describeAttempts],
-                )
-            }
+            .map { it.toPending() }
     }
 
-    suspend fun storeDescription(id: Long, description: String) {
+    private fun ResultRow.toPending(): PendingSticker =
+        PendingSticker(
+            id = this[TelegramStickersTable.id].value,
+            fileId = this[TelegramStickersTable.fileId],
+            thumbnailFileId = this[TelegramStickersTable.thumbnailFileId],
+            describeAttempts = this[TelegramStickersTable.describeAttempts],
+        )
+
+    suspend fun storeDescription(id: Long, description: String, version: Int) {
         dbTransaction {
             TelegramStickersTable.update({ TelegramStickersTable.id eq id }) {
                 it[TelegramStickersTable.description] = description
+                it[descriptionVersion] = version
             }
         }
+    }
+
+    /** Marks the description as current without rewriting it, so the background rewrite moves past it. */
+    suspend fun keepDescription(id: Long, version: Int) {
+        dbTransaction {
+            TelegramStickersTable.update({ TelegramStickersTable.id eq id }) {
+                it[descriptionVersion] = version
+            }
+        }
+    }
+
+    /** Described stickers written under a wording older than [version], those of the sets chats use most first. */
+    suspend fun outdatedDescriptions(version: Int, limit: Int): List<PendingSticker> = dbRead {
+        val usage =
+            TelegramChatStickerSetsTable
+                .select(TelegramChatStickerSetsTable.setName, TelegramChatStickerSetsTable.seenCount)
+                .groupBy({ it[TelegramChatStickerSetsTable.setName] }, { it[TelegramChatStickerSetsTable.seenCount] })
+                .mapValues { (_, counts) -> counts.sum() }
+
+        TelegramStickersTable
+            .selectAll()
+            .where {
+                TelegramStickersTable.description.isNotNull() and
+                        (TelegramStickersTable.descriptionVersion less version)
+            }
+            .map { row -> (usage[row[TelegramStickersTable.setName]] ?: 0) to row.toPending() }
+            .sortedWith(compareByDescending<Pair<Int, PendingSticker>> { it.first }.thenBy { it.second.id })
+            .take(limit)
+            .map { it.second }
     }
 
     /** Counts one more failed attempt on top of [attempts] and returns the new count. */

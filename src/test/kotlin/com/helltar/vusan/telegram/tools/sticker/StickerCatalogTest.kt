@@ -435,6 +435,33 @@ class StickerCatalogTest {
         )
     }
 
+    @Test
+    fun `a description in an older wording is rewritten, and kept where vision now refuses`() = runBlocking {
+        val client = FakeStickerClient(setOf = listOf(sticker("a")))
+
+        catalog(client, visionAnswer = "penguin waving | for: saying hello").learn(sticker("a"))
+        setDescription("unique-a", "penguin", version = 0)
+        awaitWorker(catalog(client, visionAnswer = "penguin waving | for: saying hello")) { descriptionVersions() == listOf(1) }
+
+        assertEquals(listOf("penguin waving | for: saying hello"), storedStickers().map { it.description })
+
+        setDescription("unique-a", "penguin", version = 0)
+        awaitWorker(catalog(client, visionAnswer = "I'm sorry, I can't help with that.")) { descriptionVersions() == listOf(1) }
+
+        assertEquals(listOf("penguin"), storedStickers().map { it.description })
+    }
+
+    private suspend fun setDescription(uniqueId: String, text: String, version: Int) = Db.dbTransaction {
+        TelegramStickersTable.update({ TelegramStickersTable.fileUniqueId eq uniqueId }) {
+            it[description] = text
+            it[descriptionVersion] = version
+        }
+        Unit
+    }
+
+    private suspend fun descriptionVersions(): List<Int> =
+        Db.dbTransaction { TelegramStickersTable.selectAll().map { it[TelegramStickersTable.descriptionVersion] } }
+
     private suspend fun setDescribeAttempts(uniqueId: String, attempts: Int) = Db.dbTransaction {
         TelegramStickersTable.update({ TelegramStickersTable.fileUniqueId eq uniqueId }) {
             it[description] = null

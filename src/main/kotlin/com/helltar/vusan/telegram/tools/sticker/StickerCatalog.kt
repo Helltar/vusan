@@ -28,6 +28,7 @@ import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -44,7 +45,7 @@ private const val MAX_STICKERS_PER_SET = 60
 private const val MAX_INDEX_ENTRIES = 24
 private const val RECENT_INDEX_ENTRIES = 6
 private const val REMEMBERED_SENDS_PER_CHAT = 20
-private const val MAX_DESCRIPTION_CHARS = 90
+private const val MAX_DESCRIPTION_CHARS = 180
 
 // learning a set is the only expensive step (up to MAX_STICKERS_PER_SET vision calls, once). these tie that
 // bill to real use: a set nobody uses twice is never learned, and a chat can pull in only a few new sets a
@@ -60,6 +61,11 @@ private const val SETS_PER_REFRESH_PASS = 3
 private val DESCRIPTION_PAUSE = 300.milliseconds
 private val BACKLOG_POLL_INTERVAL = 60.seconds
 
+// descriptions written under an older wording are rewritten at this pace, the most used sets first: about sixty an
+// hour, a small share of what the vision model is asked for otherwise
+private const val REWRITES_PER_PASS = 20
+private val REWRITE_INTERVAL = 20.minutes
+
 // sets change rarely and a re-read costs an API call; daily is enough for a deleted set to stop being
 // offered.
 private val SET_REFRESH_INTERVAL = 24.hours
@@ -69,10 +75,19 @@ private const val SKIP_SENTINEL = "SKIP"
 private val SEARCH_WORD_REGEX = Regex("[\\p{L}\\p{N}]+")
 private val SEARCH_WHITESPACE_REGEX = Regex("\\s+")
 
+// what a description says, and the wording it was written under: raise the version with any change to the focus,
+// and the background rewrite brings the stored ones up to it
+internal const val STICKER_DESCRIPTION_VERSION = 1
+
 private const val STICKER_VISION_FOCUS =
     "This image is a Telegram sticker, used in chat the way a reaction or a punchline is. " +
-            "In at most 12 words, name who or what is shown, what they are doing or feeling, and the mood. " +
-            "Answer in English with that phrase alone — no preamble, no full sentence, no mention of it being a sticker. " +
+            "Answer with one line of up to three parts separated by ` | `: " +
+            "who or what is shown, what they are doing or feeling, and the mood, in at most 10 English words; " +
+            "`text: \"...\"` with the words written on the sticker, copied exactly in their own language and script, " +
+            "left out when it has none; " +
+            "`for:` and two to four short English phrases naming the moments someone in a group chat would send it for, " +
+            "such as `mock outrage`, `awkward silence`, `good night`. " +
+            "No preamble and no mention of it being a sticker. " +
             "If you will not describe it for any reason, answer with the single word `$SKIP_SENTINEL` and nothing else."
 
 // a vision model asked about an explicit sticker answers in prose instead of erroring, and that prose must
@@ -159,6 +174,9 @@ class StickerCatalog(
     // what the bot sent, per chat, newest last. in memory on purpose: a restart costs at most one repeat
     private val sentLately = HashMap<Long, ArrayDeque<Long>>()
     private val lastSentAt = HashMap<Long, Instant>()
+
+    // in memory: a restart rewrites one batch early, nothing more
+    private var nextRewriteAt: Instant? = null
 
     /** Records a sticker seen in a chat, learning its set once it has earned it. */
     suspend fun observe(chatId: Long, sticker: Sticker) {
@@ -315,6 +333,12 @@ class StickerCatalog(
                         log.warn(it) { "sticker set refresh pass failed" }
                     }
 
+                runCatching { rewriteOutdated() }
+                    .onFailure {
+                        it.rethrowIfCancellation()
+                        log.warn(it) { "sticker description rewrite pass failed" }
+                    }
+
                 delay(BACKLOG_POLL_INTERVAL)
             }
         }
@@ -357,7 +381,7 @@ class StickerCatalog(
 
         for (row in pending) {
             when (val outcome = describe(row)) {
-                is DescribeOutcome.Described -> repository.storeDescription(row.id, outcome.text)
+                is DescribeOutcome.Described -> repository.storeDescription(row.id, outcome.text, STICKER_DESCRIPTION_VERSION)
 
                 // a refusal is a verdict: asking again only spends another call.
                 is DescribeOutcome.Refused -> {
@@ -368,6 +392,38 @@ class StickerCatalog(
                 is DescribeOutcome.Failed ->
                     if (repository.countDescribeAttempt(row.id, row.describeAttempts) >= StickerRepository.MAX_DESCRIBE_ATTEMPTS)
                         log.warn { "giving up on describing sticker id=${row.id} after ${StickerRepository.MAX_DESCRIBE_ATTEMPTS} attempts" }
+            }
+
+            delay(DESCRIPTION_PAUSE)
+        }
+    }
+
+    /**
+     * Rewrites a batch of descriptions written under an older wording, once new stickers are all described. A
+     * sticker vision now refuses, or one that fails, keeps the description it had: it stays in the catalog, and an
+     * outage costs one sticker its rewrite rather than stalling the queue behind it.
+     */
+    private suspend fun rewriteOutdated() {
+        val now = clock()
+        if (nextRewriteAt?.let { now.isBefore(it) } == true) return
+
+        nextRewriteAt = now.plus(REWRITE_INTERVAL.toJavaDuration())
+        if (repository.pendingDescriptions(1).isNotEmpty()) return
+
+        val outdated = repository.outdatedDescriptions(STICKER_DESCRIPTION_VERSION, REWRITES_PER_PASS)
+        if (outdated.isEmpty()) return
+
+        log.info { "rewriting ${outdated.size} sticker description(s) in the current wording" }
+
+        for (row in outdated) {
+            when (val outcome = describe(row)) {
+                is DescribeOutcome.Described -> repository.storeDescription(row.id, outcome.text, STICKER_DESCRIPTION_VERSION)
+                DescribeOutcome.Refused -> repository.keepDescription(row.id, STICKER_DESCRIPTION_VERSION)
+
+                DescribeOutcome.Failed -> {
+                    repository.keepDescription(row.id, STICKER_DESCRIPTION_VERSION)
+                    return
+                }
             }
 
             delay(DESCRIPTION_PAUSE)

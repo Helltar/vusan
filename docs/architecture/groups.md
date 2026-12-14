@@ -107,7 +107,11 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   pull in more than three new sets a day, and the bot as a whole no more than six, so the worst day is bounded whatever
   the number of chats. None of the gates applies to a set already known from elsewhere, which costs nothing to offer.
   `STICKERS_ENABLED=false` leaves the catalog out entirely, vision or not. A background worker then describes each sticker's thumbnail once through the vision model and caches the result
-  by `file_unique_id`. `TurnSurroundings` puts 24 ready-to-send entries into the current user turn, and an initiative look is shown
+  by `file_unique_id`: what it shows, the words written on it in their own script, and the moments it is sent for,
+  which is what both the catalog and `searchStickers` match. The description carries the version of the wording it
+  was written under (`STICKER_DESCRIPTION_VERSION`); once no new sticker waits, the worker rewrites older ones twenty
+  at a time every twenty minutes, the sets chats use most first, and a sticker vision now refuses or fails on keeps
+  the description it had. `TurnSurroundings` puts 24 ready-to-send entries into the current user turn, and an initiative look is shown
   the same block: six stickers the chat itself reached for lately, then a draw from everything the chat's sets hold, a
   set the chat uses often weighing more. The draw is fresh for every turn — the block rides in the user turn, outside the
   cached prefix — and leaves out what the bot sent there lately, which `TelegramDelivery` reports back to the catalog
