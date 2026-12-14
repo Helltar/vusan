@@ -107,7 +107,10 @@ class GoogleClientTest {
         client().complete(MODEL, request(*basic, options = RequestOptions(reasoningEffort = ReasoningEffort.HIGH)))
         assertEquals("high", sent.last().getValue("generation_config").jsonObject.getValue("thinking_level").jsonPrimitive.content)
 
-        assertFailsWith<IllegalArgumentException> { client().complete(MODEL, request(*basic, options = RequestOptions(reasoningEffort = ReasoningEffort.XHIGH))) }
+        client().complete(MODEL, request(*basic, options = RequestOptions(reasoningEffort = ReasoningEffort.XHIGH)))
+        assertEquals("xhigh", sent.last().getValue("generation_config").jsonObject.getValue("thinking_level").jsonPrimitive.content)
+
+        assertFailsWith<IllegalArgumentException> { client().complete(MODEL, request(*basic, options = RequestOptions(reasoningEffort = ReasoningEffort.MAX))) }
         Unit
     }
 
