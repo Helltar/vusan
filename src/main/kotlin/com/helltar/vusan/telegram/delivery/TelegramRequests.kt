@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.telegram.api
@@ -27,6 +28,7 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMa
 import org.telegram.telegrambots.meta.api.objects.message.Message
 import org.telegram.telegrambots.meta.api.objects.polls.input.InputPollOption
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage
+import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
 // the raw Bot API calls shared by TelegramOutputSender's send policy and TelegramSendFallbacks' rejection
@@ -176,17 +178,27 @@ internal suspend fun sendCallbackReply(
     parseMode: String?,
     replyMarkup: InlineKeyboardMarkup? = null,
 ) {
-    client.api {
-        executeWithResultAsync(
-            SendMessage.builder()
-                .text(text)
-                .parseMode(parseMode)
-                .replyMarkup(replyMarkup)
-                .ephemeralMessageParameters(EphemeralMessageParameters.builder().callbackQueryId(callbackQueryId).build())
-                .build(),
-        )
-    }
+    val reply =
+        SendMessage.builder()
+            .text(text)
+            .parseMode(parseMode)
+            .replyMarkup(replyMarkup)
+            .ephemeralMessageParameters(EphemeralMessageParameters.builder().callbackQueryId(callbackQueryId).build())
+            .build()
+
+    runCatching { client.api { executeWithResultAsync(reply) } }
+        .onFailure { error ->
+            error.rethrowIfCancellation()
+            if (!error.isCallbackReplyAnsweredWithMessage()) throw error
+        }
 }
+
+// telegram answers a callback-only reply with the message it sent, while TelegramBots 10.4.0 expects a bare
+// true and refuses anything else. it reads ok=true before refusing, so the reply did go out.
+private fun Throwable.isCallbackReplyAnsweredWithMessage(): Boolean =
+    this is TelegramApiRequestException && message == CALLBACK_REPLY_WANTED_TRUE
+
+private const val CALLBACK_REPLY_WANTED_TRUE = "Unable to deserialize response: expected true"
 
 internal suspend fun answerCallbackQuery(
     client: TelegramClient,

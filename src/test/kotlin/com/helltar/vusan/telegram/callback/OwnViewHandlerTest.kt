@@ -48,7 +48,7 @@ class OwnViewHandlerTest {
     private val english = Messages.of(Language.ENGLISH)
     private val ann = User.builder().id(100L).firstName("Ann").isBot(false).build()
 
-    // a reply to a press comes back as a bare success through executeWithResultAsync, as telegram answers it
+    // a reply to a press goes through executeWithResultAsync; what the wire answers is CallbackReplyTest's
     private val client: TelegramClient =
         Proxy.newProxyInstance(
             TelegramClient::class.java.classLoader,
