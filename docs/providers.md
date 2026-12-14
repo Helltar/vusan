@@ -13,7 +13,7 @@ key. Name the model as OpenRouter lists it:
 
 ```dotenv
 LLM_PROVIDER=openrouter
-LLM_MODEL=google/gemini-3.8-flash
+LLM_MODEL=moonshotai/kimi-k3.1-pro
 LLM_API_KEY=sk-or-v1-qwerty
 ```
 
@@ -36,7 +36,7 @@ LLM_API_KEY=sk-or-v1-qwerty
 
 ```dotenv
 LLM_PROVIDER=google
-LLM_MODEL=gemini-3.8-flash
+LLM_MODEL=gemini-4-neon
 LLM_API_KEY=AIzaSy-qwerty
 ```
 
@@ -96,7 +96,7 @@ sign-in.
 
 ```dotenv
 LLM_PROVIDER=codex
-LLM_MODEL=gpt-6-astra
+LLM_MODEL=gpt-6.3-astra
 ```
 
 ### Signing in

@@ -60,8 +60,8 @@ LLM_API_KEY=sk-proj-qwerty
 |---------------------|----------------------------|------------------------------------------------------------------------------------------|
 | `openai`            | `gpt-6.2-sol`              | OpenAI's API, a current model that reasons and sees images.                              |
 | `anthropic`         | `claude-opus-5-5`          | Anthropic's API, Claude 4.6 or newer.                                                    |
-| `openrouter`        | `google/gemini-3.8-flash`  | Many vendors' models behind one [OpenRouter](providers.md#openrouter) key.               |
-| `google`            | `gemini-3.8-flash`         | [Google's](providers.md#google) Gemini API on an AI Studio key.                          |
+| `openrouter`        | `moonshotai/kimi-k3.1-pro` | Many vendors' models behind one [OpenRouter](providers.md#openrouter) key.               |
+| `google`            | `gemini-4-neon`            | [Google's](providers.md#google) Gemini API on an AI Studio key.                          |
 | `deepseek`          | `deepseek-flash`           | [DeepSeek's](providers.md#deepseek) API.                                                 |
 | `xai`               | `grok-4.7`                 | [xAI's](providers.md#xai) API.                                                           |
 | `codex`             | a model your plan offers   | A [ChatGPT plan](providers.md#chatgpt-subscription) instead of a key.                    |
@@ -94,7 +94,7 @@ either role, but `codex` cannot be on both sides — there is one signed-in acco
 
 ```dotenv
 LLM_PROVIDER=codex
-LLM_MODEL=gpt-6-astra
+LLM_MODEL=gpt-6.3-astra
 
 LLM_FALLBACK_PROVIDER=deepseek
 LLM_FALLBACK_MODEL=deepseek-flash
