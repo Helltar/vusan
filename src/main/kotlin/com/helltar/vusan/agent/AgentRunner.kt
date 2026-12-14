@@ -185,7 +185,7 @@ class AgentRunner(
         // read before building, so a log erased during this turn keeps its request from being kept, and a
         // history cleared during it keeps the turn from writing back what it was built from
         val erasuresSeen = sentConversations?.erasuresOf(context.chatRef) ?: 0
-        val historyRevision = conversation.revision(context.scope)
+        val historyRevision = conversation.revisionForTurn(context.scope)
 
         val outbox = BotOutbox(context.chat.capabilities)
         if (request.replyPrivately) outbox.useDirectMessages()

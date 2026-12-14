@@ -16,6 +16,7 @@ import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
@@ -231,6 +232,24 @@ class ConversationRepository {
 
     suspend fun revision(scope: ConversationScope): Long = dbRead { revisionOf(scope) }
 
+    /**
+     * The revision a turn starts from, its row made first where the conversation has none yet: a wipe counts
+     * only on a row, and a turn whose wipe went uncounted would store its exchange after it.
+     */
+    suspend fun revisionForTurn(scope: ConversationScope): Long {
+        if (hasRow(scope)) return revision(scope)
+
+        return dbTransaction {
+            ConversationsTable.insertIgnore {
+                it[ConversationsTable.userId] = scope.user.id
+                it[ConversationsTable.chatId] = scope.chat.id
+                it[ConversationsTable.revision] = 0L
+            }
+
+            revisionOf(scope)
+        }
+    }
+
     suspend fun clear(scope: ConversationScope) {
         dbTransaction {
             ConversationMessagesTable.deleteWhere { conversationIs(scope) }
@@ -265,14 +284,6 @@ class ConversationRepository {
                 .withDistinct()
                 .count()
 
-        // a conversation that never had a recap may have no row yet, and its wipe must count all the same
-        val userIds =
-            ConversationMessagesTable
-                .select(ConversationMessagesTable.userId)
-                .where { inChat }
-                .withDistinct()
-                .map { it[ConversationMessagesTable.userId] }
-
         val messages = ConversationMessagesTable.deleteWhere { inChat }
 
         ConversationsTable.update({ ConversationsTable.chatId eq chat.id }) {
@@ -281,13 +292,11 @@ class ConversationRepository {
             it[ConversationsTable.summarizedThroughMessageId] = 0L
         }
 
-        ConversationsTable.batchInsert(userIds, ignore = true) { userId ->
-            this[ConversationsTable.userId] = userId
-            this[ConversationsTable.chatId] = chat.id
-            this[ConversationsTable.revision] = 1L
-        }
-
         ClearedConversations(messages, people)
+    }
+
+    private suspend fun hasRow(scope: ConversationScope): Boolean = dbRead {
+        ConversationsTable.select(ConversationsTable.revision).where { conversationRowIs(scope) }.any()
     }
 
     private fun revisionOf(scope: ConversationScope): Long =

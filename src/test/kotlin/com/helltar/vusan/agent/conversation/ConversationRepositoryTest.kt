@@ -245,12 +245,11 @@ class ConversationRepositoryTest {
         assertNotNull(history.appendInteraction(DM, exchange("third", "three"), readAtRevision = history.revision(DM)))
     }
 
-    // a conversation with no recap has no row of its own, and a wipe of the whole chat must count it all the same
+    // a first turn finds no row, and a wipe of the whole chat counts only on rows
     @Test
-    fun `clearing a chat counts the wipe for conversations that never had a recap`() = runBlocking {
+    fun `a turn's revision is counted by a wipe of its chat even in a conversation that never had a row`() = runBlocking {
         val history = ConversationRepository()
-        history.appendInteraction(GROUP, exchange("in the group", "answered"))
-        val readAt = history.revision(GROUP)
+        val readAt = history.revisionForTurn(GROUP)
 
         history.clearChat(GROUP.chat)
 
