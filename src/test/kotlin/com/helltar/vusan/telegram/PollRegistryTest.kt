@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import java.nio.file.Files
@@ -31,7 +30,7 @@ class PollRegistryTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-polls-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         registry = PollRegistry(30.days)
     }
 

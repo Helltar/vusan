@@ -1,6 +1,5 @@
 package com.helltar.vusan.conversation
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testScope
 import java.nio.file.Files
@@ -27,7 +26,7 @@ class ConversationPlannerTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-conversation-planner-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

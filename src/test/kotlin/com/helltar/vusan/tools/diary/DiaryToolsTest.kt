@@ -6,7 +6,6 @@ import com.helltar.vusan.presence.DiaryLookBack
 import com.helltar.vusan.presence.DiaryPeriod
 import com.helltar.vusan.presence.DiaryRepository
 import com.helltar.vusan.presence.DiarySpan
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.tools.toolFailure
@@ -34,7 +33,7 @@ class DiaryToolsTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-diary-tools-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

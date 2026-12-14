@@ -1,7 +1,5 @@
 package com.helltar.vusan.tools
 
-import com.helltar.vusan.llm.ContextWindowPolicy
-
 /**
  * What one run may still pile up in tool results, in estimated tokens.
  *

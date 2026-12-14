@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
-import com.helltar.vusan.agent.AgentResult
+import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
@@ -13,7 +13,7 @@ import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.OutboxItem

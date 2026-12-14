@@ -6,8 +6,7 @@ import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.grouplog.LogFilter
 import com.helltar.vusan.memory.MemoryRepository
-import com.helltar.vusan.config.testConfig
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testChat
@@ -48,7 +47,7 @@ class ForgetMenuHandlerTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-forget-menu-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

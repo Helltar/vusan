@@ -2,7 +2,6 @@ package com.helltar.vusan.agent
 
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.llm.Part
-import com.helltar.vusan.llm.ToolDefinition
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.helltar.vusan.llm.estimateTokens

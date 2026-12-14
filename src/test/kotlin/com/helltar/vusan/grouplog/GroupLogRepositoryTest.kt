@@ -2,7 +2,6 @@ package com.helltar.vusan.grouplog
 
 import com.helltar.vusan.presence.DiaryEntry
 import com.helltar.vusan.presence.DiaryRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testChat
 import java.nio.file.Files
@@ -26,7 +25,7 @@ class GroupLogRepositoryTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-chat-log-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

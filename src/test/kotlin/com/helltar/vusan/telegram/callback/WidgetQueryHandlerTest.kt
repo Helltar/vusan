@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.WidgetRequests
@@ -48,7 +47,7 @@ class WidgetQueryHandlerTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-widget-queries-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         registry = WidgetRegistry()
     }
 

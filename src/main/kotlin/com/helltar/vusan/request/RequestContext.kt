@@ -1,6 +1,5 @@
 package com.helltar.vusan.request
 
-import com.helltar.vusan.i18n.Language
 import java.time.Instant
 
 /** The conversation a turn happens in: its identity, kind, and what it lets the bot post. */

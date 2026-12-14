@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile

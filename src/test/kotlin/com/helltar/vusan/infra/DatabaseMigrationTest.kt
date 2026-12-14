@@ -1,8 +1,7 @@
 package com.helltar.vusan.infra
 
 import com.helltar.vusan.grouplog.GroupLogRepository
-import com.helltar.vusan.config.testConfig
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testScope
 import com.helltar.vusan.request.testUser
@@ -27,7 +26,7 @@ class DatabaseMigrationTest {
     @Test
     fun `a fresh database is created at the current schema version`() = withTempDb { dbPath ->
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             Db.disconnect()
         }
 
@@ -43,7 +42,7 @@ class DatabaseMigrationTest {
     fun `a database from before versioned schemas is refused, not reshaped`() = withTempDb { dbPath ->
         createLegacyScheduledTasksTable(dbPath)
 
-        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(testConfig(dbPath)) } }
+        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(dbPath) } }
 
         assertContains(failure.message.orEmpty(), "by hand")
         assertEquals(0, userVersion(dbPath))
@@ -54,13 +53,13 @@ class DatabaseMigrationTest {
     @Test
     fun `a database newer than this build is refused`() = withTempDb { dbPath ->
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             Db.disconnect()
         }
 
         stampUserVersion(dbPath, Schema.VERSION + 1)
 
-        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(testConfig(dbPath)) } }
+        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(dbPath) } }
 
         assertContains(failure.message.orEmpty(), "newer")
         assertEquals(Schema.VERSION + 1, userVersion(dbPath))
@@ -72,7 +71,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped - 1)
         val before = shape(dbPath)
 
-        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(testConfig(dbPath)) } }
+        val failure = assertFailsWith<IllegalStateException> { runBlocking { Db.connect(dbPath) } }
 
         assertContains(failure.message.orEmpty(), "by hand")
         assertEquals(Schema.oldestStepped - 1, userVersion(dbPath))
@@ -119,7 +118,7 @@ class DatabaseMigrationTest {
     fun `an older database moved forward has the shape of a fresh one and keeps its rows`() = withTempDb { dbPath ->
         val freshPath = dbPath.replace("vusan.db", "fresh.db")
         runBlocking {
-            Db.connect(testConfig(freshPath))
+            Db.connect(freshPath)
             Db.disconnect()
         }
 
@@ -130,7 +129,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
 
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             Db.disconnect()
         }
 
@@ -158,7 +157,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
 
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             Db.disconnect()
         }
 
@@ -187,7 +186,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
 
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             Db.disconnect()
         }
 
@@ -214,7 +213,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
 
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             try {
                 val tasks = TasksRepository()
                 tasks.resumeAfterChatAccess(testChat(-200), Instant.parse("2026-07-28T07:00:00Z"))
@@ -246,7 +245,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
 
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             try {
                 val tasks = TasksRepository()
                 val kept = tasks.listForUser(testUser(100)).single()
@@ -272,7 +271,7 @@ class DatabaseMigrationTest {
         stampUserVersion(dbPath, Schema.oldestStepped)
         val before = shape(dbPath)
 
-        assertFailsWith<Exception> { runBlocking { Db.connect(testConfig(dbPath)) } }
+        assertFailsWith<Exception> { runBlocking { Db.connect(dbPath) } }
 
         assertEquals(Schema.oldestStepped, userVersion(dbPath))
         assertEquals(before, shape(dbPath))
@@ -281,12 +280,12 @@ class DatabaseMigrationTest {
     @Test
     fun `a database already at this version is opened as it stands`() = withTempDb { dbPath ->
         runBlocking {
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             val tasks = TasksRepository()
             tasks.create(newTask())
             Db.disconnect()
 
-            Db.connect(testConfig(dbPath))
+            Db.connect(dbPath)
             assertEquals(1, tasks.countForUser(testUser(100)))
             Db.disconnect()
         }

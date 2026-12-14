@@ -3,7 +3,7 @@ package com.helltar.vusan.tasks
 import com.helltar.vusan.delivery.Attribution
 import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.delivery.Destination
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.ChatContext
 import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile

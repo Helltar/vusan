@@ -3,6 +3,7 @@ package com.helltar.vusan.i18n
 import com.helltar.vusan.grouplog.ChatErasure
 import com.helltar.vusan.tools.ToolActivity
 import kotlin.time.Duration
+import com.helltar.vusan.request.Language
 
 interface Messages {
 

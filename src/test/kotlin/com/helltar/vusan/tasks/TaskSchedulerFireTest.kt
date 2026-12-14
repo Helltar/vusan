@@ -7,7 +7,7 @@ import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.textReply
 import com.helltar.vusan.outbox.BotOutput

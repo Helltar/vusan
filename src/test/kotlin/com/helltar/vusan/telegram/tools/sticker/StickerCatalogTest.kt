@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram.tools.sticker
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.infra.tables.TelegramChatStickerSetsTable
 import com.helltar.vusan.infra.tables.TelegramStickerSetsTable
@@ -66,7 +65,7 @@ class StickerCatalogTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-sticker-catalog-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString(), AccessPolicy(allowed = setOf(1L)))) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

@@ -54,7 +54,7 @@ Keep the package boundaries in [`docs/architecture/layers.md`](docs/architecture
   choice and reply anchoring stay in `TelegramDelivery`.
   `BotOutbox.useDirectMessages()` affects later enqueues only, and reactions are
   never redirected to DMs.
-- `Db.connect(config)` in [`infra/Database.kt`](src/main/kotlin/com/helltar/vusan/infra/Database.kt)
+- `Db.connect(path)` in [`infra/Database.kt`](src/main/kotlin/com/helltar/vusan/infra/Database.kt)
   is the only DB initialization, and `Db.dbTransaction { ... }` for anything that
   writes and `Db.dbRead { ... }` for what only reads are the only access; never
   call Exposed `transaction {}` or `suspendTransaction(...)` outside that file.

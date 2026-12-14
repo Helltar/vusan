@@ -1,8 +1,6 @@
 package com.helltar.vusan.presence
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
-import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testUser
 import java.nio.file.Files
@@ -29,7 +27,7 @@ class LeaveAloneRepositoryTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-leave-alone-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

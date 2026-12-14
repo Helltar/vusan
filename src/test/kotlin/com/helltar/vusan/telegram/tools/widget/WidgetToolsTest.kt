@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram.tools.widget
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
@@ -39,7 +38,7 @@ class WidgetToolsTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-widget-tools-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         registry = WidgetRegistry()
     }
 

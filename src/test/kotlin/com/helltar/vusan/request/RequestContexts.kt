@@ -1,7 +1,5 @@
 package com.helltar.vusan.request
 
-import com.helltar.vusan.i18n.Language
-
 /**
  * An ordinary turn, for tests that need a context but are not about building one. Tests about identity or
  * capabilities build the record themselves, so what they assert stays visible.

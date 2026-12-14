@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import java.nio.file.Files
 import java.nio.file.Path
@@ -26,7 +25,7 @@ class UpdateSpoolTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-spool-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         spool = UpdateSpool(30.minutes)
     }
 

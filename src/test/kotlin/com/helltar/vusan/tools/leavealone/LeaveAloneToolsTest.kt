@@ -1,7 +1,6 @@
 package com.helltar.vusan.tools.leavealone
 
 import com.helltar.vusan.presence.LeaveAloneRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.request.testChat
@@ -30,7 +29,7 @@ class LeaveAloneToolsTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-leave-alone-tools-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

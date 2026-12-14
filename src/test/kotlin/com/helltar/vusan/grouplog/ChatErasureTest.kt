@@ -7,7 +7,6 @@ import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.presence.DiaryEntry
 import com.helltar.vusan.presence.DiaryRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.testChat
@@ -37,7 +36,7 @@ class ChatErasureTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-chat-erasure-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

@@ -1,9 +1,8 @@
 package com.helltar.vusan.tasks
 
 import com.helltar.vusan.presence.LeaveAloneRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.delivery.AttributionReason
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile
@@ -182,7 +181,7 @@ class TaskSchedulerTest {
 
         try {
             runBlocking {
-                Db.connect(testConfig(dir.resolve("vusan.db").toString()))
+                Db.connect(dir.resolve("vusan.db").toString())
                 try {
                     block()
                 } finally {

@@ -1,6 +1,5 @@
 package com.helltar.vusan.infra
 
-import com.helltar.vusan.config.AppConfig
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -23,8 +22,8 @@ import kotlin.io.path.exists
 private data class DbConnectionSpec(val url: String, val absolutePath: Path) {
 
     companion object {
-        fun fromConfig(config: AppConfig): DbConnectionSpec {
-            val absolutePath = Path.of(config.databasePath).toAbsolutePath().normalize()
+        fun of(databasePath: String): DbConnectionSpec {
+            val absolutePath = Path.of(databasePath).toAbsolutePath().normalize()
 
             return DbConnectionSpec(url = "jdbc:sqlite:$absolutePath", absolutePath = absolutePath)
         }
@@ -56,8 +55,8 @@ object Db {
     @Volatile
     private var connected: Connected? = null
 
-    suspend fun connect(config: AppConfig) {
-        val requestedSpec = DbConnectionSpec.fromConfig(config)
+    suspend fun connect(databasePath: String) {
+        val requestedSpec = DbConnectionSpec.of(databasePath)
 
         connectMutex.withLock {
             val current = connected

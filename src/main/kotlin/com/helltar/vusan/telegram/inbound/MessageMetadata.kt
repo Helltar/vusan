@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram.inbound
 
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.common.collapseWhitespaceAndCap
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.ChatContext
 import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile

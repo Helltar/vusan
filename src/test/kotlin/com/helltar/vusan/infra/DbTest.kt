@@ -3,7 +3,6 @@ package com.helltar.vusan.infra
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.grouplog.LogFilter
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.request.testChat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -36,7 +35,7 @@ class DbTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-db-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

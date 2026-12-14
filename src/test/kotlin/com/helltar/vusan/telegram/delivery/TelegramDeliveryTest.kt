@@ -1,8 +1,8 @@
 package com.helltar.vusan.telegram.delivery
 
-import com.helltar.vusan.agent.AgentResult
+import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.tools.ToolActivity
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput

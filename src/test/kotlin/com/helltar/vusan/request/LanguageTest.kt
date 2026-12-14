@@ -1,7 +1,12 @@
-package com.helltar.vusan.i18n
+package com.helltar.vusan.request
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.helltar.vusan.i18n.EnglishMessages
+import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.i18n.RussianMessages
+import com.helltar.vusan.i18n.SpanishMessages
+import com.helltar.vusan.i18n.UkrainianMessages
 
 class LanguageTest {
 

@@ -4,7 +4,6 @@ import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.grouplog.LoggedFiles
 import com.helltar.vusan.config.InitiativeConfig
 import com.helltar.vusan.config.QuietHours
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.Destination
@@ -45,7 +44,7 @@ class InitiativeTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-initiative-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         groupLog = GroupLogRepository(ZoneOffset.UTC)
     }
 

@@ -3,7 +3,6 @@ package com.helltar.vusan.addressing
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.presence.LeaveAloneRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.request.testUser
@@ -30,7 +29,7 @@ class AmbientAddressingTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-ambient-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         groupLog = GroupLogRepository()
     }
 

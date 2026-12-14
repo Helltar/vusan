@@ -1,7 +1,6 @@
 package com.helltar.vusan.presence
 
 import com.helltar.vusan.grouplog.GroupLogRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.testChat
@@ -31,7 +30,7 @@ class DiaryTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-diary-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         groupLog = GroupLogRepository(ZoneOffset.UTC)
     }
 

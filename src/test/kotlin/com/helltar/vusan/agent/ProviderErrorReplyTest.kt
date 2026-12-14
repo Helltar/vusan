@@ -1,7 +1,7 @@
 package com.helltar.vusan.agent
 
 import com.helltar.vusan.i18n.EnglishMessages
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.isContextOverflow

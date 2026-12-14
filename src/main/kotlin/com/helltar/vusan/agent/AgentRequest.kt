@@ -1,6 +1,5 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.outbox.OutboxItem
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.ToolGroup
 
@@ -17,13 +16,4 @@ data class AgentRequest(
     val conversationEntry: String,
     val replyPrivately: Boolean = false,
     val toolGroups: Set<ToolGroup> = emptySet(),
-)
-
-data class AgentResult(
-    val outputs: List<OutboxItem>,
-    val comment: String?,
-    val commentToPrivate: Boolean = false,
-    // the run failed without an answer: `comment` is the canned failure reply, and `outputs` may hold what
-    // the turn posted before breaking, which delivery records without resending.
-    val failed: Boolean = false,
 )

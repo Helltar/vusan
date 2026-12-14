@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.grouplog.GroupLogFiles
 import com.helltar.vusan.request.AttachedFile

@@ -1,7 +1,7 @@
 package com.helltar.vusan.tasks
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ScheduledTasksTable

@@ -1,8 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
-import com.helltar.vusan.agent.AgentResult
+import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.grouplog.GroupLogRepository
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
@@ -43,7 +42,7 @@ class TelegramDeliveryTranscriptTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-delivery-transcript-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

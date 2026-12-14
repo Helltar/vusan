@@ -71,7 +71,7 @@ internal fun withAgentRunner(
 
     try {
         runBlocking {
-            Db.connect(config)
+            Db.connect(config.databasePath)
 
             try {
                 block(runner, conversation)

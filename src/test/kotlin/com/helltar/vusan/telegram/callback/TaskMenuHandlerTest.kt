@@ -1,7 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.config.testConfig
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testScope
@@ -51,7 +50,7 @@ class TaskMenuHandlerTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-task-menu-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         repo = TasksRepository()
         client = RecordingClient()
         handler = TaskMenuHandler(client.proxy, repo, maxTasksPerUser = 5) { currentTime }

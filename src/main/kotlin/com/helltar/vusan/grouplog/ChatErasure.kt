@@ -5,7 +5,6 @@ import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatRef
-import com.helltar.vusan.tools.report
 
 /**
  * Forgets a group for the bot's owner: its log and diary, or with [Scope.EVERYTHING] also what the bot keeps

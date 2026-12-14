@@ -1,7 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.config.testConfig
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.testScope
@@ -74,7 +73,7 @@ class OwnViewHandlerTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-own-view-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         repo = TasksRepository()
     }
 

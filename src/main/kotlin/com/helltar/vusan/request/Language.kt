@@ -1,4 +1,4 @@
-package com.helltar.vusan.i18n
+package com.helltar.vusan.request
 
 /**
  * A language the bot has canned text in. [code] is ISO 639-1, as telegram reports a client's language and as

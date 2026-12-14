@@ -1,7 +1,7 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.telegram.telegrambots.meta.api.methods.commands.SetMyCommands

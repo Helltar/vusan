@@ -100,7 +100,7 @@ suspend fun main() = coroutineScope {
     var addressingClient: AutoCloseable? = null
 
     try {
-        Db.connect(config)
+        Db.connect(config.databasePath)
         http = Http.createClient()
         publicHttp = createPublicHttpClient()
 

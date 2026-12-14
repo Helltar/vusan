@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram
 
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.llm.FallbackInUse
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.telegram.delivery.ChatTarget
 import java.lang.reflect.Proxy

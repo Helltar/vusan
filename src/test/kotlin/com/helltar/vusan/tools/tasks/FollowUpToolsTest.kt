@@ -1,6 +1,5 @@
 package com.helltar.vusan.tools.tasks
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.requestContext
@@ -30,7 +29,7 @@ class FollowUpToolsTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-follow-up-tools-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         repo = TasksRepository()
     }
 

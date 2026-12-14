@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram.inbound
 
 import tools.jackson.databind.json.JsonMapper
 import com.helltar.vusan.request.ChatKind
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatProfile
 import java.time.Instant

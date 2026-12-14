@@ -1,6 +1,5 @@
 package com.helltar.vusan.grouplog
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.testChat
@@ -35,7 +34,7 @@ class GroupLogReaderTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-chat-log-reader-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         repository = GroupLogRepository(zone)
     }
 

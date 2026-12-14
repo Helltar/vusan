@@ -1,7 +1,7 @@
 package com.helltar.vusan.telegram
 
 import com.helltar.vusan.agent.AgentRequest
-import com.helltar.vusan.agent.AgentResult
+import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.agent.attachedFileContextBlock
@@ -11,7 +11,7 @@ import com.helltar.vusan.agent.inlineChoiceInput
 import com.helltar.vusan.agent.widgetRequestInput
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.rethrowIfCancellation
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile

@@ -1,6 +1,5 @@
 package com.helltar.vusan.grouplog
 
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
@@ -38,7 +37,7 @@ class GroupLogFilesTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-group-log-files-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest

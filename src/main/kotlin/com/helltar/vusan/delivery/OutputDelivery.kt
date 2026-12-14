@@ -1,7 +1,7 @@
 package com.helltar.vusan.delivery
 
-import com.helltar.vusan.agent.AgentResult
-import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.outbox.AgentResult
+import com.helltar.vusan.request.Language
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.UserRef
 

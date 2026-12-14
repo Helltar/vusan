@@ -2,7 +2,6 @@ package com.helltar.vusan.tools.memory
 
 import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
-import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.request.testChat
@@ -25,7 +24,7 @@ class MemoryToolsTest {
     @BeforeTest
     fun setUp() {
         tempDir = Files.createTempDirectory("vusan-memory-tools-test")
-        runBlocking { Db.connect(testConfig(tempDir.resolve("vusan.db").toString())) }
+        runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
     }
 
     @AfterTest
