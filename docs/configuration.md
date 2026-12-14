@@ -297,7 +297,7 @@ VISION_API_KEY=sk-proj-qwerty
 | `VISION_API_KEY`                 | —                 | Required with `VISION_PROVIDER`, except on `codex`.                                               |
 | `VISION_BASE_URL`                | —                 | Required with `VISION_PROVIDER=openai-compatible`.                                                |
 | `VISION_COMPATIBLE_API`          | `completions`     | `completions` or `responses`, for `openai-compatible`.                                            |
-| `VISION_REASONING_EFFORT`        | model default     | Effort of every look; the values `LLM_REASONING_EFFORT` takes.                                    |
+| `VISION_REASONING_EFFORT`        | model default     | Effort of every look, read with `VISION_MODEL` only; the values `LLM_REASONING_EFFORT` takes.     |
 | `VISION_REQUEST_TIMEOUT_SECONDS` | the chat's        | How long one look may hang; read with `VISION_PROVIDER` only.                                     |
 
 - **On `deepseek` and `openai-compatible`** — a model sees only if the server's model list says so:
