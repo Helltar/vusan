@@ -10,7 +10,8 @@ model as the bot needs to know it (`llm/LlmModel`: wire id, window, output ceili
 it takes an effort and which ones its vendor lists), and the options a turn and a history recap send. Each
 provider is one file, `config/llm/<Vendor>Provider.kt`, holding its runtime builder and its startup check; the
 two dispatchers (`resolveLlmRuntime`, `ModelPreflight.preflighted`) and the name `AppConfig` reads are all
-that names them, and a new provider is one more such file plus its client under `llm/<vendor>/` — or none,
+that names them. A new provider is a config class in `config/llm/LlmProviderConfig.kt`, one more such file, and its
+client under `llm/<vendor>/` — or no client,
 where the vendor speaks protocols the clients already do, as OpenRouter speaks OpenAI's Responses API and
 Anthropic's Messages API.
 
