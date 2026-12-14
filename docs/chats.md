@@ -46,6 +46,12 @@ How they run:
   privately tells the owners of tasks configured for private delivery. When posting access returns,
   the tasks suspended for that reason resume automatically. Recurring tasks skip missed runs, and an
   elapsed one-time reminder stays paused until its owner gives it a new time and resumes it.
+- **Whose task it is** — in a group, a recurring task's posts stand alone with a button under them naming
+  its owner; pressing it tells anyone whose task it is and when it runs next, and gives the owner
+  the buttons to pause or cancel it. A one-time reminder replies to the message that set it up. A
+  task meant for its owner, such as a reminder, notifies them at every run, without a visible
+  mention; a task posting for the whole chat, such as an article every hour, notifies nobody. Ask
+  for either when setting the task up, or later.
 - **`/tasks` in a group** — shows only the tasks its sender made in that chat, seen by them alone.
   When an older app sends the command so that Vusan cannot answer just its sender, the chat gets a
   button instead: whoever presses it sees their own tasks there, and nobody else does. `/sandbox`

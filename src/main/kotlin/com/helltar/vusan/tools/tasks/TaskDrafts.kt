@@ -21,6 +21,7 @@ internal fun RequestContext.newScheduledTask(
     nextFireAt: Instant,
     selfInitiated: Boolean,
     deliverPrivately: Boolean = false,
+    pingOwner: Boolean = true,
 ) = NewScheduledTask(
     scope = scope,
     prompt = prompt,
@@ -37,6 +38,8 @@ internal fun RequestContext.newScheduledTask(
     selfInitiated = selfInitiated,
     // a private chat is already where its owner reads; the flag would only say the same thing twice.
     deliverPrivately = deliverPrivately && !chat.isPrivate,
+    // a private chat notifies its owner whatever the flag says
+    pingOwner = pingOwner || chat.isPrivate,
 )
 
 internal fun parseTimezone(raw: String?): ZoneId? {

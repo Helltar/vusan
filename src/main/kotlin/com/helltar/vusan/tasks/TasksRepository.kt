@@ -37,6 +37,7 @@ class TasksRepository {
                 it[language] = task.language.code
                 it[selfInitiated] = task.selfInitiated
                 it[deliverPrivately] = task.deliverPrivately
+                it[pingOwner] = task.pingOwner
             }.value
     }
 
@@ -137,6 +138,9 @@ class TasksRepository {
 
                 if (original.deliverPrivately != edited.deliverPrivately)
                     it[deliverPrivately] = edited.deliverPrivately
+
+                if (original.pingOwner != edited.pingOwner)
+                    it[pingOwner] = edited.pingOwner
             } > 0
     }
 
@@ -246,6 +250,7 @@ class TasksRepository {
             chatIsPrivate = this[ScheduledTasksTable.chatIsPrivate],
             selfInitiated = this[ScheduledTasksTable.selfInitiated],
             deliverPrivately = this[ScheduledTasksTable.deliverPrivately],
+            pingOwner = this[ScheduledTasksTable.pingOwner],
             nextFireAt = this[ScheduledTasksTable.nextFireAt],
             paused = this[ScheduledTasksTable.paused],
             language = Language.fromCode(this[ScheduledTasksTable.language]),

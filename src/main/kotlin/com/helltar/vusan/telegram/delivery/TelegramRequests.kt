@@ -1,11 +1,13 @@
 package com.helltar.vusan.telegram.delivery
 
 import com.helltar.vusan.delivery.Destination
+import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.send
 
 import java.io.ByteArrayInputStream
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery
+import org.telegram.telegrambots.meta.api.methods.polls.SendPoll
 import org.telegram.telegrambots.meta.api.methods.reactions.SetMessageReaction
 import org.telegram.telegrambots.meta.api.methods.send.SendAnimation
 import org.telegram.telegrambots.meta.api.methods.send.SendSticker
@@ -23,6 +25,7 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMedia
 import org.telegram.telegrambots.meta.api.objects.reactions.ReactionTypeEmoji
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup
 import org.telegram.telegrambots.meta.api.objects.message.Message
+import org.telegram.telegrambots.meta.api.objects.polls.input.InputPollOption
 import org.telegram.telegrambots.meta.api.objects.richtext.InputRichMessage
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
@@ -210,6 +213,7 @@ internal suspend fun sendDocumentFile(
     caption: String?,
     parseMode: String?,
     replyParameters: ReplyParameters?,
+    replyMarkup: InlineKeyboardMarkup? = null,
 ) {
     client.send(
         SendDocument.builder()
@@ -219,6 +223,7 @@ internal suspend fun sendDocumentFile(
             .caption(caption)
             .parseMode(parseMode)
             .replyParameters(replyParameters)
+            .replyMarkup(replyMarkup)
             .build(),
     )
 }
@@ -231,6 +236,7 @@ internal suspend fun sendAnimationFile(
     parseMode: String?,
     replyParameters: ReplyParameters?,
     spoiler: Boolean,
+    replyMarkup: InlineKeyboardMarkup? = null,
 ) {
     client.send(
         SendAnimation.builder()
@@ -241,6 +247,7 @@ internal suspend fun sendAnimationFile(
             .caption(caption)
             .parseMode(parseMode)
             .replyParameters(replyParameters)
+            .replyMarkup(replyMarkup)
             .build(),
     )
 }
@@ -291,6 +298,61 @@ internal fun richMessageRequest(
         .richMessage(InputRichMessage.builder().markdown(markdown).build())
         .replyParameters(replyParameters)
         .build()
+
+internal suspend fun sendQuiz(
+    client: TelegramClient,
+    target: Destination,
+    replyParameters: ReplyParameters?,
+    quiz: BotOutput.Quiz,
+    onPollSent: (suspend (String) -> Unit)?,
+) {
+    // a poll has no fallback shape: a refusal is the item's own failure
+    client.api<Message> {
+        executeAsync(
+            SendPoll.builder()
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
+                .question(quiz.question)
+                .options(quiz.options.map(::InputPollOption))
+                .type("quiz")
+                .correctOptionIds(listOf(quiz.correctOptionIndex))
+                .explanation(quiz.explanation)
+                .isAnonymous(quiz.isAnonymous)
+                .replyParameters(replyParameters)
+                .build(),
+        )
+    }.reportPoll(onPollSent)
+}
+
+internal suspend fun sendPoll(
+    client: TelegramClient,
+    target: Destination,
+    replyParameters: ReplyParameters?,
+    poll: BotOutput.Poll,
+    onPollSent: (suspend (String) -> Unit)?,
+) {
+    client.api<Message> {
+        executeAsync(
+            SendPoll.builder()
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
+                .question(poll.question)
+                .options(poll.options.map(::InputPollOption))
+                .type("regular")
+                .isAnonymous(poll.isAnonymous)
+                .allowMultipleAnswers(poll.allowsMultipleAnswers)
+                .replyParameters(replyParameters)
+                .build(),
+        )
+    }.reportPoll(onPollSent)
+}
+
+// only a send that really produced a poll has its id; a fallback to text leaves nothing to match answers
+// against.
+private suspend fun Message.reportPoll(onPollSent: (suspend (String) -> Unit)?) {
+    val id = poll?.id ?: return
+    onPollSent?.invoke(id)
+}
 
 // a fresh stream per attempt: the previous attempt may have consumed the old one.
 internal fun ByteArray.asInputFile(filename: String): InputFile =

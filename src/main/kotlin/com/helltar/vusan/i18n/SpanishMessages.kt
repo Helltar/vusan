@@ -54,6 +54,10 @@ internal object SpanishMessages : Messages {
 
     override val taskMenuErrorAlert = "No pude actualizar la tarea — inténtalo otra vez."
 
+    override val taskTagCarrier = "Tarea programada"
+
+    override val taskTagGoneAlert = "Esta tarea ya terminó."
+
     override val taskMenuRefreshButton = "Actualizar"
 
     override val taskMenuBackButton = "Volver"
@@ -239,9 +243,8 @@ internal object SpanishMessages : Messages {
         return "⏸ La tarea #$id$label está en pausa porque ya no puedo escribir en el grupo donde se programó."
     }
 
-    override fun taskScheduledByNotice(mention: String) = "⏰ Programado por $mention"
-
-    override fun taskFollowUpNotice(mention: String) = "💬 Retomando la conversación con $mention"
+    override fun taskTagAlert(id: Long, owner: String, recurrence: String, nextFire: String?) =
+        "⏰ Tarea #$id · $owner\nRepetición: $recurrence\n" + (nextFire?.let { "Próxima: $it" } ?: "En pausa")
 
     override fun fallbackModelNote(model: String, primaryBackIn: Duration?): String =
         "↳ en el modelo de reserva: <code>${model.escapeHtml()}</code>" +

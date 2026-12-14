@@ -30,7 +30,8 @@ out of order.
 never enter the agent loop, once the runner has accepted the message like any other; so do task-menu callback
 queries. Every pressed button reaches `CallbackRouter`, which rechecks the allowlist and picks the flow: an
 agent-created inline-choice callback is validated and consumed by `InlineChoiceHandler`, and its selected
-option then enters the agent loop as the user's next turn. Callback data no handler recognizes (a button from
+option then enters the agent loop as the user's next turn; the button under a group task's post goes to
+`TaskTagHandler`. Callback data no handler recognizes (a button from
 an older build) is still answered, so the caller's client stops spinning.
 
 ### Widget presses

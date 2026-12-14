@@ -17,24 +17,29 @@ data class Destination(
 )
 
 /**
- * The line naming whose scheduled answer this is, and where it hangs. Why the bot writes unprompted is task
- * policy (a standing order reads differently from a follow-up), while the mention is telegram markup, so
- * delivery is told who and writes the line. Whether the anchor still exists is also delivery's to find out.
+ * Whose scheduled answer this is, and how the chat is shown it. While [anchorMessageId] exists the answer
+ * hangs under it, which says enough; an answer that stands alone, from the start or once that message is gone,
+ * names [person] the way [standalone] says. Which way is task policy, while the markup is telegram's, so
+ * delivery is told who and writes it. Whether the anchor still exists is also delivery's to find out.
  */
 data class Attribution(
-    val anchorMessageId: Int?,
     val person: UserRef,
     val displayName: String? = null,
     val username: String? = null,
-    val reason: AttributionReason,
+    val anchorMessageId: Int?,
+    val standalone: Standalone,
 )
 
-/** Why an answer nobody just asked for is arriving. */
-enum class AttributionReason {
+/** How an answer that stands alone names whose it is. */
+sealed interface Standalone {
 
-    /** A task its owner set up fired. */
-    SCHEDULED,
+    /** A follow-up the bot set itself: the person is mentioned after it, as anyone picking up a talk would. */
+    data object Mention : Standalone
 
-    /** The bot set itself a follow-up in this conversation. */
-    FOLLOW_UP
+    /**
+     * A task its owner set up: a button under the answer names them and tells whoever presses it about task
+     * [taskId], and with [ping] the owner is mentioned where nobody sees it, so that they are notified. [title]
+     * is what a message carrying only the button says.
+     */
+    data class Tag(val taskId: Long, val title: String?, val ping: Boolean) : Standalone
 }

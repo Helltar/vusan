@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 import org.telegram.telegrambots.meta.api.methods.ParseMode
 import org.telegram.telegrambots.meta.api.objects.ReplyParameters
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
 // what to do when telegram rejects a send: retry without formatting, degrade media to a document, or send the
@@ -14,6 +15,24 @@ import org.telegram.telegrambots.meta.generics.TelegramClient
 // supplies the last resort.
 
 internal const val FALLBACK_DOCUMENT_FILENAME = "message.html"
+
+/**
+ * A mention of [userId] on a character of no width, put before the first words of a message sent as HTML: the
+ * person is notified and the text reads as written. [carried] turns true once a send that held it went out;
+ * a fallback to plain text or to a file leaves it out, since there it would show as typed or notify nobody.
+ */
+internal class HiddenPing(private val userId: Long) {
+
+    var carried = false
+        private set
+
+    fun before(html: String): String =
+        "<a href=\"tg://user?id=$userId\">\u2060</a>$html"
+
+    fun markCarried() {
+        carried = true
+    }
+}
 internal const val MARKDOWN_DOCUMENT_FILENAME = "message.md"
 
 private val log = KotlinLogging.logger("TelegramSendFallbacks")
@@ -156,6 +175,8 @@ internal suspend fun sendWithCaptionHtmlFallback(
     caption: String?,
     replyParameters: ReplyParameters?,
     formattingFileNotice: String,
+    // the mention goes only on the HTML attempt: in the file the caption becomes, it would notify nobody
+    ping: HiddenPing? = null,
     send: suspend (caption: String?, parseMode: String?) -> Unit,
 ) {
     if (caption == null) {
@@ -165,7 +186,10 @@ internal suspend fun sendWithCaptionHtmlFallback(
 
     val html = caption.withModelMarkupRepaired()
 
-    runCatching { send(html, ParseMode.HTML) }
+    runCatching {
+        send(ping?.before(html) ?: html, ParseMode.HTML)
+        ping?.markCarried()
+    }
         .recoverCatching { e ->
             if (e.isEntityParseError()) {
                 log.warn { "Telegram rejected caption HTML, sending the caption as a $FALLBACK_DOCUMENT_FILENAME file" }
@@ -187,6 +211,8 @@ internal suspend fun sendMediaWithDocumentFallback(
     formattingFileNotice: String,
     send: suspend () -> Unit,
     onTextFallback: suspend () -> Unit = {},
+    replyMarkup: InlineKeyboardMarkup? = null,
+    ping: HiddenPing? = null,
 ) {
     runCatching { send() }
         .recoverCatching { e ->
@@ -196,7 +222,7 @@ internal suspend fun sendMediaWithDocumentFallback(
             rethrowIfChatUnreachable(e)
             rethrowIfUnanswered(e)
             log.warn(e) { "$mediaLabel failed for chat=${target.chat.id}, retrying as document" }
-            sendDocumentWithCaptionFallback(client, target, bytes, filename, caption, replyParameters, formattingFileNotice)
+            sendDocumentWithCaptionFallback(client, target, bytes, filename, caption, replyParameters, formattingFileNotice, replyMarkup, ping)
         }
         .onFailure { e ->
             e.rethrowIfCancellation()
@@ -248,9 +274,11 @@ internal suspend fun sendDocumentWithCaptionFallback(
     caption: String?,
     replyParameters: ReplyParameters?,
     formattingFileNotice: String,
+    replyMarkup: InlineKeyboardMarkup? = null,
+    ping: HiddenPing? = null,
 ) {
-    sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
-        sendDocumentFile(client, target, bytes, filename, text, parseMode, replyParameters)
+    sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
+        sendDocumentFile(client, target, bytes, filename, text, parseMode, replyParameters, replyMarkup)
     }
 }
 
@@ -260,6 +288,7 @@ internal suspend fun sendTextAsDocument(
     text: String,
     notice: String,
     replyParameters: ReplyParameters?,
+    replyMarkup: InlineKeyboardMarkup? = null,
 ) {
     runCatching {
         sendDocumentFile(
@@ -270,6 +299,7 @@ internal suspend fun sendTextAsDocument(
             caption = notice,
             parseMode = null,
             replyParameters = replyParameters,
+            replyMarkup = replyMarkup,
         )
     }.recoverCatching { e ->
         e.rethrowIfCancellation()
@@ -277,7 +307,7 @@ internal suspend fun sendTextAsDocument(
         rethrowIfChatUnreachable(e)
         rethrowIfUnanswered(e)
         log.warn(e) { "Document fallback failed for chat=${target.chat.id}, sending plain text" }
-        sendTextMessage(client, target, text, parseMode = null, replyParameters = replyParameters)
+        sendTextMessage(client, target, text, parseMode = null, replyParameters = replyParameters, replyMarkup = replyMarkup)
     }.getOrThrow()
 }
 

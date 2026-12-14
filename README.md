@@ -122,7 +122,7 @@ answer to its name. More in [Rights in a group](docs/configuration.md#rights-in-
 - **Conversation history** — keeps context with recent messages and recaps, separately in each chat.
 - **Sense of time** — notices gaps between conversations.
 - **Memory** — keeps facts about you and the group through history resets, and forgets on request.
-- **Scheduled tasks** — runs tasks once or on a schedule, which you can pause, edit or cancel.
+- **Scheduled tasks** — runs tasks once or on a schedule, which you can pause, edit or cancel. In a group, every post says whose task it is, and only reminders notify their owner.
 - **Follow-ups** — checks back after an exam, interview or other event you mentioned.
 
 ## Documentation

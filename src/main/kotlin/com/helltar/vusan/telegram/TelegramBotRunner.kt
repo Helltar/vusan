@@ -20,6 +20,7 @@ import com.helltar.vusan.telegram.callback.CallbackRouter
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.OwnViewHandler
 import com.helltar.vusan.telegram.callback.TaskMenuHandler
+import com.helltar.vusan.telegram.callback.TaskTagHandler
 import com.helltar.vusan.telegram.callback.TurnStopHandler
 import com.helltar.vusan.telegram.callback.WidgetPress
 import com.helltar.vusan.telegram.callback.WidgetQueryHandler
@@ -92,6 +93,8 @@ internal class TelegramBotRunner(
     private val widgets: WidgetRegistry = WidgetRegistry(),
     // what `/forget` erases with, where a group log is kept
     erasure: ChatErasure? = null,
+    // answers the button naming whose task a post is
+    private val taskTags: TaskTagHandler? = null,
 ) {
 
     private val forgetMenu = erasure?.let { ForgetMenuHandler(client, it, groupLog?.zone ?: ZoneId.systemDefault()) }
@@ -105,7 +108,8 @@ internal class TelegramBotRunner(
 
     private val turnStop = TurnStopHandler(client, agent)
     private val ownViews = OwnViewHandler(client, taskMenu, sandboxClient)
-    private val callbacks = CallbackRouter(client, taskMenu, inlineChoices, turnStop, ownViews, turns, accessPolicy, forgetMenu)
+    private val callbacks =
+        CallbackRouter(client, taskMenu, inlineChoices, turnStop, ownViews, turns, accessPolicy, forgetMenu, taskTags)
     private val commands = TelegramCommands(delivery, agent, taskMenu, ownViews, sandboxClient, forgetMenu, accessPolicy)
     private val widgetQueries = WidgetQueryHandler(client, widgets, accessPolicy, turns::dispatchWidgetRequest)
 

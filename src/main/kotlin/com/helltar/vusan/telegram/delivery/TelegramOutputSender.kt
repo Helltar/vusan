@@ -14,7 +14,6 @@ import com.helltar.vusan.telegram.send
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.ByteArrayInputStream
 import org.telegram.telegrambots.meta.api.methods.ParseMode
-import org.telegram.telegrambots.meta.api.methods.polls.SendPoll
 import org.telegram.telegrambots.meta.api.methods.send.SendAudio
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto
 import org.telegram.telegrambots.meta.api.methods.send.SendVideo
@@ -26,7 +25,7 @@ import org.telegram.telegrambots.meta.api.objects.media.InputMediaAudio
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto
 import org.telegram.telegrambots.meta.api.objects.message.Message
-import org.telegram.telegrambots.meta.api.objects.polls.input.InputPollOption
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
 /**
@@ -54,20 +53,27 @@ internal object TelegramOutputSender {
         onPollSent: (suspend (String) -> Unit)? = null,
         // a widget telegram actually created, which a later press inside it is matched against.
         onWidgetSent: (suspend (SentWidget) -> Unit)? = null,
+        // buttons under the message, kept through every fallback that still sends one; only the kinds
+        // [acceptsReplyMarkup] names carry them.
+        replyMarkup: InlineKeyboardMarkup? = null,
+        // a mention nobody sees before the item's words, sent only where they go out as HTML
+        ping: HiddenPing? = null,
     ) {
+        require(replyMarkup == null || item.acceptsReplyMarkup) { "${item::class.simpleName} carries no buttons of its own" }
+
         when (item) {
-            is BotOutput.Text -> sendReplyText(client, target, item.text, replyParameters, formattingFileNotice)
+            is BotOutput.Text -> sendReplyText(client, target, item.text, replyParameters, formattingFileNotice, replyMarkup, ping)
             is BotOutput.InlineChoice -> sendInlineChoice(client, target, item, replyParameters)
             is BotOutput.RichMessage -> sendRichMessage(client, target, item.markdown, replyParameters)
-            is BotOutput.Animation -> sendAnimation(client, target, replyParameters, item, caption, formattingFileNotice)
-            is BotOutput.Photo -> sendPhoto(client, target, replyParameters, item, caption, formattingFileNotice)
+            is BotOutput.Animation -> sendAnimation(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
+            is BotOutput.Photo -> sendPhoto(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
             is BotOutput.PhotoGroup -> sendPhotoGroup(client, target, replyParameters, item, formattingFileNotice)
-            is BotOutput.Document -> sendDocument(client, target, replyParameters, item, caption, formattingFileNotice)
+            is BotOutput.Document -> sendDocument(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
             is BotOutput.DocumentGroup -> sendDocumentGroup(client, target, replyParameters, item, formattingFileNotice)
-            is BotOutput.Audio -> sendAudio(client, target, replyParameters, item, caption, formattingFileNotice)
+            is BotOutput.Audio -> sendAudio(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
             is BotOutput.AudioGroup -> sendAudioGroup(client, target, replyParameters, item, formattingFileNotice)
-            is BotOutput.Voice -> sendVoice(client, target, replyParameters, item, caption, formattingFileNotice)
-            is BotOutput.Video -> sendVideo(client, target, replyParameters, item, caption, formattingFileNotice)
+            is BotOutput.Voice -> sendVoice(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
+            is BotOutput.Video -> sendVideo(client, target, replyParameters, item, caption, formattingFileNotice, replyMarkup, ping)
             is BotOutput.VideoNote -> sendVideoNote(client, target, replyParameters, item, formattingFileNotice)
             is BotOutput.Sticker -> sendStickerFile(client, target, item.fileId, replyParameters)
             is BotOutput.Quiz -> sendQuiz(client, target, replyParameters, item, onPollSent)
@@ -156,11 +162,17 @@ internal object TelegramOutputSender {
         target: Destination,
         text: String,
         replyParameters: ReplyParameters?,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) {
         val html = text.withModelMarkupRepaired()
 
         sendWithHtmlFallback { parseMode ->
-            sendTextMessage(client, target, html, parseMode, replyParameters)
+            // plain text would show the mention's markup as typed, so it rides only on the HTML attempt
+            val pinged = ping?.takeIf { parseMode == ParseMode.HTML }
+
+            sendTextMessage(client, target, pinged?.before(html) ?: html, parseMode, replyParameters, replyMarkup)
+            pinged?.markCarried()
         }
     }
 
@@ -172,15 +184,18 @@ internal object TelegramOutputSender {
         text: String,
         replyParameters: ReplyParameters?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) {
         val html = text.withModelMarkupRepaired()
 
         runCatching {
-            sendTextMessage(client, target, html, ParseMode.HTML, replyParameters)
+            sendTextMessage(client, target, ping?.before(html) ?: html, ParseMode.HTML, replyParameters, replyMarkup)
+            ping?.markCarried()
         }.recoverCatching { e ->
             if (e.isEntityParseError()) {
                 log.warn { "Telegram rejected HTML, sending the reply as a $FALLBACK_DOCUMENT_FILENAME file" }
-                sendTextAsDocument(client, target, html, formattingFileNotice, replyParameters)
+                sendTextAsDocument(client, target, html, formattingFileNotice, replyParameters, replyMarkup)
             } else throw e
         }.getOrThrow()
     }
@@ -233,6 +248,8 @@ internal object TelegramOutputSender {
         document: BotOutput.Document,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) = sendOrFallback(
         target = target,
         replyParameters = replyParameters,
@@ -246,9 +263,11 @@ internal object TelegramOutputSender {
                 caption,
                 replyParameters,
                 formattingFileNotice,
+                replyMarkup,
+                ping,
             )
         },
-        onFallback = captionTextFallback(client, target, caption, replyParameters),
+        onFallback = captionTextFallback(client, target, caption, replyParameters, replyMarkup, ping),
     )
 
     private suspend fun sendAnimation(
@@ -258,6 +277,8 @@ internal object TelegramOutputSender {
         animation: BotOutput.Animation,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup?,
+        ping: HiddenPing? = null,
     ) {
         // a generated GIF: fall back to a document so the animation still arrives.
         val bytes = animation.bytes
@@ -272,10 +293,21 @@ internal object TelegramOutputSender {
                 filename = animation.filename,
                 caption = caption,
                 formattingFileNotice = formattingFileNotice,
-                onTextFallback = captionTextFallback(client, target, caption, replyParameters),
+                replyMarkup = replyMarkup,
+                ping = ping,
+                onTextFallback = captionTextFallback(client, target, caption, replyParameters, replyMarkup, ping),
                 send = {
-                    sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
-                        sendAnimationFile(client, target, bytes.asInputFile(animation.filename), text, parseMode, replyParameters, animation.spoiler)
+                    sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
+                        sendAnimationFile(
+                            client,
+                            target,
+                            bytes.asInputFile(animation.filename),
+                            text,
+                            parseMode,
+                            replyParameters,
+                            animation.spoiler,
+                            replyMarkup,
+                        )
                     }
                 },
             )
@@ -291,11 +323,11 @@ internal object TelegramOutputSender {
             replyParameters = replyParameters,
             failureMessage = "sendAnimation failed, falling back to text",
             send = {
-                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
-                    sendAnimationFile(client, target, InputFile(url), text, parseMode, replyParameters, animation.spoiler)
+                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
+                    sendAnimationFile(client, target, InputFile(url), text, parseMode, replyParameters, animation.spoiler, replyMarkup)
                 }
             },
-            onFallback = captionTextFallback(client, target, caption, replyParameters),
+            onFallback = captionTextFallback(client, target, caption, replyParameters, replyMarkup, ping),
         )
     }
 
@@ -306,10 +338,12 @@ internal object TelegramOutputSender {
         photo: BotOutput.Photo,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) {
         val sendAs =
             suspend { file: InputFile ->
-                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
+                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
                     client.send(
                         SendPhoto.builder()
                             .chatId(target.chat.id)
@@ -319,6 +353,7 @@ internal object TelegramOutputSender {
                             .caption(text)
                             .parseMode(parseMode)
                             .replyParameters(replyParameters)
+                            .replyMarkup(replyMarkup)
                             .build(),
                     )
                 }
@@ -361,7 +396,9 @@ internal object TelegramOutputSender {
             filename = photo.filename,
             caption = caption,
             formattingFileNotice = formattingFileNotice,
-            onTextFallback = captionTextFallback(client, target, caption, replyParameters),
+            replyMarkup = replyMarkup,
+            ping = ping,
+            onTextFallback = captionTextFallback(client, target, caption, replyParameters, replyMarkup, ping),
             send = send,
         )
     }
@@ -452,6 +489,8 @@ internal object TelegramOutputSender {
         audio: BotOutput.Audio,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) {
         val fullCaption = captionWithSourceLink(caption, audio.trackUrl)
 
@@ -460,7 +499,7 @@ internal object TelegramOutputSender {
             replyParameters = replyParameters,
             failureMessage = "sendAudio failed, falling back to text",
             send = {
-                sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice) { text, parseMode ->
+                sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
                     client.send(
                         SendAudio.builder()
                             .chatId(target.chat.id)
@@ -472,13 +511,14 @@ internal object TelegramOutputSender {
                             .caption(text)
                             .parseMode(parseMode)
                             .replyParameters(replyParameters)
+                            .replyMarkup(replyMarkup)
                             .build(),
                     )
                 }
             },
             onFallback = {
                 val fallback = listOfNotNull(fullCaption, "${audio.title} — ${audio.performer}").joinToString("\n")
-                sendText(client, target, fallback, replyParameters)
+                sendText(client, target, fallback, replyParameters, replyMarkup, ping)
             },
         )
     }
@@ -490,13 +530,15 @@ internal object TelegramOutputSender {
         voice: BotOutput.Voice,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup?,
+        ping: HiddenPing? = null,
     ) {
         sendOrFallback(
             target = target,
             replyParameters = replyParameters,
             failureMessage = "sendVoice failed, falling back to text",
             send = {
-                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
+                sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
                     client.send(
                         SendVoice.builder()
                             .chatId(target.chat.id)
@@ -506,11 +548,12 @@ internal object TelegramOutputSender {
                             .caption(text)
                             .parseMode(parseMode)
                             .replyParameters(replyParameters)
+                            .replyMarkup(replyMarkup)
                             .build(),
                     )
                 }
             },
-            onFallback = captionTextFallback(client, target, caption, replyParameters),
+            onFallback = captionTextFallback(client, target, caption, replyParameters, replyMarkup, ping),
         )
     }
 
@@ -521,6 +564,8 @@ internal object TelegramOutputSender {
         video: BotOutput.Video,
         caption: String?,
         formattingFileNotice: String,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ) {
         val fullCaption = captionWithSourceLink(caption, video.sourceUrl)
         val thumbnail = video.thumbnail
@@ -534,9 +579,11 @@ internal object TelegramOutputSender {
             filename = video.filename,
             caption = fullCaption,
             formattingFileNotice = formattingFileNotice,
-            onTextFallback = captionTextFallback(client, target, fullCaption, replyParameters),
+            replyMarkup = replyMarkup,
+            ping = ping,
+            onTextFallback = captionTextFallback(client, target, fullCaption, replyParameters, replyMarkup, ping),
             send = {
-                sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice) { text, parseMode ->
+                sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice, ping) { text, parseMode ->
                     client.send(
                         SendVideo.builder()
                             .chatId(target.chat.id)
@@ -552,6 +599,7 @@ internal object TelegramOutputSender {
                             .height(video.height)
                             .supportsStreaming(true)
                             .replyParameters(replyParameters)
+                            .replyMarkup(replyMarkup)
                             .build(),
                     )
                 }
@@ -600,70 +648,39 @@ internal object TelegramOutputSender {
             height = size,
         )
 
-    private suspend fun sendQuiz(
-        client: TelegramClient,
-        target: Destination,
-        replyParameters: ReplyParameters?,
-        quiz: BotOutput.Quiz,
-        onPollSent: (suspend (String) -> Unit)?,
-    ) {
-        // a poll has no fallback shape: a refusal is the item's own failure
-        client.api<Message> {
-            executeAsync(
-                SendPoll.builder()
-                    .chatId(target.chat.id)
-                    .messageThreadId(target.threadId)
-                    .question(quiz.question)
-                    .options(quiz.options.map(::InputPollOption))
-                    .type("quiz")
-                    .correctOptionIds(listOf(quiz.correctOptionIndex))
-                    .explanation(quiz.explanation)
-                    .isAnonymous(quiz.isAnonymous)
-                    .replyParameters(replyParameters)
-                    .build(),
-            )
-        }.reportPoll(onPollSent)
-    }
-
-    private suspend fun sendPoll(
-        client: TelegramClient,
-        target: Destination,
-        replyParameters: ReplyParameters?,
-        poll: BotOutput.Poll,
-        onPollSent: (suspend (String) -> Unit)?,
-    ) {
-        client.api<Message> {
-            executeAsync(
-                SendPoll.builder()
-                    .chatId(target.chat.id)
-                    .messageThreadId(target.threadId)
-                    .question(poll.question)
-                    .options(poll.options.map(::InputPollOption))
-                    .type("regular")
-                    .isAnonymous(poll.isAnonymous)
-                    .allowMultipleAnswers(poll.allowsMultipleAnswers)
-                    .replyParameters(replyParameters)
-                    .build(),
-            )
-        }.reportPoll(onPollSent)
-    }
-
-    // only a send that really produced a poll has its id; a fallback to text leaves nothing to match answers
-    // against.
-    private suspend fun Message.reportPoll(onPollSent: (suspend (String) -> Unit)?) {
-        val id = poll?.id ?: return
-        onPollSent?.invoke(id)
-    }
-
-    // the caption as a plain message when the media could not be sent at all.
+    // the caption as a plain message when the media could not be sent at all. with no caption nothing is left
+    // to send, which is a failure: returning would report the media as arrived, buttons and all.
     private fun captionTextFallback(
         client: TelegramClient,
         target: Destination,
         caption: String?,
-        replyParameters: ReplyParameters?
+        replyParameters: ReplyParameters?,
+        replyMarkup: InlineKeyboardMarkup? = null,
+        ping: HiddenPing? = null,
     ): suspend () -> Unit =
-        { caption?.let { sendText(client, target, it, replyParameters) } }
+        {
+            checkNotNull(caption) { "the media was refused in every shape and has no caption to send instead" }
+            sendText(client, target, caption, replyParameters, replyMarkup, ping)
+        }
 }
+
+/**
+ * The kinds [TelegramOutputSender.send] puts buttons under: a message of words or one piece of media. An album
+ * takes none at all, and a question, a poll or a widget has its own.
+ */
+internal val BotOutput.acceptsReplyMarkup: Boolean
+    get() =
+        when (this) {
+            is BotOutput.Text,
+            is BotOutput.Photo,
+            is BotOutput.Animation,
+            is BotOutput.Video,
+            is BotOutput.Document,
+            is BotOutput.Audio,
+            is BotOutput.Voice -> true
+
+            else -> false
+        }
 
 /**
  * Appends an HTML source link (e.g. `<a href="url">YouTube</a>`) to the caption; `null` when both are empty.

@@ -27,6 +27,10 @@ is shown their own menu of that chat as the ephemeral reply to the press (`sendC
 seconds. A refused reply is an alert. Every command logs a `command:` line with its `age`, which tells a late
 command from a broken send.
 
+The button under a group task's post (`callback/TaskTagHandler.kt`, callback data `tasktag:<owner>:<task>`) is
+pressed by anyone in the chat: the owner gets that same ephemeral menu as the reply to the press, everyone else an
+alert saying whose task it is; [scheduled work](scheduling.md#whose-task-a-fire-is) has the rest.
+
 Pause/resume edits the menu in place; cancel first renders a delete/back confirmation. Resuming an overdue
 recurring task advances it to the next future occurrence, while an overdue one-time task stays paused. The
 agent-callable `pauseTask` and `resumeTask` tools use the same repository operations and resume calculation,

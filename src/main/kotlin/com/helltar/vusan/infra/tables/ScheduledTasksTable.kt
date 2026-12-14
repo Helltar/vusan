@@ -33,6 +33,9 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     // that right returns. a pause by the owner clears it.
     val pausedForChatAccess = bool("paused_for_chat_access").default(false)
 
+    // whether a fire in a group notifies the owner; see `ScheduledTask.pingOwner`.
+    val pingOwner = bool("ping_owner").default(true)
+
     init {
         index(false, userId)
         index(false, paused, nextFireAt)

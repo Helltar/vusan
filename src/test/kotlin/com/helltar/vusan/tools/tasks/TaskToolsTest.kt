@@ -215,6 +215,41 @@ class TaskToolsTest {
         assertFalse(assertNotNull(repo.findForUser(testUser(100), id)).deliverPrivately)
     }
 
+    @Test
+    fun `a group task posting for the chat keeps its owner unnotified`() = runBlocking {
+        val tools = tools(requestContext(chatId = -200L, userId = 100L, isPrivate = false))
+
+        assertContains(tools.scheduleTask("post an article", "every 40m", pingOwner = false), "without notifying the user")
+        val task = repo.listForUser(testUser(100)).single()
+        assertFalse(task.pingOwner)
+        assertContains(tools.listTasks(), "notifies=no")
+
+        assertContains(tools.editTask(task.id, pingOwner = true), "notifies=yes")
+        assertTrue(assertNotNull(repo.findForUser(testUser(100), task.id)).pingOwner)
+        assertFalse(tools.listTasks().contains("notifies="))
+    }
+
+    // a private chat notifies anyway, so the flag is neither kept nor reported there as if it held
+    @Test
+    fun `a private task never reads as unnotified`() = runBlocking {
+        val tools = tools(requestContext(chatId = 100L, userId = 100L))
+
+        assertFalse(tools.scheduleTask("water the plants", "every 1h", pingOwner = false).contains("without notifying"))
+        val task = repo.listForUser(testUser(100)).single()
+        assertTrue(task.pingOwner)
+        assertFalse(tools.listTasks().contains("notifies="))
+        assertContains(tools.editTask(task.id, pingOwner = false), "already has the requested values")
+    }
+
+    // a one-time task answers the message that set it up, which notifies the user whatever the flag says
+    @Test
+    fun `a one-time group task is not promised to stay quiet`() = runBlocking {
+        val tools = tools(requestContext(chatId = -200L, userId = 100L, isPrivate = false))
+
+        assertFalse(tools.scheduleTask("call mom", "once 2099-01-01T09:00", pingOwner = false).contains("without notifying"))
+        assertFalse(tools.listTasks().contains("notifies="))
+    }
+
     private fun tools(context: RequestContext) =
         TaskTools(repo = repo, context = context, maxTasksPerUser = 5)
 

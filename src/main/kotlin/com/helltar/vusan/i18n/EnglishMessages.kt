@@ -52,6 +52,10 @@ internal object EnglishMessages : Messages {
 
     override val taskMenuErrorAlert = "Couldn't update the task — try again."
 
+    override val taskTagCarrier = "Scheduled task"
+
+    override val taskTagGoneAlert = "This task has ended."
+
     override val taskMenuRefreshButton = "Refresh"
 
     override val taskMenuBackButton = "Back"
@@ -237,9 +241,8 @@ internal object EnglishMessages : Messages {
         return "⏸ Task #$id$label is paused because I lost posting access in the group where it was scheduled."
     }
 
-    override fun taskScheduledByNotice(mention: String) = "⏰ Scheduled by $mention"
-
-    override fun taskFollowUpNotice(mention: String) = "💬 Following up with $mention"
+    override fun taskTagAlert(id: Long, owner: String, recurrence: String, nextFire: String?) =
+        "⏰ Task #$id · $owner\nRepeats: $recurrence\n" + (nextFire?.let { "Next: $it" } ?: "Paused")
 
     override fun fallbackModelNote(model: String, primaryBackIn: Duration?): String =
         "↳ on the fallback model: <code>${model.escapeHtml()}</code>" +

@@ -33,6 +33,10 @@ interface Messages {
     val taskMenuUnavailableAlert: String
     val taskMenuPastOnceAlert: String
     val taskMenuErrorAlert: String
+
+    /** What a message carrying only a group task's button says, when the task has no title of its own. */
+    val taskTagCarrier: String
+    val taskTagGoneAlert: String
     val taskMenuRefreshButton: String
     val taskMenuBackButton: String
     val taskMenuDeleteButton: String
@@ -149,9 +153,11 @@ interface Messages {
 
     fun taskGroupAccessLostNotice(id: Long, title: String?): String
 
-    fun taskScheduledByNotice(mention: String): String
-
-    fun taskFollowUpNotice(mention: String): String
+    /**
+     * The alert behind a group task's button: whose task [id] is, how it repeats, and [nextFire], or that it is
+     * paused when that is `null`. Plain text, at most 200 characters with the parts given.
+     */
+    fun taskTagAlert(id: Long, owner: String, recurrence: String, nextFire: String?): String
 
     /**
      * The live status line while [activity] runs: present tense, no trailing punctuation, since the line adds

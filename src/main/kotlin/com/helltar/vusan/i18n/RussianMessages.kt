@@ -53,6 +53,10 @@ internal object RussianMessages : Messages {
 
     override val taskMenuErrorAlert = "Не удалось обновить задачу — попробуй ещё раз."
 
+    override val taskTagCarrier = "Запланированная задача"
+
+    override val taskTagGoneAlert = "Этой задачи уже нет."
+
     override val taskMenuRefreshButton = "Обновить"
 
     override val taskMenuBackButton = "Назад"
@@ -237,9 +241,8 @@ internal object RussianMessages : Messages {
         return "⏸ Задача #$id$label на паузе, потому что я больше не могу писать в группу, где её запланировали."
     }
 
-    override fun taskScheduledByNotice(mention: String) = "⏰ Запланировано: $mention"
-
-    override fun taskFollowUpNotice(mention: String) = "💬 Возвращаюсь к разговору с $mention"
+    override fun taskTagAlert(id: Long, owner: String, recurrence: String, nextFire: String?) =
+        "⏰ Задача #$id · $owner\nПовтор: $recurrence\n" + (nextFire?.let { "Следующий запуск: $it" } ?: "На паузе")
 
     override fun fallbackModelNote(model: String, primaryBackIn: Duration?): String =
         "↳ на резервной модели: <code>${model.escapeHtml()}</code>" +

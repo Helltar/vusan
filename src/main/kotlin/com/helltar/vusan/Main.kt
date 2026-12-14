@@ -51,6 +51,7 @@ import com.helltar.vusan.telegram.addressingNames
 import com.helltar.vusan.telegram.botProfile
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.TaskMenuHandler
+import com.helltar.vusan.telegram.callback.TaskTagHandler
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
 import com.helltar.vusan.telegram.inbound.TelegramLoggedFiles
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
@@ -339,6 +340,7 @@ suspend fun main() = coroutineScope {
                 icons = interfaceIcons,
                 widgets = widgets,
                 erasure = groupLog?.let { ChatErasure(it, memory, conversation, agentRunner::forgetSentRequestsIn) },
+                taskTags = TaskTagHandler(telegramClient, tasks, taskMenu),
             )
 
         // retention runs on its own clock, since what most needs clearing is what nobody writes to. the steps

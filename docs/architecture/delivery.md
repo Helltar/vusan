@@ -164,13 +164,28 @@ A reply whose target no longer exists is retried without the anchor
 the scheduler's to send: `OutputDelivery.deliver` and `notifyPrivately` only answer
 `DeliveryOutcome.PrivateChatClosed`, because whether the task goes on decides what the chat is told.
 
+## Whose task a post is
+
+A group task's answer carries its owner's button and, for a reminder, a hidden ping
+([scheduled work](scheduling.md#whose-task-a-fire-is) says when). `TelegramDelivery.dispatch` plans both before
+sending: the ping on the first words that reach the chat, the button on the last item that can carry buttons
+(`acceptsReplyMarkup`), and the comment, sent last on its own, takes whatever of the two has not landed by then.
+`TelegramOutputSender.send` takes them as `replyMarkup` and `ping` and keeps the button through every fallback that
+still sends a message. The ping (`HiddenPing`) is different: it goes only on an attempt sent as HTML, and only
+such an attempt that went out marks it carried, since in a file it would notify nobody and in plain text it would
+show as typed. A media item refused in every shape, with no caption left to send instead, now fails rather than
+returning as if it had arrived, so its button is known to be lost. Whatever did not land goes on a short message
+of its own after the answer, and only when something of the answer reached the chat itself: a turn that went
+entirely to the private chat, sent only a reaction, or chose silence leaves the group alone.
+
 ## Unreachable chats
 
 A chat that refuses the bot rather than the payload (kicked, left, blocked, deleted, write rights taken away —
 `TelegramErrors.isChatUnreachable`) is answered differently from every other rejection: no fallback can help,
 so the send cascade stops instead of buying one more rejection per degradation step, the rest of the queued
 outputs are abandoned, and the delivery port answers `DeliveryOutcome.Unreachable` so `TaskScheduler` can park
-the chat's tasks. That outcome type deliberately has no `Partial`: an item refused for its own content is
+the chat's tasks; a task's tag message or a follow-up's mention refused that way says so too. That outcome type
+deliberately has no `Partial`: an item refused for its own content is
 retried through the fallback chain and can still land in another shape, so delivery cannot honestly report
 one, and a caller branching on it would be branching on a lie.
 

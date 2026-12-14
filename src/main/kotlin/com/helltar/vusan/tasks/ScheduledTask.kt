@@ -1,8 +1,8 @@
 package com.helltar.vusan.tasks
 
 import com.helltar.vusan.delivery.Attribution
-import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.delivery.Destination
+import com.helltar.vusan.delivery.Standalone
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.ChatContext
 import com.helltar.vusan.request.ChatKind
@@ -38,6 +38,9 @@ data class ScheduledTask(
     // a fire's output and the notices about it go to the owner's private chat. the task still belongs to
     // its chat: it runs in that conversation and fires only while that chat admits its owner.
     val deliverPrivately: Boolean = false,
+    // a fire in a group notifies its owner: a reminder is for them, while a task posting for the chat need not
+    // ping anyone at every fire.
+    val pingOwner: Boolean = true,
 )
 
 data class NewScheduledTask(
@@ -55,6 +58,7 @@ data class NewScheduledTask(
     val language: Language,
     val selfInitiated: Boolean = false,
     val deliverPrivately: Boolean = false,
+    val pingOwner: Boolean = true,
 )
 
 private val FIRE_DISPLAY = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
@@ -97,9 +101,13 @@ internal val ScheduledTask.destination: Destination
     get() = Destination(scope.chat, threadId = creatorThreadId)
 
 /**
- * Whose fire this is, for the line above it in the chat. A private chat gets none, the owner's own included:
- * naming the owner to themselves says nothing. Who they are is passed on, not how to write them; the mention
- * is telegram markup, which delivery writes.
+ * Whose fire this is, as the chat is shown it. A private chat gets nothing, the owner's own included: naming
+ * the owner to themselves says nothing. Who they are is passed on, not how to write them; that is telegram
+ * markup, which delivery writes.
+ *
+ * A follow-up and a one-time task answer the message they came from, one notice in its context; a recurring
+ * task stands alone from the start, since replying to the same old message at every fire would quote it, and
+ * notify its owner, over and over.
  */
 internal val ScheduledTask.attribution: Attribution?
     get() =
@@ -107,11 +115,11 @@ internal val ScheduledTask.attribution: Attribution?
             null
         else
             Attribution(
-                anchorMessageId = creatorMessageId,
                 person = scope.user,
                 displayName = creatorDisplayName,
                 username = creatorUsername,
-                reason = if (selfInitiated) AttributionReason.FOLLOW_UP else AttributionReason.SCHEDULED,
+                anchorMessageId = creatorMessageId.takeIf { selfInitiated || recurrence == Recurrence.Once },
+                standalone = if (selfInitiated) Standalone.Mention else Standalone.Tag(id, title, ping = pingOwner),
             )
 
 /** Keeps a future slot, or advances a recurring task past every elapsed slot. */

@@ -41,6 +41,14 @@ internal object TaskToolDescriptions {
                 "The user must have opened a private chat with the bot by sending `/start` there; otherwise the task pauses at its first fire and says so in this chat. " +
                 "It changes nothing in a private chat."
 
+    const val SCHEDULE_PING_OWNER =
+        "In a group, whether each fire notifies the user. " +
+                "Keep the default `true` for anything meant for the user themselves: a reminder, a check-in, something to act on. " +
+                "Pass `false` for a task that posts for the whole chat, such as news, an article or the weather every morning, so the user is not notified at every fire. " +
+                "Every post says whose task it is either way. " +
+                "A one-time task answers the message that set it up, which notifies the user anyway, so this matters for repeating tasks. " +
+                "It changes nothing in a private chat."
+
     const val LIST_TASKS =
         "List the user's scheduled tasks (id, next fire time, recurrence, status, title/prompt). " +
                 """Call when the user asks "what do I have scheduled" or before changing one. """ +
@@ -78,6 +86,11 @@ internal object TaskToolDescriptions {
         "Optional: `true` sends what the task produces to the user's private chat with the bot from now on, `false` returns it to the chat the task was made in. " +
                 "Use it when the user asks to move an existing task's results to DMs or back, instead of rewriting `prompt`. " +
                 "Omit to preserve where the task delivers."
+
+    const val EDIT_PING_OWNER =
+        "Optional: `false` stops a group task's fires from notifying the user, `true` brings the notification back. " +
+                "Use it when the user asks not to be pinged by a task, or to be. " +
+                "Omit to preserve it."
 
     const val PAUSE_TASK =
         "Pause a scheduled task by its numeric id without deleting it. " +

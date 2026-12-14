@@ -112,9 +112,9 @@ the runner never names a tool set.
   (`IMAGE`/`VIDEO`/`OTHER`) decides which of those tools accepts it; a video also carries its duration and a loader for
   Telegram's own thumbnail.
 - **`delivery/`** — the shared output address and port: a `Destination` (chat plus optional thread — an anchor is not
-  part of an address), the `Attribution` saying who a scheduled answer belongs to, where it hangs, and why the chat is
-  hearing from the bot at all
-  (`AttributionReason`) — delivery writes the mention itself, since it is Telegram markup — and `OutputDelivery`,
+  part of an address), the `Attribution` saying who a scheduled answer belongs to, which message it answers while that exists, and how an
+  answer standing alone names them (`Standalone`: a mention after a follow-up, a button and an optional hidden ping on
+  a task) — delivery writes that markup itself, since it is Telegram's — and `OutputDelivery`,
   which `telegram/` implements so nothing outside it needs the Bot API client to deliver a turn, and the scheduler and
   initiative are tested against plain fakes. Its `deliverUnprompted` is the send with no person behind it at all — what
   the bot says of its own accord, optionally hung under one message — and its `notifyPrivately` is a notice for one

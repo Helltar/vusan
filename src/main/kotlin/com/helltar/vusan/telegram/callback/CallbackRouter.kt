@@ -26,6 +26,7 @@ internal class CallbackRouter(
     private val turns: AgentTurns,
     private val accessPolicy: AccessPolicy,
     private val forgetMenu: ForgetMenuHandler? = null,
+    private val taskTags: TaskTagHandler? = null,
 ) {
 
     suspend fun route(callback: CallbackQuery) {
@@ -35,6 +36,7 @@ internal class CallbackRouter(
             turnStop.handles(callback.data) -> routeTurnStop(callback)
             ownViews.handles(callback.data) -> routeOwnView(callback)
             forgetMenu?.handles(callback.data) == true -> routeForget(forgetMenu, callback)
+            taskTags?.handles(callback.data) == true -> routeTaskTag(taskTags, callback)
             // callback data from a scheme this build no longer knows. telegram keeps the button spinning
             // until the query is answered, so answer anyway.
             else -> answerUnrecognized(callback)
@@ -163,6 +165,23 @@ internal class CallbackRouter(
         }
 
         menu.handleCallback(callback.id, callback.data, message.chatId, message.messageId, Messages.forCode(user.languageCode))
+    }
+
+    // anyone in the chat may ask whose task a post is; the allowlist still decides who may
+    private suspend fun routeTaskTag(handler: TaskTagHandler, callback: CallbackQuery) {
+        val messages = Messages.forCode(callback.from?.languageCode)
+        val message = callback.message ?: return answerUnrecognized(callback)
+
+        val chatId = message.chatId
+        val userId = callback.from.id
+
+        if (!isAllowed(chatId, userId)) {
+            log.warn { "denied task tag callback (${accessPolicy.denialReason(ChatRef(chatId), UserRef(userId))}): chat=[$chatId] user=[$userId]" }
+            answerCallbackQuery(client, callback.id)
+            return
+        }
+
+        handler.handleCallback(callback.id, callback.data, userId, chatId, messages)
     }
 
     private suspend fun answerUnrecognized(callback: CallbackQuery) {

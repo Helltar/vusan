@@ -53,6 +53,10 @@ internal object UkrainianMessages : Messages {
 
     override val taskMenuErrorAlert = "Не вдалося оновити завдання — спробуй ще раз."
 
+    override val taskTagCarrier = "Заплановане завдання"
+
+    override val taskTagGoneAlert = "Цього завдання вже немає."
+
     override val taskMenuRefreshButton = "Оновити"
 
     override val taskMenuBackButton = "Назад"
@@ -238,9 +242,8 @@ internal object UkrainianMessages : Messages {
         return "⏸ Завдання #$id$label на паузі, бо я втратила доступ до групи, де його запланували."
     }
 
-    override fun taskScheduledByNotice(mention: String) = "⏰ Заплановано: $mention"
-
-    override fun taskFollowUpNotice(mention: String) = "💬 Повертаюся до розмови з $mention"
+    override fun taskTagAlert(id: Long, owner: String, recurrence: String, nextFire: String?) =
+        "⏰ Завдання #$id · $owner\nПовтор: $recurrence\n" + (nextFire?.let { "Наступний запуск: $it" } ?: "На паузі")
 
     override fun fallbackModelNote(model: String, primaryBackIn: Duration?): String =
         "↳ на резервній моделі: <code>${model.escapeHtml()}</code>" +

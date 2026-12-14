@@ -65,6 +65,31 @@ A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is sk
 the lateness check, so losing access produces no "missed" notices either. Recurrence math lives in
 `tasks/Recurrence.kt`.
 
+## Whose task a fire is
+
+In a group, a fire says whose task it is (`ScheduledTask.attribution`, written by `TelegramDelivery.deliver`); a
+private chat, and a task delivering privately, gets nothing. A one-time task answers the message it was set up with,
+which notifies its owner once and quotes what they asked; a recurring task stands alone from the start, since the same
+old message quoted at every fire, notifying its owner every time, is what a feed posting every 40 minutes cannot
+afford. Standing alone, from the start or once the one-time task's message is gone, the answer carries the
+owner's button (`telegram/callback/TaskTagHandler`) under its last message that can take one: text or a single piece
+of media, never an album, a sticker, a poll or a message with buttons of its own. Whatever found no place goes on a
+short message of its own after the answer, named after the task's title.
+
+`ScheduledTask.pingOwner`, set by the model when it schedules the task and changed through `editTask`, says whether a
+group fire notifies its owner: true for a reminder, false for a task posting for the whole chat. The notification is a
+mention on a character of no width before the answer's first words (`HiddenPing`), added as the item is sent, so
+the transcript and the conversation keep the words as the model wrote them; with no words to carry it, the message of
+its own does. A fire that chose silence, or whose whole answer went to the private chat, leaves the group alone,
+the button included. A one-time task's reply notifies its owner whatever the flag says, and a private chat always
+does, so the task tools report the flag only where it decides (the sending side is in
+[delivery](delivery.md#whose-task-a-post-is)).
+
+The button carries its owner and task in its callback data, so it still answers once the task is gone. Anyone else's
+press gets an alert, in their own language: the task's number, its owner, how it repeats and when it runs next, or
+that it is paused. The owner's press opens their task menu for that chat, seen by them alone, falling back to the same
+alert where the client cannot show it.
+
 ## Maintenance
 
 `infra/Maintenance` runs a pass of bounded deletes on the way up and every six hours after
@@ -85,5 +110,5 @@ tool the model would first have to load for something nobody asked for is a tool
 names it as the one action that needs no request. It is the same scheduler, store, and delivery path as
 `scheduleTask`, narrowed: one-time only, a limit of its own (`MAX_FOLLOW_UPS_PER_USER`) so the agent cannot spend the
 user's task quota, and a `self_initiated` flag on the row. In a group it fires anchored to the message that prompted
-it, and only when that message is gone does it fall back to a "following up with" notice instead of the "scheduled by"
-one, which would misattribute it to the user. The user sees and cancels them through `/tasks` like any other task.
+it, with no button: the bot picking up a conversation is not a task anyone set. Only when that message is gone is the
+person mentioned, as a bare `@name` after the answer, which is what notifies them. The user sees and cancels them through `/tasks` like any other task.

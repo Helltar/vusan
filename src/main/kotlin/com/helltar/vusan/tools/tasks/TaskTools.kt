@@ -33,6 +33,8 @@ class TaskTools(
         title: String? = null,
         @Arg(TaskToolDescriptions.SCHEDULE_DELIVER_PRIVATELY)
         deliverPrivately: Boolean = false,
+        @Arg(TaskToolDescriptions.SCHEDULE_PING_OWNER)
+        pingOwner: Boolean = true,
     ): String = suspendToolGuard {
         val owner = context.user
         val chat = context.chatRef
@@ -72,12 +74,14 @@ class TaskTools(
                 nextFireAt = plan.firstFire,
                 selfInitiated = false,
                 deliverPrivately = deliverPrivately,
+                pingOwner = pingOwner,
             )
 
         val id = repo.create(task)
 
         "Scheduled task id=$id, fires=${formatFire(plan.firstFire, tz)} (${plan.recurrence.display})" +
-                "${if (task.deliverPrivately) ", delivers to the user's private chat" else ""}."
+                "${if (task.deliverPrivately) ", delivers to the user's private chat" else ""}" +
+                "${if (task.pingsOwner) "" else ", without notifying the user"}."
     }
 
     @Tool(TaskToolDescriptions.LIST_TASKS, readOnly = true)
@@ -112,11 +116,13 @@ class TaskTools(
         title: String? = null,
         @Arg(TaskToolDescriptions.EDIT_DELIVER_PRIVATELY)
         deliverPrivately: Boolean? = null,
+        @Arg(TaskToolDescriptions.EDIT_PING_OWNER)
+        pingOwner: Boolean? = null,
     ): String = suspendToolGuard {
         val owner = context.user
         val scopedChat = scopedChat()
 
-        if (listOf(prompt, schedule, timezone, title, deliverPrivately).all { it == null })
+        if (listOf(prompt, schedule, timezone, title, deliverPrivately, pingOwner).all { it == null })
             return@suspendToolGuard "No changes provided for task id=$id."
 
         val existing =
@@ -174,6 +180,8 @@ class TaskTools(
                 nextFireAt = editedSchedule.firstFire,
                 // a task made in a private chat already delivers there, from whichever chat it is edited.
                 deliverPrivately = (deliverPrivately ?: existing.deliverPrivately) && !existing.chatIsPrivate,
+                // a private chat notifies anyway, so there the flag stays as it was made
+                pingOwner = (pingOwner ?: existing.pingOwner) || existing.chatIsPrivate,
             )
 
         if (edited == existing)
@@ -184,7 +192,7 @@ class TaskTools(
 
         "Updated task id=$id (next=${formatFire(edited.nextFireAt, edited.timezone)}, " +
                 "repeat=${edited.recurrence.display}, status=${if (edited.paused) "paused" else "active"}, " +
-                "delivers=${edited.deliversTo})."
+                "delivers=${edited.deliversTo}, notifies=${if (edited.pingsOwner) "yes" else "no"})."
     }
 
     @Tool(TaskToolDescriptions.PAUSE_TASK)
@@ -268,6 +276,14 @@ class TaskTools(
 private val ScheduledTask.deliversTo: String
     get() = if (deliverPrivately) "the user's private chat" else "its chat"
 
+// the flag decides only for a group post standing alone: a private chat notifies anyway, and so does a one-time
+// task or a follow-up replying to the message it came from
+private val ScheduledTask.pingsOwner: Boolean
+    get() = pingOwner || deliverPrivately || selfInitiated || recurrence == Recurrence.Once
+
+private val NewScheduledTask.pingsOwner: Boolean
+    get() = pingOwner || deliverPrivately || selfInitiated || recurrence == Recurrence.Once
+
 private fun formatTaskLine(task: ScheduledTask): String =
     buildString {
         append("- id=").append(task.id)
@@ -276,6 +292,7 @@ private fun formatTaskLine(task: ScheduledTask): String =
         append(", status=").append(if (task.paused) "paused" else "active")
         if (task.selfInitiated) append(", source=your own follow-up")
         if (task.deliverPrivately) append(", delivers=").append(task.deliversTo)
+        if (!task.pingsOwner) append(", notifies=no")
         task.title?.let { append(", title=\"").append(it).append('"') }
         append(", prompt=\"").append(task.prompt).append('"')
     }

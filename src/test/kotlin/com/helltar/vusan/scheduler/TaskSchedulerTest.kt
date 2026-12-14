@@ -2,7 +2,7 @@ package com.helltar.vusan.scheduler
 
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.presence.LeaveAloneRepository
-import com.helltar.vusan.delivery.AttributionReason
+import com.helltar.vusan.delivery.Standalone
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.ChatKind
@@ -98,25 +98,39 @@ class TaskSchedulerTest {
         assertNull(scheduledAgentRequest(task, attempt = 1, ChatProfile.NONE).context.chat.threadId)
     }
 
-    // the mention is telegram markup, written by delivery; `tasks/` passes on who the person
-    // is and why the bot is writing.
+    // the markup is telegram's, written by delivery; `tasks/` passes on who the person is and how the chat is
+    // shown it.
     @Test
-    fun `a fire in a group carries who it belongs to, not how to write them`() {
+    fun `a recurring fire in a group stands alone, tagged with its owner`() {
         val attribution = task.copy(creatorUsername = "helltar", creatorMessageId = 12).attribution
 
         assertNotNull(attribution)
         assertEquals(testUser(100), attribution.person)
         assertEquals("helltar", attribution.username)
-        assertEquals(12, attribution.anchorMessageId)
-        assertEquals(AttributionReason.SCHEDULED, attribution.reason)
+        assertNull(attribution.anchorMessageId)
+        assertEquals(Standalone.Tag(taskId = 7L, title = "news <digest>", ping = true), attribution.standalone)
     }
 
     @Test
-    fun `a follow-up the bot set itself says so`() {
-        assertEquals(
-            AttributionReason.FOLLOW_UP,
-            task.copy(selfInitiated = true).attribution?.reason,
-        )
+    fun `a one-time fire answers the message that set it up`() {
+        val attribution = task.copy(recurrence = Recurrence.Once, creatorMessageId = 12, pingOwner = false).attribution
+
+        assertEquals(12, attribution?.anchorMessageId)
+        assertEquals(Standalone.Tag(taskId = 7L, title = "news <digest>", ping = false), attribution?.standalone)
+    }
+
+    @Test
+    fun `a follow-up the bot set itself answers its message and mentions the person when that is gone`() {
+        val attribution = task.copy(selfInitiated = true, recurrence = Recurrence.Once, creatorMessageId = 12).attribution
+
+        assertEquals(12, attribution?.anchorMessageId)
+        assertEquals(Standalone.Mention, attribution?.standalone)
+    }
+
+    @Test
+    fun `a fire that goes to a private chat names nobody`() {
+        assertNull(task.copy(deliverPrivately = true).attribution)
+        assertNull(task.copy(chatIsPrivate = true).attribution)
     }
 
     // a follow-up is the bot writing unasked; a task the person asked for fires anyway
