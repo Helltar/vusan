@@ -12,6 +12,7 @@ import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.request.testChat
+import com.helltar.vusan.tools.toolFailure
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import java.io.ByteArrayInputStream
 import java.io.Serializable
@@ -297,6 +298,28 @@ class StickerCatalogTest {
     }
 
     @Test
+    fun `a sticker waits out the gap after the bot's last one in the chat`() = runBlocking {
+        var now = Instant.parse("2026-10-04T12:00:00Z")
+        val catalog = catalog(FakeStickerClient(setOf = listOf(sticker("a"))), visionAnswer = "penguin waving", clock = { now })
+
+        catalog.learn(sticker("a"))
+        describeStored { "penguin waving" }
+        val id = storedStickerIds().single()
+        val tools = StickerTools(catalog, requestContext(chatId = CHAT), BotOutbox())
+
+        assertContains(tools.sendSticker(id), "queued")
+        assertContains(toolFailure { tools.sendSticker(id) }, "Answer in words")
+
+        // what delivery reports once the sticker is out, so the next turn sees it
+        catalog.recordSent(CHAT, id)
+        now = now.plusSeconds(5 * 60)
+        assertContains(toolFailure { StickerTools(catalog, requestContext(chatId = CHAT), BotOutbox()).sendSticker(id) }, "Answer in words")
+
+        now = now.plusSeconds(10 * 60)
+        assertContains(StickerTools(catalog, requestContext(chatId = CHAT), BotOutbox()).sendSticker(id), "queued")
+    }
+
+    @Test
     fun `a set used once and never again is not pulled in`() = runBlocking {
         val client = FakeStickerClient(setOf = (1..60).map { sticker("a$it") })
         val catalog = catalog(client, visionAnswer = "penguin waving")
@@ -395,8 +418,8 @@ class StickerCatalogTest {
         repeat(MIN_USES_IN_TEST) { observe(chatId, sticker) }
     }
 
-    private fun catalog(client: FakeStickerClient, visionAnswer: String) =
-        StickerCatalog(client.proxy, ImageVisionClient(FakeLlmClient(visionAnswer), TEST_MODEL, RequestOptions()), Random(1))
+    private fun catalog(client: FakeStickerClient, visionAnswer: String, clock: () -> Instant = Instant::now) =
+        StickerCatalog(client.proxy, ImageVisionClient(FakeLlmClient(visionAnswer), TEST_MODEL, RequestOptions()), Random(1), clock)
 
     // the worker is the production entry point; a pass is done once no sticker waits on vision.
     private suspend fun awaitDescriptionPass(catalog: StickerCatalog) =

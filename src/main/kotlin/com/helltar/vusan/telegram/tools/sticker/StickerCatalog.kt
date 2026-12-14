@@ -25,9 +25,11 @@ import org.telegram.telegrambots.meta.generics.TelegramClient
 import java.time.Instant
 import java.util.Locale
 import kotlin.random.Random
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 private const val REGULAR_STICKER = "regular"
 
@@ -149,12 +151,14 @@ class StickerCatalog(
     private val client: TelegramClient,
     private val vision: ImageVisionClient,
     private val random: Random = Random.Default,
+    private val clock: () -> Instant = Instant::now,
 ) : StickerShortlist {
 
     private val repository = StickerRepository()
 
     // what the bot sent, per chat, newest last. in memory on purpose: a restart costs at most one repeat
     private val sentLately = HashMap<Long, ArrayDeque<Long>>()
+    private val lastSentAt = HashMap<Long, Instant>()
 
     /** Records a sticker seen in a chat, learning its set once it has earned it. */
     suspend fun observe(chatId: Long, sticker: Sticker) {
@@ -263,7 +267,15 @@ class StickerCatalog(
             sent.remove(id)
             sent.addLast(id)
             while (sent.size > REMEMBERED_SENDS_PER_CHAT) sent.removeFirst()
+            lastSentAt[chatId] = clock()
         }
+    }
+
+    /** Whether the bot sent a sticker into [chat] less than [window] ago. */
+    fun sentWithin(chat: ChatRef, window: Duration): Boolean {
+        val last = synchronized(sentLately) { lastSentAt[chat.id] } ?: return false
+
+        return clock().isBefore(last.plus(window.toJavaDuration()))
     }
 
     private fun sentLatelyIn(chatId: Long): Set<Long> =

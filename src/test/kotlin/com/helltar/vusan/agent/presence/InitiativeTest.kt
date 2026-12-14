@@ -212,19 +212,37 @@ class InitiativeTest {
         assertTrue(delivery.sent.isEmpty())
     }
 
-    // a sticker spends the day's lines, and a spent day is not even shown the catalog
+    // a sticker answers a moment the way a reaction does, so a day with no lines left still has its stickers
     @Test
-    fun `a sticker is a line of the day, and a spent day is shown no shortlist`() = runBlocking {
+    fun `a sticker spends none of the day's lines`() = runBlocking {
         val delivery = FakeDelivery()
         val mind = FakeMind(InitiativeDecision.Sticker(id = 3))
-        val initiative = initiative(mind, delivery, maxMessagesPerDay = 1, stickers = FakeShortlist(mapOf(3L to "file-3")))
+        val initiative = initiative(mind, delivery, maxMessagesPerDay = 0, stickers = FakeShortlist(mapOf(3L to "file-3")))
+
+        lookWith(initiative)
+
+        assertEquals(listOf(false), mind.inputs.map { it.maySpeak })
+        assertEquals(listOf(Sent(CHAT, BotOutput.Sticker("file-3", catalogId = 3), anchor = null)), delivery.sent)
+    }
+
+    // a look the stickers are closed to is not even shown the catalog
+    @Test
+    fun `stickers keep a count and a gap of their own`() = runBlocking {
+        val delivery = FakeDelivery()
+        val mind = FakeMind(InitiativeDecision.Sticker(id = 3))
+        val initiative = initiative(mind, delivery, stickers = FakeShortlist(mapOf(3L to "file-3")))
 
         lookWith(initiative)
         lookAgain(initiative)
 
-        assertEquals(listOf(true, false), mind.inputs.map { it.maySpeak })
-        assertEquals(listOf(false, true), mind.inputs.map { it.stickerCatalog == null })
-        assertEquals(1, delivery.sent.size)
+        repeat(3) {
+            now = now.plusSeconds(45 * 60)
+            lookAgain(initiative)
+        }
+
+        assertEquals(listOf(false, true, false, false, true), mind.inputs.map { it.stickerCatalog == null })
+        assertEquals(3, delivery.sent.size)
+        assertEquals(listOf(0, 0, 0, 0, 0), mind.inputs.map { it.saidToday })
     }
 
     @Test

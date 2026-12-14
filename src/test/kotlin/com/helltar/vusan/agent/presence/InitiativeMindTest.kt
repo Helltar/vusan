@@ -112,8 +112,8 @@ class InitiativeMindTest {
         val open = initiativeState(input(maySpeak = true))
         val spent = initiativeState(input(maySpeak = false))
 
-        assertFalse("only `silent` and `react`" in open)
-        assertTrue("only `silent` and `react`" in spent)
+        assertFalse("`say` is closed" in open)
+        assertTrue("`say` is closed" in spent)
     }
 
     @Test

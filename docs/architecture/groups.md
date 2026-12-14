@@ -63,7 +63,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   something left of the day's budget. A look a gate turned away cost no model call, so it is tried again five to ten
   minutes later rather than after a whole pause. A look that passes sends `InitiativeMind` up to sixty lines of the last six
   hours, the chat's title and description (`ChatProfileLookup`, the cached profile a turn reads too), its group
-  memory as `<group_memory>` without the ids a turn needs for `forgetMemory`, defused like a chat line, the diary block, the chat's sticker shortlist while a line of its own is still open today, how much it has
+  memory as `<group_memory>` without the ids a turn needs for `forgetMemory`, defused like a chat line, the diary block, the chat's sticker shortlist while a sticker is still open today, how much it has
   already said today, and — from `GroupLogRepository.authorActivity` — the people who used to write here and have not
   for three days. With them go up to three photos, the newest among the numbered lines, fetched through `LoggedFiles`
   and sent as pictures under their line numbers, unless the model answering reads none; a photo too large or one that
@@ -77,8 +77,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   free set on one numbered line), `say` (one short plain-text line, optionally a reply to a numbered line) or `sticker`
   (one entry of the chat's `<sticker_catalog>`, the shortlist a turn is shown, optionally under a numbered line; an id
   the catalog cannot resolve sends nothing) — and anything unreadable, failed or slower than ninety seconds is silence.
-  What it writes is bounded per chat per day (five lines, a sticker being one, fifteen reactions) and its own lines are at least ninety minutes apart, so a lively hour
-  cannot take the whole day's count; a decision over either bound is dropped. The line goes out
+  What it writes is bounded per chat per day (five lines, three stickers, fifteen reactions); its own lines are at least ninety minutes apart and its stickers forty-five, so a lively hour
+  cannot take the whole day's count; a decision over either bound is dropped. A sticker spends none of the lines: it
+  answers a moment the way a reaction does, and its own count and gap keep it from becoming the bot's whole voice. The line goes out
   through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a reply to
   it starts an ordinary turn with that line as `<reply_context>`. A loss of posting rights or an unreachable send
   suspends initiative for that chat. A membership update confirming posting rights makes the chat eligible again.
@@ -110,7 +111,9 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   the same block: six stickers the chat itself reached for lately, then a draw from everything the chat's sets hold, a
   set the chat uses often weighing more. The draw is fresh for every turn — the block rides in the user turn, outside the
   cached prefix — and leaves out what the bot sent there lately, which `TelegramDelivery` reports back to the catalog
-  and the catalog keeps in memory. A group that forbids stickers gets no index at all, matching the catalog: the tools are gated on the same
+  and the catalog keeps in memory, with the time of the last one: `sendSticker` refuses a second sticker in a turn, or
+  one within ten minutes of the bot's last in that chat, so a loosened description cannot turn every answer into one.
+  A group that forbids stickers gets no index at all, matching the catalog: the tools are gated on the same
   capability, so a shortlist there would be an offer with no tool behind it. `searchStickers` searches the descriptions
   and emoji across that full chat-scoped collection, while `sendSticker` accepts only an id belonging to it and resends
   the matching `file_id`. Without a vision runtime the catalog is never constructed and neither tool is registered,

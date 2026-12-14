@@ -91,7 +91,9 @@ class Initiative(
         var day: LocalDate? = null
         var said = 0
         var reacted = 0
+        var stickers = 0
         var lastSaidAt: Instant? = null
+        var lastStickerAt: Instant? = null
 
         fun startDay(today: LocalDate) {
             if (day == today) return
@@ -99,8 +101,12 @@ class Initiative(
             day = today
             said = 0
             reacted = 0
+            stickers = 0
         }
     }
+
+    // what this look may still do, by the day's allowances
+    private class Allowed(val say: Boolean, val react: Boolean, val sticker: Boolean)
 
     private val startedAt = clock()
     private val states = HashMap<ChatRef, ChatState>()
@@ -176,6 +182,12 @@ class Initiative(
                     state.lastSaidAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_LINES) } != false
         val mayReact = state.reacted < MAX_REACTIONS_PER_DAY
 
+        // a sticker answers a moment the way a reaction does, so it does not spend the day's lines; its own count
+        // and gap keep it from becoming the bot's whole voice
+        val maySticker =
+            state.stickers < MAX_STICKERS_PER_DAY &&
+                    state.lastStickerAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_STICKERS) } != false
+
         val skip =
             when {
                 fresh < MIN_FRESH_MESSAGES -> "quiet"
@@ -184,7 +196,7 @@ class Initiative(
                 // would talk over itself
                 isAnswering(chat) ||
                         entries.any { !it.isFromPerson && it.sentAt.isAfter(now - OWN_LINE_COOLDOWN) } -> "already talking"
-                !maySpeak && !mayReact -> BUDGET_SPENT
+                !maySpeak && !mayReact && !maySticker -> BUDGET_SPENT
                 else -> null
             }
 
@@ -214,9 +226,9 @@ class Initiative(
                 groupMemory = groupMemory?.invoke(chat).orEmpty(),
                 diary = diary?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
-                // both serve only a line of its own, so a spent day pays for neither
+                // each serves only what is still open, so a spent allowance pays for neither
                 quietLately = if (maySpeak) quietLately(chat, now, leftAlone.keys) else emptyList(),
-                stickerCatalog = if (maySpeak) stickers?.indexBlockFor(chat) else null,
+                stickerCatalog = if (maySticker) stickers?.indexBlockFor(chat) else null,
                 photos = photosOf(glance),
             )
 
@@ -224,11 +236,11 @@ class Initiative(
         val decision = decide(chat, input)
         if (chatPosting[chat] !== posting) return
 
-        val outcome = act(chat, state, glance, decision, maySpeak, mayReact)
+        val outcome = act(chat, state, glance, decision, Allowed(maySpeak, mayReact, maySticker))
 
         log.info {
             "initiative look: chat=[$chat] fresh=[$fresh] photos=[${input.photos.size}] said=[${state.said}/${config.maxMessagesPerDay}] " +
-                    "reacted=[${state.reacted}/$MAX_REACTIONS_PER_DAY] $outcome " +
+                    "reacted=[${state.reacted}/$MAX_REACTIONS_PER_DAY] stickers=[${state.stickers}/$MAX_STICKERS_PER_DAY] $outcome " +
                     "ms=[${started.elapsedNow().inWholeMilliseconds}]" +
                     decision?.why?.let { " why=[$it]" }.orEmpty()
         }
@@ -269,8 +281,7 @@ class Initiative(
         state: ChatState,
         glance: Glance,
         decision: InitiativeDecision?,
-        maySpeak: Boolean,
-        mayReact: Boolean,
+        allowed: Allowed,
     ): String =
         when (decision) {
             null -> "action=[none] result=[no readable decision]"
@@ -282,7 +293,7 @@ class Initiative(
                 val emoji = normalizeReactionEmoji(decision.emoji)
 
                 when {
-                    !mayReact -> "action=[react] result=[over budget]"
+                    !allowed.react -> "action=[react] result=[over budget]"
                     target == null -> "action=[react] result=[no such target] target=[${decision.target}]"
                     emoji !in ALLOWED_REACTION_EMOJI -> "action=[react] result=[emoji not allowed] emoji=[$emoji]"
 
@@ -299,7 +310,7 @@ class Initiative(
                 // an anchor the look never offered is dropped, not refused: the line still stands
                 val anchor = decision.replyTo?.let(glance::messageIdOf)
 
-                if (!maySpeak) {
+                if (!allowed.say) {
                     "action=[say] result=[over budget]"
                 } else {
                     state.said++
@@ -313,18 +324,17 @@ class Initiative(
                 }
             }
 
-            is InitiativeDecision.Sticker -> sticker(chat, state, glance, decision, maySpeak)
+            is InitiativeDecision.Sticker -> sticker(chat, state, glance, decision, allowed.sticker)
         }
 
-    // a sticker is a message, so it counts as a line: gap and count included
     private suspend fun sticker(
         chat: ChatRef,
         state: ChatState,
         glance: Glance,
         decision: InitiativeDecision.Sticker,
-        maySpeak: Boolean,
+        maySticker: Boolean,
     ): String {
-        if (!maySpeak) return "action=[sticker] result=[over budget]"
+        if (!maySticker) return "action=[sticker] result=[over budget]"
 
         // an id the shortlist never listed, or no shortlist at all, sends nothing
         val fileId =
@@ -332,8 +342,8 @@ class Initiative(
                 ?: return "action=[sticker] result=[no such sticker] id=[${decision.id}]"
         val anchor = decision.replyTo?.let(glance::messageIdOf)
 
-        state.said++
-        state.lastSaidAt = clock()
+        state.stickers++
+        state.lastStickerAt = clock()
         send(chat, BotOutput.Sticker(fileId, catalogId = decision.id), anchor)
 
         return "action=[sticker] id=[${decision.id}]" + anchor?.let { " msg=[$it]" }.orEmpty()
@@ -385,9 +395,13 @@ class Initiative(
         // a skipped look retries after this to twice this
         val RETRY_AFTER_SKIP = 5.minutes
 
-        // between two lines of its own in one chat, whatever is left of the day's count; reactions are not
-        // held back
+        // between two lines of its own in one chat, whatever is left of the day's count; reactions and stickers
+        // are not held back by it
         val MIN_GAP_BETWEEN_LINES = 90.minutes
+
+        // stickers keep their own count and gap, apart from the lines
+        const val MAX_STICKERS_PER_DAY = 3
+        val MIN_GAP_BETWEEN_STICKERS = 45.minutes
 
         const val BUDGET_SPENT = "budget spent"
 
