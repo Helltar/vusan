@@ -60,6 +60,7 @@ import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.tools.ToolCatalogFactory
 import com.helltar.vusan.tools.imagegen.SelfImage
 import com.helltar.vusan.tools.imagegen.resolveSelfImage
+import com.helltar.vusan.tools.sandbox.SandboxClient
 import com.helltar.vusan.tools.sandbox.SandboxServer
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -210,12 +211,15 @@ suspend fun main() = coroutineScope {
                 }
             else null
 
+        // clients more than one part of the bot uses, built once: the tools, the sticker catalog, voice
+        // messages and `/sandbox` share them
+        val imageVision = vision?.let { ImageVisionClient(it.client, it.model, it.options) }
+        val whisper = config.openAiStt?.let { OpenAiWhisperClient(http, it) }
+        val sandboxClient = config.regolithUrl?.let { SandboxClient(http, it, requireNotNull(config.regolithToken)) }
+
         // the catalog holds only stickers vision described, so without vision there is nothing to learn or
         // offer. every learned set costs vision calls, which is what the switch is for.
-        val stickerCatalog =
-            vision
-                ?.takeIf { config.stickersEnabled }
-                ?.let { StickerCatalog(telegramClient, ImageVisionClient(it.client, it.model, it.options)) }
+        val stickerCatalog = imageVision?.takeIf { config.stickersEnabled }?.let { StickerCatalog(telegramClient, it) }
 
         // history is planned against the smaller window of the chat model and its fallback, since a mid-turn
         // fallback gets the same prompt
@@ -248,7 +252,7 @@ suspend fun main() = coroutineScope {
         val toolCatalogFactory =
             ToolCatalogFactory(
                 http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.telegramLimits, groupLog), config,
-                conversation, memory, tasks, leaveAlone, vision, groupLog, diaryRepository,
+                conversation, memory, tasks, leaveAlone, vision, imageVision, whisper, sandboxClient, groupLog, diaryRepository,
                 contextWindowPolicy.liveToolResultMaxChars, codexAuth, selfImage,
             )
 
@@ -294,7 +298,7 @@ suspend fun main() = coroutineScope {
                 groupLog?.let { GroupLogFiles(it, loggedFiles) },
             )
 
-        val voiceTranscriber = createVoiceTranscriber(http, config)
+        val voiceTranscriber = config.openAiStt?.let { stt -> whisper?.let { VoiceTranscriber(it, stt) } }
         // whether the bot may send custom emoji is learned from its first status and holds for every button
         val interfaceIcons = InterfaceIcons()
         val taskMenu = TaskMenuHandler(telegramClient, tasks, TasksRepository.MAX_TASKS_PER_USER, interfaceIcons)
@@ -330,7 +334,7 @@ suspend fun main() = coroutineScope {
             TelegramBotRunner(
                 telegramClient, config.telegramBotToken, delivery, agentRunner, taskMenu, inlineChoices, scheduler,
                 chatProfiles, config.accessPolicy, voiceTranscriber, botProfile, stickerCatalog,
-                groupLog, polls, fallbackInUse, ambient, sandboxClient = toolCatalogFactory.sandboxClient, floor = floor,
+                groupLog, polls, fallbackInUse, ambient, sandboxClient = sandboxClient, floor = floor,
                 telegramUrl = telegramUrl,
                 icons = interfaceIcons,
                 widgets = widgets,
@@ -358,7 +362,7 @@ suspend fun main() = coroutineScope {
 
         logStartup(
             config, llm, fallback, vision, ambient?.botNames, toolCatalogFactory.availableToolNames, imagePlan,
-            selfImage, toolCatalogFactory.sandboxServer(), groupLogOn = groupLog != null,
+            selfImage, sandboxClient?.serverOrNull(), groupLogOn = groupLog != null,
             contextWindowTokens = contextWindowTokens,
         )
 
@@ -399,9 +403,6 @@ private fun telegramUrl(raw: String): TelegramUrl {
 }
 
 private fun appVersion(): String = AppConfig::class.java.`package`?.implementationVersion ?: "dev"
-
-private fun createVoiceTranscriber(http: HttpClient, config: AppConfig): VoiceTranscriber? =
-    config.openAiStt?.let { VoiceTranscriber(OpenAiWhisperClient(http, it), it) }
 
 // a guessed window either starves the history or overruns the server, so an unstated one stops the startup
 private fun LlmRuntime.statedWindow(config: LlmProviderConfig): Long =

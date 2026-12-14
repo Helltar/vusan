@@ -51,7 +51,6 @@ import com.helltar.vusan.tools.quiz.QuizTools
 import com.helltar.vusan.tools.reaction.ReactionTools
 import com.helltar.vusan.tools.sandbox.SandboxClient
 import com.helltar.vusan.tools.sandbox.SandboxManagementTools
-import com.helltar.vusan.tools.sandbox.SandboxServer
 import com.helltar.vusan.tools.sandbox.SandboxTools
 import com.helltar.vusan.tools.searxng.SearxngClient
 import com.helltar.vusan.tools.searxng.SearxngTools
@@ -89,6 +88,12 @@ class ToolCatalogFactory(
     private val tasks: TasksRepository,
     private val leaveAlone: LeaveAloneRepository,
     vision: VisionRuntime?,
+    // the clients other parts of the bot use too, built once by the caller: the sticker catalog looks
+    // through the same vision client, voice messages go through the same transcriber, and `/sandbox` reads
+    // the same server.
+    private val imageVisionClient: ImageVisionClient?,
+    private val whisper: OpenAiWhisperClient?,
+    private val sandboxClient: SandboxClient?,
     private val groupLog: GroupLogRepository?,
     // only where the deployment keeps a diary
     private val diary: DiaryRepository?,
@@ -127,7 +132,6 @@ class ToolCatalogFactory(
     private val elevenLabsTts = config.elevenLabsTts
     private val image = config.image
     private val xaiVideo = config.xaiVideo
-    private val imageVisionClient = vision?.let { ImageVisionClient(it.client, it.model, it.options) }
     private val telegramChannelClient = TelegramChannelClient(fileDownloadClient)
     private val ytDlpRunner = YtDlpRunner(config.ytDlpCookiesFile)
     private val ytDlpClient = YtDlpClient(ytDlpRunner, config.telegramLimits.uploadMb)
@@ -196,18 +200,8 @@ class ToolCatalogFactory(
 
     private val videoClient = xaiVideo?.let { XaiVideoClient(http, it, fileDownloadClient) }
 
-    /**
-     * The Regolith server's client, or null when none is configured. A telegram command reads a
-     * person's sandbox through it, so every reader shares one client and the server limits it keeps.
-     */
-    val sandboxClient: SandboxClient? =
-        config.regolithUrl?.let {
-            SandboxClient(http, it, requireNotNull(config.regolithToken))
-        }
-
     // the speech-to-text key also transcribes any recording a turn can name and gives a video's sound to
     // vision; one ffmpeg pass serves both
-    private val whisper = config.openAiStt?.let { OpenAiWhisperClient(http, it) }
     private val videoSampler = FfmpegVideoSampler()
 
     private val videoVisionClient =
@@ -221,9 +215,6 @@ class ToolCatalogFactory(
                     config.openAiStt?.let { stt -> whisper?.let { WhisperVideoAudioTranscriber(it, stt) } },
             )
         }
-
-    /** What the Regolith server runs, for the startup summary; null when none is configured or it did not answer. */
-    suspend fun sandboxServer(): SandboxServer? = sandboxClient?.serverOrNull()
 
     /**
      * A tool that makes something is registered whatever the chat accepts: with `send` it is a producer

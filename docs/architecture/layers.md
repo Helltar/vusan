@@ -94,7 +94,8 @@ the runner never names a tool set.
 - **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …),
   and at its root what every tool shares within a turn: `TurnShelf` keeps what the turn's calls made under the labels
   later calls take it by, `TurnToolBudget` the room left for results, `TurnNarrator` what a tool may say mid-turn.
-  `ToolCatalogFactory` owns clients and builds a per-request `ToolCatalog` from required tools, optional tools whose
+  `ToolCatalogFactory` owns the clients only tools use (the ones `Main` shares — vision, speech to text, the
+  sandbox server — it is handed) and builds a per-request `ToolCatalog` from required tools, optional tools whose
   env/config is present, and the tools `telegram/` adds through the `BotApiToolSets` port — a tool that needs the
   Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
   from what the request carries: a set registered under a `ToolGroup` is in the catalog from the first step, but its

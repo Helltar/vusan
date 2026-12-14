@@ -28,6 +28,7 @@ import com.helltar.vusan.request.ChatContext
 import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
+import com.helltar.vusan.stt.OpenAiWhisperClient
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.telegram.tools.TelegramToolSets
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
@@ -35,6 +36,7 @@ import com.helltar.vusan.tools.ToolCatalogFactory
 import com.helltar.vusan.tools.ToolGroup
 import com.helltar.vusan.tools.imagegen.SelfImage
 import com.helltar.vusan.tools.imagegen.SourceImage
+import com.helltar.vusan.tools.sandbox.SandboxClient
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -176,6 +178,8 @@ private fun catalogFactory(options: PromptExportOptions): ToolCatalogFactory {
     val http = HttpClient(MockEngine { error("the prompt export makes no calls") })
     val vision = VisionRuntime("export", FakeLlmClient(), LlmModel(options.model, contextWindowTokens = 1_000_000), RequestOptions(), ownClient = false)
     val telegram = refusingTelegramClient()
+    val config = exportConfig(options)
+    val imageVision = ImageVisionClient(vision.client, vision.model, vision.options)
 
     return ToolCatalogFactory(
         http = http,
@@ -183,14 +187,17 @@ private fun catalogFactory(options: PromptExportOptions): ToolCatalogFactory {
         botApiTools =
             TelegramToolSets(
                 telegram, refusingDelivery(), ChatProfiles(telegram, botId = 1), WidgetRegistry(),
-                StickerCatalog(telegram, ImageVisionClient(vision.client, vision.model, vision.options)),
+                StickerCatalog(telegram, imageVision),
             ),
-        config = exportConfig(options),
+        config = config,
         conversation = ConversationRepository(),
         memory = MemoryRepository(),
         tasks = TasksRepository(),
         leaveAlone = LeaveAloneRepository(),
         vision = vision,
+        imageVisionClient = imageVision,
+        whisper = config.openAiStt?.let { OpenAiWhisperClient(http, it) },
+        sandboxClient = config.regolithUrl?.let { SandboxClient(http, it, requireNotNull(config.regolithToken)) },
         groupLog = GroupLogRepository(),
         diary = DiaryRepository(),
         toolResultMaxChars = 100_000,
