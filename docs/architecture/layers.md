@@ -32,18 +32,13 @@ A store sits below everything that reads it, whoever writes it: `MemoryTools` re
 `GroupLogTools` `grouplog/` as `telegram/` does. A tool says what the chat is shown while it runs (`@Activity`), so
 the runner never names a tool set.
 
-- **`telegram/`** — Telegram I/O, split by direction. `TelegramBotRunner` at the root receives updates (text, voice,
-  audio, sticker, photo, video, video note, GIF, document, album, callback query), filters them by allowlist and ban
-  list, and works out what each one says; `AgentTurns`, also at the root, takes it from there — the reply context, the
-  `AgentRequest`, the progress indicator, the delivery and its fallback — so a turn started by a message and one started
-  by a button follow the same path; `telegram/tools/` holds the tools only Telegram can implement — resending by
-  `file_id`, the sticker catalog, and a group's settings and forum topics where the bot is an admin — which reach the
-  catalog through the shared `BotApiToolSets` port, each set visible or behind a `ToolGroup`, rather than being
-  registered centrally; `telegram/inbound/` normalizes an update into agent input; `telegram/delivery/`
-  sends agent results back, including HTML-formatting, opt-in rich-message, reply-anchor, media/document, media-group,
-  and private-message fallbacks; `telegram/callback/` owns the inline-button flows — `CallbackRouter` validates a
-  pressed button and picks its flow, `TaskMenuHandler` runs the deterministic `/tasks` UI, and `InlineChoiceHandler` the
-  agent-created choice buttons, whose selection becomes an agent input.
+- **`telegram/`** — Telegram I/O, split by direction. At the root, `TelegramBotRunner` receives updates and filters
+  them by allowlist and ban list, and `AgentTurns` takes a message from there — the reply context, the
+  `AgentRequest`, the progress indicator, the delivery and its fallback — so a turn started by a message and one
+  started by a button follow the same path. `telegram/inbound/` turns an update into agent input
+  ([receiving a message](inbound.md)); `telegram/delivery/` sends everything out ([delivery](delivery.md));
+  `telegram/callback/` owns the inline-button flows ([commands and buttons](commands.md)); `telegram/tools/` holds
+  the tools that need the Bot API client, which reach the catalog through the `BotApiToolSets` port.
 - **`llm/`** — the model layer: one `LlmClient` interface, the `Message`/`Part` model every caller builds, `RequestOptions`,
   and a client per wire protocol under `llm/openai/` (`ResponsesClient` and `ChatCompletionsClient`, OpenAI's two APIs, which
   also cover the Codex backend, OpenRouter, xAI, DeepSeek and any OpenAI-compatible server), `llm/anthropic/` (the Messages API) and `llm/google/` (the Gemini API's
@@ -57,22 +52,20 @@ the runner never names a tool set.
   reads yet is skipped with a warning rather than failing the call. `llm/typesafe/SystemOneClient` is the one client
   that is no `LlmClient`: TypeSafe's models write no text, so a call is a state and named yes-or-no questions, each
   answered with a probability.
-- **`agent/`** — agent orchestration. `AgentRunner` serializes the turns of one conversation, assembles
-  the current user turn (chat metadata + durable memory + request), and owns every history write for it, so no other
-  layer appends or clears turns behind a running turn's back. What it orchestrates sits beside it, one file per concern:
-  `TurnPrompt` renders the blocks the model is shown for this turn, `TurnInput` is what the turn was asked, as data —
-  a message (its words, a transcript, a rich message or an album, what it replies to and quotes), a pressed choice, a
-  widget press, a scheduled fire — which `telegram/` and the scheduler fill in and from which the runner writes both
-  the prompt's request blocks and the history entry, so no origin spells a tag of its own, `TurnSurroundings` reads what the chat around
-  the turn adds to it — the group's diary, the slice of what the group was just saying, the sticker shortlist — each only
-  where it applies, `TurnHistory` decides what the finished turn leaves
-  behind, and `FailureReplies` picks the canned reply a failed turn earns from the `llm/LlmFailure` verdict — the one
-  `llm/` reads out of the status and body the client kept, and that the repeat, the fallback's outage and the reply
-  all share. `AgentFactory` builds
-  the `AgentTurn` (system prompt + history + tools over the model client) and budgets its model context, and
-  `AgentTurn` is the agent loop itself; `SystemPrompt` keeps the deployment's customizable personality and the
-  fixed delivery/tool contract in separate XML-delimited blocks, the contract naming the model and whichever of
-  pictures and videos this deployment cannot make.
+- **`agent/`** — agent orchestration. `AgentRunner` serializes the turns of one conversation, assembles the current
+  user turn and owns every history write for it, so no other layer appends or clears turns behind a running turn's
+  back. Beside it, one file per concern:
+  - `TurnInput` — what the turn was asked, as data (a message, a pressed choice, a widget press, a scheduled fire),
+    which `telegram/` and the scheduler fill in and from which the runner writes both the prompt's request blocks
+    and the history entry.
+  - `TurnPrompt` — the blocks the model is shown for this turn ([the prompt](prompt.md)); `TurnSurroundings` reads
+    what the chat around it adds (the group's diary, what the group was just saying, the sticker shortlist).
+  - `TurnHistory` — what the finished turn leaves behind; `FailureReplies` — the canned reply a failed turn earns
+    from the `llm/LlmFailure` verdict.
+  - `AgentFactory` — builds the `AgentTurn` (system prompt, history and tools over the model client) and budgets
+    its context; `AgentTurn` is the agent loop itself.
+  - `SystemPrompt` — the deployment's personality and the fixed delivery and tool contract, in separate blocks,
+    the contract naming the model and whichever of pictures and videos this deployment cannot make.
 - **`conversation/`** — groups turns into complete interactions, persists raw history and maintains its semantic
   recap; `ConversationPlanner` picks what of it a prompt carries, recapping first when it does not fit. All of it is
   keyed by a `ConversationScope` — one person in one chat, so a private exchange can never be replayed as that person's
@@ -96,23 +89,9 @@ the runner never names a tool set.
 - **`tools/`** — agent-callable tools, one subpackage per capability (search, voice, vision, scheduled tasks, …),
   and at its root what every tool shares within a turn: `TurnShelf` keeps what the turn's calls made under the labels
   later calls take it by, `TurnToolBudget` the room left for results, `TurnNarrator` what a tool may say mid-turn.
-  `ToolCatalogFactory` owns the clients only tools use (the ones `Main` shares — vision, speech to text, the
-  Regolith client — it is handed) and builds a per-request `ToolCatalog` from required tools, optional tools whose
-  env/config is present, and the tools `telegram/` adds through the `BotApiToolSets` port — a tool that needs the
-  Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
-  from what the request carries: a set registered under a `ToolGroup` is in the catalog from the first step, but its
-  schemas are withheld until the model calls `loadTools` (`tools/catalog/`), which the `<tool_groups>` menu in the
-  turn prompt tells it about. Deferring is what keeps the schemas of a dozen rarely-used capabilities out of the
-  conversation budget; a call is resolved against everything registered, so a tool named before its group is loaded
-  still runs. The request declares the groups' tools deferred from its first step, and a group once loaded is offered in
-  the conversation (`Message.ToolsOffered`): on a model that takes tools partway through — Anthropic's `tool_addition`,
-  OpenAI's `additional_tools`, `LlmModel.offersToolsMidConversation` — the tool array, which providers cache ahead of
-  everything else, then never changes; elsewhere the client lists what was offered up front, and a load costs the cache
-  for the rest of the turn. `LoadedToolGroups` keeps the last few groups a conversation loaded and offers them again
-  with its next request, which spares the model the load and, on the second kind of endpoint, keeps the array from
-  changing every turn. `tools/images/` is not a tool surface
-  but the pipeline every image search shares: download a provider's candidates, drop what Telegram would refuse, and
-  queue the survivors.
+  `ToolCatalogFactory` builds the per-request `ToolCatalog`; how it decides what is visible, deferred or left out is
+  in [tools](tools.md). `tools/images/` is not a tool surface but the pipeline every image search shares: download a
+  provider's candidates, drop what Telegram would refuse, and queue the survivors.
 - **`outbox/`** — the output model. `BotOutput` is the immutable sealed set of Telegram outputs (text, inline choice,
   rich message, photo, voice, audio, video, document, poll, reaction, …); `BotOutbox` is the per-request queue tools
   write into, holding each `BotOutput` as an `OutboxItem` that captures its private-routing decision; `AgentResult` is
@@ -144,13 +123,8 @@ the runner never names a tool set.
   parser, which the task tools and the `/tasks` menu read and write.
 - **`scheduler/`** — the background `TaskScheduler` that fires due tasks as agent turns. It holds no Bot API client: it
   delivers through `OutputDelivery` and reads chat facts through `ChatProfileLookup`.
-- **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton and the Ktor `Http` client. Tables
-  key their rows on Telegram's own ids, as numbers. `Db.connect` creates a fresh database whole and stamps the version
-  declared in `infra/Schema.kt` into SQLite's own `PRAGMA user_version`. Nothing is inferred by comparing declarations
-  to what is there: an older database is moved forward through `Schema.steps`, plain SQL per version run in one
-  transaction with the stamps after a `VACUUM INTO` copy is kept beside it (`vusan.db.schema-<N>`), and a test holds
-  the result to the shape a fresh database gets. A database older than the first step, or from a newer build, stops
-  startup instead of being reshaped.
+- **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton, its schema versions and
+  `Maintenance`, and the Ktor `Http` clients. How the database is reached and moved is in [storage](storage.md).
 - **`config/`** — `.env` parsing (`AppConfig`) into the settings of each feature. Its `llm/` holds the model wiring:
   provider/model resolution (`LlmRuntime`) and the startup check of every configured model against its vendor
   (`ModelPreflight`), both of which dispatch to one file per provider (`OpenAiProvider`, `AnthropicProvider`,
