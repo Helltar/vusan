@@ -47,7 +47,8 @@ Top-level packages form layers ([`docs/architecture/layers.md`](docs/architectur
   edit plus a raised `Schema.VERSION` plus a plain SQL step in `Schema.steps`, frozen
   once released; see [storage](docs/architecture/storage.md).
 - **Configuration** — env vars are read only in `AppConfig.Companion`, through its
-  private `readEnv` (optional) and `requireEnv` (required). Never call `System.getenv`.
+  private `readEnv` (optional) and `requireEnv` (required); `EnvAccessTest` fails on
+  a `System.getenv` or a dotenv import anywhere else.
 - **Models** — `llm/` knows nothing about the bot (no outbox, Telegram or
   `AppConfig`), and every model call goes through `LlmClient` and its `Message`
   model. A field one API grew lives in that API's client; a reasoning block is
