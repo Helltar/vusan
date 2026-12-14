@@ -49,6 +49,10 @@ val GOOGLE_EFFORTS: Set<ReasoningEffort> =
  * Caching is implicit: a repeated prefix is read back on its own (21,720 of 21,769 tokens on a repeat with
  * the full tool list), with no breakpoint to place. Unknown step and content types are skipped with a
  * warning.
+ *
+ * Gemini 4's `system_input` can add tools mid-conversation, but only right before a `user_input` and never with
+ * a `function_result` (a 400, measured 2026-12-14), while a tool group opens inside the tool loop: an offered
+ * tool is listed up front, as on every model that takes no mid-conversation tools.
  */
 class GoogleClient(
     private val http: HttpClient,

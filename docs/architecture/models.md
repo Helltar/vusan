@@ -88,7 +88,8 @@ Part of the [architecture index](../architecture.md).
   `skip_thought_signature_validator`, without which it is a 400 inside its tool loop. `none` goes out
   as `thinking_level: minimal`. The startup check reads the window, the output ceiling and whether the model thinks from
   `GET /v1beta/models/{id}`; the list says nothing of images, which every Gemini and Gemma 4 model takes. The cache is
-  implicit, with no breakpoint to place.
+  implicit, with no breakpoint to place. A tool group opened mid-turn is listed up front: Gemini 4's `system_input`
+  adds tools only before a new user message, never in a tool loop.
 - **ChatGPT subscription (`codex`)** — the same `ResponsesClient` pointed at the Codex backend's Responses API, with no API
   key; like the platform, it takes a tool group loaded mid-turn as an `additional_tools` item, so the tool list stays
   the cached one. It takes no cache breakpoints, so a turn continues the conversation's last request rather than
