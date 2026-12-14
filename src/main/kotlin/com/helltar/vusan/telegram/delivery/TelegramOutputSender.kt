@@ -384,11 +384,7 @@ internal object TelegramOutputSender {
         },
         onFallback = {
             group.photos.forEach { photo ->
-                runCatching { sendPhoto(client, target, replyParameters, photo, caption = null, formattingFileNotice) }
-                    .onFailure { ie ->
-                        ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendPhoto failed for chat=${target.chat.id}" }
-                    }
+                sendFallbackItem(target, "sendPhoto") { sendPhoto(client, target, replyParameters, photo, caption = null, formattingFileNotice) }
             }
         },
     )
@@ -411,11 +407,7 @@ internal object TelegramOutputSender {
         },
         onFallback = {
             group.documents.forEach { document ->
-                runCatching { sendDocument(client, target, replyParameters, document, caption = null, formattingFileNotice) }
-                    .onFailure { ie ->
-                        ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendDocument failed for chat=${target.chat.id}" }
-                    }
+                sendFallbackItem(target, "sendDocument") { sendDocument(client, target, replyParameters, document, caption = null, formattingFileNotice) }
             }
         },
     )
@@ -448,11 +440,7 @@ internal object TelegramOutputSender {
         },
         onFallback = {
             group.audios.forEach { audio ->
-                runCatching { sendAudio(client, target, replyParameters, audio, caption = null, formattingFileNotice) }
-                    .onFailure { ie ->
-                        ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendAudio failed for chat=${target.chat.id}" }
-                    }
+                sendFallbackItem(target, "sendAudio") { sendAudio(client, target, replyParameters, audio, caption = null, formattingFileNotice) }
             }
         },
     )

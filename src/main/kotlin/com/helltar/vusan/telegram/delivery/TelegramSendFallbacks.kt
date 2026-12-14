@@ -227,6 +227,19 @@ internal suspend fun sendOrFallback(
     }
 }
 
+/**
+ * One item of a group sent apart after the group itself was refused. Its own refusal is logged and the next
+ * item goes on. A flood wait is waited out here, since thrown up it would resend the items already in the
+ * chat; a chat that is gone refuses the rest as well, so that stops them and reaches the caller.
+ */
+internal suspend fun sendFallbackItem(target: Destination, label: String, send: suspend () -> Unit) {
+    runCatching { withFloodWaitRetry(target.chat.id) { send() } }.onFailure { e ->
+        e.rethrowIfCancellation()
+        rethrowIfChatUnreachable(e)
+        log.warn(e) { "Fallback $label failed for chat=${target.chat.id}" }
+    }
+}
+
 internal suspend fun sendDocumentWithCaptionFallback(
     client: TelegramClient,
     target: Destination,

@@ -14,7 +14,9 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.telegram.telegrambots.meta.api.methods.ParseMode
 import org.telegram.telegrambots.meta.api.methods.send.SendAnimation
@@ -64,6 +66,27 @@ class TelegramOutputSenderTest {
             listOf("choice:42:7:0:5", "choice:42:7:1:5", "choice:42:7:2:5"),
             keyboard.keyboard.flatten().map { it.callbackData },
         )
+    }
+
+    // the rest of the album would fail the same way, and a scheduler must hear the chat is gone
+    @Test
+    fun `an album sent photo by photo stops at a chat that is gone and says so`() = runBlocking {
+        val client = RecordingClient(failMediaGroup = true, photosBeforeChatGone = 1)
+
+        val error =
+            assertFails {
+                TelegramOutputSender.send(
+                    client = client.proxy,
+                    item = BotOutput.PhotoGroup(listOf("a.png", "b.png", "c.png").map { BotOutput.Photo(byteArrayOf(1), it) }),
+                    target = Destination(ChatRef(1L)),
+                    replyParameters = null,
+                    caption = null,
+                    formattingFileNotice = "notice",
+                )
+            }
+
+        assertTrue(error.isChatUnreachable())
+        assertEquals(listOf("sendMediaGroup", "sendPhoto", "sendPhoto"), client.methods)
     }
 
     @Test
@@ -421,6 +444,9 @@ class TelegramOutputSenderTest {
         private val failDocument: Boolean = false,
         private val failVideoNote: Boolean = false,
         private var photoProcessingFailures: Int = 0,
+        private val failMediaGroup: Boolean = false,
+        // the chat goes away once this many single photos went through
+        private var photosBeforeChatGone: Int? = null,
     ) {
         val methods = mutableListOf<String>()
         val requests = mutableListOf<Any>()
@@ -458,6 +484,11 @@ class TelegramOutputSenderTest {
                     photoProcessingFailures--
                     "Bad Request: IMAGE_PROCESS_FAILED"
                 }
+
+                failMediaGroup && method == "sendMediaGroup" -> "Bad Request: PHOTO_INVALID_DIMENSIONS"
+
+                photosBeforeChatGone != null && method == "sendPhoto" ->
+                    if (photosBeforeChatGone == 0) "Bad Request: group chat was deactivated" else null.also { photosBeforeChatGone = photosBeforeChatGone?.dec() }
 
                 failRichMessage && method == "sendRichMessage" -> "Bad Request: can't parse entities"
                 failDocument && method == "sendDocument" -> "Bad Request: file too big"
