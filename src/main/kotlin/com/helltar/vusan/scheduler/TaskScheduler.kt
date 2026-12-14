@@ -4,7 +4,7 @@ import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.presence.LeaveAloneRepository
-import com.helltar.vusan.agent.scheduledTaskBlock
+import com.helltar.vusan.agent.TurnInput
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.runInOwnJob
 import com.helltar.vusan.delivery.ChatPosting
@@ -383,37 +383,10 @@ internal suspend fun ScheduledTask.isHeldBy(requests: LeaveAloneRepository?, now
     return requests.activeUntil(scope.chat, scope.user, now) != null
 }
 
-// a failed run left no history, so the retry says in the prompt what went wrong; usually a run that spent its
-// whole budget researching and never delivered.
-private const val PRIVATE_DELIVERY_HINT =
-    "Everything this task sends goes to its owner's private chat, not to this chat. " +
-            "That is already arranged, so send as usual."
-
-private const val RETRY_HINT =
-    "An earlier attempt at this task ended without delivering anything. " +
-            "Get to the result faster this time: gather only what the task needs, then send it."
-
 /** The turn a due task runs, with no incoming message behind it. */
 internal fun scheduledAgentRequest(task: ScheduledTask, attempt: Int, chatProfile: ChatProfile): AgentRequest =
     AgentRequest(
         context = task.toRequestContext(chatProfile),
-        prompt = scheduledTaskPrompt(task, attempt),
-        conversationEntry = conversationEntry(task),
+        input = TurnInput.ScheduledFire(task.title, task.recurrence.display, task.prompt, task.deliverPrivately, attempt),
         replyPrivately = task.deliverPrivately,
-    )
-
-// history keeps the task as the user wrote it, without the retry hint.
-private fun conversationEntry(task: ScheduledTask): String =
-    scheduledTaskBlock(task.title, task.recurrence.display, task.prompt)
-
-internal fun scheduledTaskPrompt(task: ScheduledTask, attempt: Int): String =
-    scheduledTaskBlock(
-        task.title,
-        task.recurrence.display,
-        buildString {
-            appendLine("This is a scheduled task you set up earlier. Execute it now without asking for confirmation.")
-            if (task.deliverPrivately) appendLine(PRIVATE_DELIVERY_HINT)
-            append("Task: ").append(task.prompt)
-            if (attempt > 1) append('\n').append(RETRY_HINT)
-        },
     )

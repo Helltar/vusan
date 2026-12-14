@@ -89,7 +89,7 @@ internal fun withAgentRunner(
 }
 
 internal fun agentRequest(context: RequestContext, text: String = "hello"): AgentRequest =
-    AgentRequest(context = context, prompt = text, conversationEntry = text)
+    AgentRequest(context = context, input = TurnInput.Said(TurnInput.Body.Text(text)))
 
 /**
  * A model that answers each call only once the test lets it, so a turn can be held mid-run while the test

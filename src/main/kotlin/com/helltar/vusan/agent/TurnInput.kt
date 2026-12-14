@@ -17,7 +17,7 @@ private const val MAX_REPLIED_STORED_TEXT_CHARS = 600
  * (a display name, a file name, a caption) and is defused where the block is written, so `telegram/` only
  * caps it.
  */
-internal data class RepliedMessageSummary(
+data class RepliedMessageSummary(
     val type: String,
     val textOrCaption: String?,
     // the replied message's author, `you` for the bot. in a group the replier is often not who that message
@@ -258,3 +258,135 @@ internal fun widgetRequestInput(
         "User sent a video note (a round video message) with no caption — it is them speaking to you. " +
                 "Call `describeVideo` to get what they said, then answer that. " +
                 "Do not describe how the video looks unless they ask."
+
+/**
+ * What a turn was asked, as data: `telegram/` and the scheduler fill it in, and the runner writes from it both
+ * what the model is sent and what history keeps, so no origin spells a block of its own. [attachedFiles] are the
+ * turn's own, and [sandbox] whether there is one to point the model to.
+ */
+sealed interface TurnInput {
+
+    /** What the model is sent for this turn. */
+    fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String
+
+    /** What history keeps of it: what was asked, without what only this run needed. */
+    fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String
+
+    /** A message someone sent: what it says, what it replies to, and the part of that it quotes. */
+    data class Said(
+        val body: Body,
+        val repliedMessage: RepliedMessageSummary? = null,
+        val quotedFragment: String? = null,
+    ) : TurnInput {
+
+        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            withAttachedFile(attachedFiles, sandbox, formatAgentInput(body.text(attachedFiles, sandbox), repliedMessage, quotedFragment))
+
+        override fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            formatConversationInput(body.text(attachedFiles, sandbox), repliedMessage, quotedFragment)
+    }
+
+    /** A pressed button the model offered: its question and the chosen option. */
+    data class Choice(val question: String, val option: String) : TurnInput {
+
+        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            withAttachedFile(attachedFiles, sandbox, inlineChoiceInput(question, option))
+
+        override fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            inlineChoiceInput(question, option)
+    }
+
+    /** A press inside one of the bot's widgets that asks for a turn; see [widgetRequestInput]. */
+    data class WidgetPress(
+        val messageId: Int,
+        val caption: String,
+        val data: String,
+        val chatData: String?,
+        val publicData: String?,
+    ) : TurnInput {
+
+        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            widgetRequestInput(messageId, caption, data, chatData, publicData)
+
+        override fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            prompt(attachedFiles, sandbox)
+    }
+
+    /**
+     * A scheduled task firing, with no message behind it. History keeps the task as its owner wrote it; the
+     * prompt adds how to run it, where its answer goes, and on a retry that the last attempt delivered nothing.
+     */
+    data class ScheduledFire(
+        val title: String?,
+        val recurrence: String,
+        val task: String,
+        val deliverPrivately: Boolean,
+        val attempt: Int,
+    ) : TurnInput {
+
+        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            scheduledTaskBlock(
+                title,
+                recurrence,
+                buildString {
+                    appendLine("This is a scheduled task you set up earlier. Execute it now without asking for confirmation.")
+                    if (deliverPrivately) appendLine(PRIVATE_DELIVERY_HINT)
+                    append("Task: ").append(task)
+                    if (attempt > 1) append('\n').append(RETRY_HINT)
+                },
+            )
+
+        override fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+            scheduledTaskBlock(title, recurrence, task)
+    }
+
+    /** What a message says, by the shape it came in. */
+    sealed interface Body {
+
+        fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String
+
+        /** Words, already sanitized by `telegram/`. */
+        data class Text(val text: String) : Body {
+
+            override fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String = text
+        }
+
+        /** A voice or audio message heard as [transcript], with what was typed beside it. */
+        data class Transcript(val caption: String, val transcript: String) : Body {
+
+            override fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String {
+                val wrapped = wrapAudioTranscript(transcript)
+                val trimmedCaption = caption.trim()
+
+                return if (trimmedCaption.isEmpty()) wrapped else "$trimmedCaption\n\n$wrapped"
+            }
+        }
+
+        /** A rich message, flattened to markdown. */
+        data class RichMessage(val markdown: String) : Body {
+
+            override fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String = wrapRichMessage(markdown)
+        }
+
+        /** Several items sent as one message, and its caption; the turn's files are the items that open. */
+        data class Album(val itemCount: Int, val photoCount: Int, val videoCount: Int, val caption: String) : Body {
+
+            override fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+                "${albumContextBlock(itemCount, photoCount, videoCount, attachedFiles, sandbox)}\n\n$caption"
+        }
+    }
+}
+
+// the file travels with the turn, and the model is told what it is and which tools take it
+private fun withAttachedFile(attachedFiles: List<AttachedFile>, sandbox: Boolean, input: String): String =
+    attachedFiles.firstOrNull()?.let { "${attachedFileContextBlock(it, sandbox)}\n\n$input" } ?: input
+
+// a failed run left no history, so the retry says in the prompt what went wrong; usually a run that spent its
+// whole budget researching and never delivered.
+private const val PRIVATE_DELIVERY_HINT =
+    "Everything this task sends goes to its owner's private chat, not to this chat. " +
+            "That is already arranged, so send as usual."
+
+private const val RETRY_HINT =
+    "An earlier attempt at this task ended without delivering anything. " +
+            "Get to the result faster this time: gather only what the task needs, then send it."

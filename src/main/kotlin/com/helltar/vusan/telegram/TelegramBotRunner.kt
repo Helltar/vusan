@@ -81,8 +81,8 @@ internal class TelegramBotRunner(
     fallbackInUse: () -> FallbackInUse? = { null },
     // answers untagged group messages that are meant for the bot anyway; `null` is off.
     private val ambient: AmbientAddressing? = null,
-    // the sandbox server's client where one is configured: `/sandbox` reads through it, and its presence is
-    // what the attachment blocks point the model to a sandbox by
+    // the sandbox server's client where one is configured: `/sandbox` reads through it, and the command menu
+    // lists that command only where there is one
     private val sandboxClient: SandboxClient? = null,
     private val floor: ChatFloor = ChatFloor(),
     // where the bot api is served: telegram's own server, or a local one
@@ -94,8 +94,6 @@ internal class TelegramBotRunner(
     erasure: ChatErasure? = null,
 ) {
 
-    private val sandbox = sandboxClient != null
-
     private val forgetMenu = erasure?.let { ForgetMenuHandler(client, it, groupLog?.zone ?: ZoneId.systemDefault()) }
 
     private val heartbeat = Heartbeat()
@@ -103,7 +101,7 @@ internal class TelegramBotRunner(
     private val spool = UpdateSpool(SPOOL_RETENTION)
 
     private val turns =
-        AgentTurns(client, agent, delivery, inlineChoices, chatProfiles, voiceTranscriber, sandbox, fallbackInUse, icons)
+        AgentTurns(client, agent, delivery, inlineChoices, chatProfiles, voiceTranscriber, fallbackInUse, icons)
 
     private val turnStop = TurnStopHandler(client, agent)
     private val ownViews = OwnViewHandler(client, taskMenu, sandboxClient)
@@ -112,7 +110,7 @@ internal class TelegramBotRunner(
     private val widgetQueries = WidgetQueryHandler(client, widgets, accessPolicy, turns::dispatchWidgetRequest)
 
     private val gate = MessageGate(accessPolicy, floor, ambient, agent, profile)
-    private val dispatcher = MessageDispatcher(client, delivery, gate, turns, commands, voiceTranscriber, sandbox)
+    private val dispatcher = MessageDispatcher(client, delivery, gate, turns, commands, voiceTranscriber)
 
     suspend fun start(scope: CoroutineScope): Job {
         log.info {
@@ -183,7 +181,7 @@ internal class TelegramBotRunner(
         return scope.launch(Dispatchers.Default) {
             heartbeat.start()
 
-            client.publishCommandMenu(sandbox, accessPolicy.owner?.id.takeIf { forgetMenu != null })
+            client.publishCommandMenu(sandboxClient != null, accessPolicy.owner?.id.takeIf { forgetMenu != null })
 
             try {
                 processUpdates(updates, profile)

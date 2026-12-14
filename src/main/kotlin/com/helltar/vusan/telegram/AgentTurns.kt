@@ -5,12 +5,8 @@ import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.agent.AgentRunner
+import com.helltar.vusan.agent.TurnInput
 import com.helltar.vusan.llm.FallbackInUse
-import com.helltar.vusan.agent.attachedFileContextBlock
-import com.helltar.vusan.agent.formatAgentInput
-import com.helltar.vusan.agent.formatConversationInput
-import com.helltar.vusan.agent.inlineChoiceInput
-import com.helltar.vusan.agent.widgetRequestInput
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.Language
@@ -55,15 +51,13 @@ internal class AgentTurns(
     private val inlineChoices: InlineChoiceHandler,
     private val chatProfiles: ChatProfiles,
     private val voiceTranscriber: VoiceTranscriber?,
-    // whether there is a sandbox: the attachment block points the model there only where it can go
-    private val sandbox: Boolean,
     private val fallbackInUse: () -> FallbackInUse? = { null },
     private val icons: InterfaceIcons = InterfaceIcons(),
 ) {
 
     suspend fun dispatchToAgent(
         message: Message,
-        prompt: String,
+        body: TurnInput.Body,
         botProfile: BotProfile,
         inputKind: String,
         loadRepliedAttachment: Boolean = true,
@@ -83,15 +77,9 @@ internal class AgentTurns(
                 listOfNotNull(if (loadRepliedAttachment) message.repliedAttachedFileOrNull(client) else null)
             }
 
-        val baseAgentInput = formatAgentInput(prompt, replySummary, quotedFragment)
-
         handleAgentMessage(
             message = message,
-            agentInput =
-                effectiveAttachedFiles.firstOrNull()
-                    ?.let { "${attachedFileContextBlock(it, sandbox)}\n\n$baseAgentInput" }
-                    ?: baseAgentInput,
-            conversationInput = formatConversationInput(prompt, replySummary, quotedFragment),
+            input = TurnInput.Said(body, replySummary, quotedFragment),
             attachedFiles = effectiveAttachedFiles,
             // a reaction may only land on someone else's message, so this is narrower than the context above.
             replyToMessageId =
@@ -104,8 +92,7 @@ internal class AgentTurns(
 
     private suspend fun handleAgentMessage(
         message: Message,
-        agentInput: String,
-        conversationInput: String,
+        input: TurnInput,
         attachedFiles: List<AttachedFile>,
         replyToMessageId: Int?,
         inputKind: String,
@@ -130,8 +117,7 @@ internal class AgentTurns(
                         ambient = ambient,
                         writtenAt = message.writtenAt,
                     ),
-                prompt = agentInput,
-                conversationEntry = conversationInput,
+                input = input,
             )
 
         runAgentTurn(
@@ -153,7 +139,7 @@ internal class AgentTurns(
         selection: InlineChoiceSelection,
         messages: Messages,
     ) {
-        val input = inlineChoiceInput(selection.question, selection.option)
+        val input = TurnInput.Choice(selection.question, selection.option)
         val attachedFile = inlineChoices.parkedAttachment(message.chatId, user.id)
 
         // the selection continues the user's exchange, so the turn runs as if from that message: reactions
@@ -166,10 +152,9 @@ internal class AgentTurns(
                         sender = user.toSenderContext(),
                         messageId = selection.originMessageId,
                         attachedFiles = listOfNotNull(attachedFile),
-                        language = Language.ofText(input, Language.fromCode(user.languageCode)),
+                        language = Language.ofText("${selection.question}\n${selection.option}", Language.fromCode(user.languageCode)),
                     ),
-                prompt = attachedFile?.let { "${attachedFileContextBlock(it, sandbox)}\n\n$input" } ?: input,
-                conversationEntry = input,
+                input = input,
             )
 
         runAgentTurn(
@@ -194,7 +179,7 @@ internal class AgentTurns(
      * hangs under it and anything scheduled anchors to it.
      */
     suspend fun dispatchWidgetRequest(chat: Chat, user: User, widget: WidgetRecord, data: String) {
-        val input = widgetRequestInput(widget.messageId, widget.caption, data, widget.chatData, widget.publicData)
+        val input = TurnInput.WidgetPress(widget.messageId, widget.caption, data, widget.chatData, widget.publicData)
         val target = Destination(ChatRef(chat.id), widget.threadId)
         val language = Language.fromCode(user.languageCode)
         val profile = if (chat.isUserChat) ChatProfile.NONE else chatProfiles.of(chat.id)
@@ -208,8 +193,7 @@ internal class AgentTurns(
                         messageId = widget.messageId,
                         language = language,
                     ),
-                prompt = input,
-                conversationEntry = input,
+                input = input,
                 // the answer is a new state, which nothing outside the group can write
                 toolGroups = setOf(ToolGroup.WIDGETS),
             )
@@ -242,7 +226,7 @@ internal class AgentTurns(
                 context.replyToMessageId?.let { append(" replyTo=$it") }
                 context.attachedFile?.let { append(" attachedFile=[${it.name}]") }
                 if (context.ambient) append(" ambient=[true]")
-                append(" text=[${request.prompt.collapseWhitespaceAndCap(LOG_PROMPT_MAX_CHARS).orEmpty()}]")
+                append(" text=[${request.input.historyEntry(context.attachedFiles, sandbox = false).collapseWhitespaceAndCap(LOG_PROMPT_MAX_CHARS).orEmpty()}]")
             }
         }
 

@@ -3,10 +3,8 @@ package com.helltar.vusan.telegram
 import com.helltar.vusan.agent.ANIMATION_ONLY_PROMPT
 import com.helltar.vusan.agent.MEDIA_ONLY_PROMPT
 import com.helltar.vusan.agent.MENTION_ONLY_PROMPT
+import com.helltar.vusan.agent.TurnInput
 import com.helltar.vusan.agent.VIDEO_NOTE_ONLY_PROMPT
-import com.helltar.vusan.agent.albumContextBlock
-import com.helltar.vusan.agent.wrapAudioTranscript
-import com.helltar.vusan.agent.wrapRichMessage
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
@@ -44,8 +42,6 @@ internal class MessageDispatcher(
     private val turns: AgentTurns,
     private val commands: TelegramCommands,
     private val voiceTranscriber: VoiceTranscriber?,
-    // whether there is a sandbox, which the album block points the model to
-    private val sandbox: Boolean,
 ) {
 
     suspend fun dispatch(message: Message, profile: BotProfile) {
@@ -112,7 +108,7 @@ internal class MessageDispatcher(
 
         log.info { "${parts.size} lines answered as one: chat=${anchor.chatId} msgs=${parts.map { it.messageId }}" }
 
-        turns.dispatchToAgent(anchor, userText, botProfile, inputKind = "text batch", ambient = acceptance.ambient)
+        turns.dispatchToAgent(anchor, TurnInput.Body.Text(userText), botProfile, inputKind = "text batch", ambient = acceptance.ambient)
     }
 
     private suspend fun handleTextUpdate(message: Message, content: MessageText, botProfile: BotProfile) {
@@ -122,7 +118,7 @@ internal class MessageDispatcher(
             sanitizeUserText(content, botProfile.userId, botProfile.usernames)
                 .ifBlank { MENTION_ONLY_PROMPT }
 
-        turns.dispatchToAgent(message, userText, botProfile, inputKind = "text", ambient = acceptance.ambient)
+        turns.dispatchToAgent(message, TurnInput.Body.Text(userText), botProfile, inputKind = "text", ambient = acceptance.ambient)
     }
 
     private suspend fun handleTranscribableUpdate(
@@ -187,16 +183,7 @@ internal class MessageDispatcher(
                 }
             }
 
-        val prompt = buildTranscribedPrompt(caption, transcript)
-
-        turns.dispatchToAgent(message, prompt, botProfile, inputKind = inputKind)
-    }
-
-    private fun buildTranscribedPrompt(caption: String, transcript: String): String {
-        val wrapped = wrapAudioTranscript(transcript)
-        val trimmedCaption = caption.trim()
-
-        return if (trimmedCaption.isEmpty()) wrapped else "$trimmedCaption\n\n$wrapped"
+        turns.dispatchToAgent(message, TurnInput.Body.Transcript(caption, transcript), botProfile, inputKind = inputKind)
     }
 
     // a rich message has no `text`; the agent gets its flattened markdown.
@@ -208,7 +195,7 @@ internal class MessageDispatcher(
 
         turns.dispatchToAgent(
             message,
-            wrapRichMessage(markdown),
+            TurnInput.Body.RichMessage(markdown),
             botProfile,
             inputKind = "rich message",
         )
@@ -216,8 +203,8 @@ internal class MessageDispatcher(
 
     private suspend fun handleStickerUpdate(message: Message, botProfile: BotProfile) {
         if (!gate.acceptsForTurn(message)) return
-        val prompt = describeIncomingSticker(message.sticker)
-        turns.dispatchToAgent(message, prompt, botProfile, inputKind = "sticker", loadRepliedAttachment = false)
+        val description = describeIncomingSticker(message.sticker)
+        turns.dispatchToAgent(message, TurnInput.Body.Text(description), botProfile, inputKind = "sticker", loadRepliedAttachment = false)
     }
 
     private suspend fun handleMediaUpdate(
@@ -236,7 +223,7 @@ internal class MessageDispatcher(
 
         turns.dispatchToAgent(
             message,
-            caption,
+            TurnInput.Body.Text(caption),
             botProfile,
             inputKind = inputKind,
             attachedFiles = listOfNotNull(message.toAttachedFileOrNull(client)),
@@ -262,11 +249,9 @@ internal class MessageDispatcher(
                 .orEmpty()
                 .ifBlank { MEDIA_ONLY_PROMPT }
 
-        val albumContext = albumContextBlock(parts.size, photoCount, videoCount, attachedFiles, sandbox)
-
         turns.dispatchToAgent(
             anchor,
-            "$albumContext\n\n$caption",
+            TurnInput.Body.Album(parts.size, photoCount, videoCount, caption),
             botProfile,
             inputKind = "gallery",
             attachedFiles = attachedFiles,

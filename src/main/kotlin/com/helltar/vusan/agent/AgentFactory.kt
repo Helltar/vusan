@@ -38,8 +38,9 @@ class AgentFactory(
     // names people call it by.
     private val botUsernames: List<String> = emptyList(),
     private val botDisplayName: String? = null,
-    // whether there is a sandbox; the prompt says nothing about one where there is not
-    private val sandbox: Boolean = false,
+    // whether there is a sandbox; the prompt says nothing about one where there is not, and a turn's input
+    // points the model there only where there is one
+    val sandbox: Boolean = false,
     // whether pictures and videos can be made; the prompt names what is off, or the history from when it was
     // on reads as a live capability
     private val images: Boolean = false,

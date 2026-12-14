@@ -60,9 +60,10 @@ the runner never names a tool set.
 - **`agent/`** — agent orchestration. `AgentRunner` serializes the turns of one conversation, assembles
   the current user turn (chat metadata + durable memory + request), and owns every history write for it, so no other
   layer appends or clears turns behind a running turn's back. What it orchestrates sits beside it, one file per concern:
-  `TurnPrompt` renders the blocks the model is shown for this turn, `TurnInput` writes the ones the request itself
-  arrives in — what it replies to, the quoted fragment, the attachment, an album, a transcript, a pressed choice — so
-  `telegram/` fills in the tags the contract describes instead of spelling its own, `TurnSurroundings` reads what the chat around
+  `TurnPrompt` renders the blocks the model is shown for this turn, `TurnInput` is what the turn was asked, as data —
+  a message (its words, a transcript, a rich message or an album, what it replies to and quotes), a pressed choice, a
+  widget press, a scheduled fire — which `telegram/` and the scheduler fill in and from which the runner writes both
+  the prompt's request blocks and the history entry, so no origin spells a tag of its own, `TurnSurroundings` reads what the chat around
   the turn adds to it — the group's diary, the slice of what the group was just saying, the sticker shortlist — each only
   where it applies, `TurnHistory` decides what the finished turn leaves
   behind, and `FailureReplies` picks the canned reply a failed turn earns from the `llm/LlmFailure` verdict — the one

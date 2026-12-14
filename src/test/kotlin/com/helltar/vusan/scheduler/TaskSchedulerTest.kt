@@ -1,5 +1,6 @@
 package com.helltar.vusan.scheduler
 
+import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.request.Language
@@ -26,6 +27,12 @@ import com.helltar.vusan.tasks.attribution
 import com.helltar.vusan.tasks.toRequestContext
 
 class TaskSchedulerTest {
+
+    private val AgentRequest.prompt: String
+        get() = input.prompt(emptyList(), sandbox = false)
+
+    private val AgentRequest.conversationEntry: String
+        get() = input.historyEntry(emptyList(), sandbox = false)
 
     private val task =
         ScheduledTask(
@@ -179,6 +186,9 @@ class TaskSchedulerTest {
         assertContains(prompt, "An earlier attempt at this task ended without delivering anything.")
         assertTrue(prompt.endsWith("</scheduled_task>"))
     }
+
+    private fun scheduledTaskPrompt(task: ScheduledTask, attempt: Int): String =
+        scheduledAgentRequest(task, attempt, ChatProfile.NONE).prompt
 
     private fun withDatabase(block: suspend () -> Unit) {
         val dir = Files.createTempDirectory("vusan-task-scheduler-test")

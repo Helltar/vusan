@@ -176,8 +176,9 @@ what they describe:
   silently: a cut drops what was written last.
 - The blocks the current request arrives in — `<reply_context>`,
   `<quoted_fragment>`, `<attached_file>`, `<album>`, a transcript, a pressed
-  choice — are written by `agent/TurnInput.kt` alone. `telegram/` fills them
-  from its update and never spells those tags itself.
+  choice — are written by `agent/TurnInput.kt` alone. `telegram/` and the
+  scheduler hand the runner a `TurnInput` — data, never a rendered prompt —
+  and the runner writes both the prompt and the history entry from it.
 
 ## Tools
 

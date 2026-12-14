@@ -186,6 +186,8 @@ class AgentRunner(
         lastAnswerOfStretch: Boolean = false,
     ): AgentResult {
         val context = request.context
+        val prompt = request.input.prompt(context.attachedFiles, agentFactory.sandbox)
+        val historyEntry = request.input.historyEntry(context.attachedFiles, agentFactory.sandbox)
         val userMemory = if (context.sender.isPerson) memory.load(context.user.memoryOwner) else emptyList()
         val chatMemory = if (context.chat.isPrivate) emptyList() else memory.load(context.chatRef.memoryOwner)
 
@@ -209,7 +211,7 @@ class AgentRunner(
 
         val currentTurn =
             currentTurnPrompt(
-                userInput = request.prompt,
+                userInput = prompt,
                 context = context,
                 // the turn is stored after the run, so this still points at the previous exchange.
                 previousExchangeAt = conversation.lastInteractionAt(context.scope),
@@ -254,7 +256,7 @@ class AgentRunner(
                     "summaryChars=${conversationPlan.prompt.summary?.length ?: 0} exactToolInteractions=${conversationPlan.exactToolInteractions} " +
                     "continued=${continued?.let { "[${it.messages.size} messages]" } ?: "[no]"} " +
                     "userMemory=${userMemory.size} chatMemory=${chatMemory.size} " +
-                    "promptChars=${request.prompt.length} historyChars=${request.conversationEntry.length} " +
+                    "promptChars=${prompt.length} historyChars=${historyEntry.length} " +
                     "attachedFiles=${context.attachedFiles.size}"
         }
 
@@ -343,7 +345,7 @@ class AgentRunner(
 
         val turns =
             buildTurns(
-                userEntry = request.conversationEntry,
+                userEntry = historyEntry,
                 toolEvents = toolEvents,
                 assistantText = assistantText,
             )
