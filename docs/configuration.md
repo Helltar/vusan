@@ -360,14 +360,10 @@ recorded. The record is kept for good: nothing expires and there is no limit on 
 
 - **Who is recorded** — in a group outside `ALLOWED_IDS`, only the people Vusan answers there. Never
   a [banned](#who-vusan-answers) sender.
-- **What a row holds** — the text, sender and time, and a short label for anything else. Of a file,
-  only the way to fetch it again from Telegram: it is opened, transcribed or looked at when someone
-  asks about it, and what that found is kept beside it. The one exception is the newest photos an
-  [initiative](#initiative) look is shown. Also who joined or left, what was pinned, and the chat's
-  and its topics' new names.
-- **Forgetting** — only `OWNER_ID` can erase it, with `/forget` in the private chat: a group's log
-  and diary, or everything about it. Deleted rows are overwritten in the database file, but copies
-  of it made earlier keep them. Asking the agent does nothing, and `/clear` does not touch it.
+- **What is kept** — text, sender and time, and for a file only the way to fetch it again from
+  Telegram; see [what a row holds](chats.md#what-it-hears).
+- **Forgetting** — only `OWNER_ID` can erase it, with `/forget` in the private chat. Deleted rows are
+  overwritten in the database file, but [backups](#updates-and-backups) made earlier keep them.
   Turning the log off stops recording without deleting what is there.
 
 ## Answering without a mention
@@ -397,10 +393,8 @@ read under the `ADDRESSING_` prefix.
 | `ADDRESSING_COMPATIBLE_API`   | `completions`      | `completions` or `responses`, for `openai-compatible`.                                            |
 | `ADDRESSING_REASONING_EFFORT` | the least it takes | Effort of every verdict; Jev has none.                                                            |
 
-- **Model** — a small, fast one, since every verdict is latency; of eight small OpenAI models
-  measured, `gpt-5.6-luna` made the fewest wrong calls.
-- **Five seconds** — a verdict that takes longer counts as "not for Vusan", and the message goes
-  unanswered as it would with the feature off. A model that often runs past it is too slow here.
+- **Model** — a small, fast one: a verdict slower than five seconds counts as "not for Vusan". Of
+  eight small OpenAI models measured, `gpt-5.6-luna` made the fewest wrong calls.
 - **Names** — the bot's Telegram name always counts. Without `ADDRESSING_NAMES`, so does each of its
   handles minus the ending, so `@robinbot` answers to «robin».
 - **What is sent** — a message that names Vusan or follows its reply, with up to six lines before
@@ -450,8 +444,8 @@ every group in `ALLOWED_IDS`.
   nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
   The chat's title and description and its group memory go with them; nobody's personal memory does.
-- **How much it writes** — at most five lines, three stickers and fifteen reactions a day per chat;
-  nothing from one to eight in the morning, on the bot's clock.
+- **How much it writes** — a few lines, stickers and reactions a day per chat, and nothing from one
+  to eight in the morning, on the bot's clock; the limits are in [Vusan in a chat](chats.md#speaking-on-its-own).
 - **In the log** — each look leaves an `initiative look:` line with what it did and why.
 
 | Variable             | Default | Description                                |

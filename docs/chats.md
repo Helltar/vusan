@@ -51,6 +51,22 @@ How they run:
   button instead: whoever presses it sees their own tasks there, and nobody else does. `/sandbox`
   works the same way.
 
+## Commands
+
+None of them goes through the model.
+
+| Command    | Where                    | What it does                                                                         |
+|------------|--------------------------|--------------------------------------------------------------------------------------|
+| `/start`   | anywhere                 | A short greeting.                                                                    |
+| `/tasks`   | anywhere                 | Your scheduled tasks, with buttons to pause, resume or cancel each one.              |
+| `/stop`    | anywhere                 | Ends your running answer, and the messages you sent while it was running.            |
+| `/clear`   | anywhere                 | Removes your history and recap in this chat. Memory and tasks stay.                  |
+| `/sandbox` | with a sandbox           | Your sandbox at a glance: running or not, until when it is kept, snapshots and site. |
+| `/forget`  | the owner's private chat | Erases a group's log and diary, or everything about the group.                       |
+
+In a group, `/tasks`, `/clear` and `/sandbox` answer only the person who sent them, and `/stop` stays
+visible so the chat sees why Vusan went quiet.
+
 ## While it is busy
 
 - **One person, one at a time** — one person's messages in a chat are answered in order, so a
@@ -59,8 +75,6 @@ How they run:
 - **Many people** — past the limit on requests at once, people wait their turn with the usual typing
   indicator. Only when the queue is several times the limit does Vusan say it is overloaded.
 - **Scheduled tasks** — always wait instead of being refused, since refusing one would skip the run.
-- **`/stop`** — ends a running answer, and stays visible in a group so the chat sees why Vusan went
-  quiet; `/tasks`, `/clear` and `/sandbox` there are seen only by whoever used them.
 
 ## In a group
 
