@@ -1,5 +1,6 @@
 package com.helltar.vusan.scheduler
 
+import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.presence.LeaveAloneRepository
@@ -65,15 +66,7 @@ class TaskScheduler(
                         "maxLateness=${MAX_LATENESS.inWholeMinutes}m"
             }
 
-            while (true) {
-                runCatching { tick(clock()) }
-                    .onFailure {
-                        it.rethrowIfCancellation()
-                        log.error(it) { "task scheduler tick failed" }
-                    }
-
-                delay(POLL_INTERVAL)
-            }
+            repeatEvery(POLL_INTERVAL, { log.error(it) { "task scheduler tick failed" } }) { tick(clock()) }
         }
 
     suspend fun chatPostingChanged(chat: ChatRef, canPost: Boolean): List<ScheduledTask> = postingLock.withLock {

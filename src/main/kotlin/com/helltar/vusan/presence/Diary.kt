@@ -1,5 +1,6 @@
 package com.helltar.vusan.presence
 
+import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.grouplog.dayEntries
@@ -10,7 +11,6 @@ import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
@@ -52,15 +52,7 @@ class Diary(
         scope.launch {
             log.info { "diary started: yesterday is written up every ${PASS_INTERVAL.inWholeMinutes}m, where it is missing" }
 
-            while (true) {
-                runCatching { catchUp() }
-                    .onFailure {
-                        it.rethrowIfCancellation()
-                        log.warn(it) { "diary pass failed; the next one tries again" }
-                    }
-
-                delay(PASS_INTERVAL)
-            }
+            repeatEvery(PASS_INTERVAL, { log.warn(it) { "diary pass failed; the next one tries again" } }) { catchUp() }
         }
 
     /**

@@ -1,5 +1,6 @@
 package com.helltar.vusan.presence
 
+import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.grouplog.AuthorActivity
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
@@ -22,7 +23,6 @@ import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration as JavaDuration
@@ -128,15 +128,7 @@ class Initiative(
                         "at most ${config.maxMessagesPerDay} message(s) a day"
             }
 
-            while (true) {
-                runCatching { tick() }
-                    .onFailure {
-                        it.rethrowIfCancellation()
-                        log.warn(it) { "initiative pass failed; the next one tries again" }
-                    }
-
-                delay(TICK)
-            }
+            repeatEvery(TICK, { log.warn(it) { "initiative pass failed; the next one tries again" } }) { tick() }
         }
 
     /** One pass over the chats people are writing in right now. */
