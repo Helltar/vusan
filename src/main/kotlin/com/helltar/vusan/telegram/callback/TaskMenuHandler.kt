@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation
@@ -11,7 +12,6 @@ import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.ScheduledTask
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.tasks.nextFireAfterResume
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.EditableMessage
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.editTextMessage
@@ -45,14 +45,14 @@ internal class TaskMenuHandler(
      * as `/tasks` from a group's menu is answered.
      */
     suspend fun sendMenu(
-        target: ChatTarget,
+        target: Destination,
         userId: Long,
         replyParameters: ReplyParameters?,
         chatIsPrivate: Boolean,
         messages: Messages,
         ephemeral: EphemeralMessageParameters? = null,
     ) {
-        val menu = buildMenu(userId, target.chatId, chatIsPrivate, messages)
+        val menu = buildMenu(userId, target.chat.id, chatIsPrivate, messages)
 
         sendTextMessage(
             client = client,

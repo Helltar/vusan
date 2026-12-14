@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.tools.widget
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
@@ -8,7 +10,6 @@ import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.telegram.RecordedCall
 import com.helltar.vusan.telegram.WidgetRegistry
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.SentWidget
 import com.helltar.vusan.telegram.recordingTelegramClient
 import com.helltar.vusan.tools.toolFailure
@@ -105,7 +106,7 @@ class WidgetToolsTest {
 
     @Test
     fun `a state change goes to telegram silently and is kept`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
 
         tools().setWidgetState(messageId = 7, chatData = """{"turn":"b"}""")
 
@@ -119,7 +120,7 @@ class WidgetToolsTest {
 
     @Test
     fun `a tally's counts cannot be overwritten`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, null), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, null), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY))
 
         val failure = toolFailure { tools().setWidgetState(messageId = 7, publicData = "{}") }
 
@@ -129,7 +130,7 @@ class WidgetToolsTest {
 
     @Test
     fun `a widget from another chat is not this turn's to change`() = runBlocking {
-        registry.remember(ChatTarget(-200L), SentWidget(7, null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
+        registry.remember(Destination(ChatRef(-200L)), SentWidget(7, null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
 
         val failure = toolFailure { tools().setWidgetState(messageId = 7, chatData = "{}") }
 
@@ -138,8 +139,8 @@ class WidgetToolsTest {
 
     @Test
     fun `only a shared widget can be posted again`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, null), BotOutput.Widget("<p>a</p>", "Static", WidgetRequests.NONE))
-        registry.remember(ChatTarget(-100L), SentWidget(8, "88"), BotOutput.Widget("<p>b</p>", "Shared", WidgetRequests.TALLY, shared = true))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, null), BotOutput.Widget("<p>a</p>", "Static", WidgetRequests.NONE))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(8, "88"), BotOutput.Widget("<p>b</p>", "Shared", WidgetRequests.TALLY, shared = true))
         val outbox = BotOutbox()
 
         assertContains(toolFailure { tools(outbox).sendWidgetAgain(messageId = 7) }, "not shared")
@@ -153,7 +154,7 @@ class WidgetToolsTest {
 
     @Test
     fun `the list names each widget with how its presses are handled`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(8, "88"), BotOutput.Widget("<p>b</p>", "Lunch poll", WidgetRequests.TALLY, shared = true))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(8, "88"), BotOutput.Widget("<p>b</p>", "Lunch poll", WidgetRequests.TALLY, shared = true))
 
         val list = tools().listWidgets()
 

@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.telegram.api
 import java.io.Serializable
 import org.telegram.telegrambots.meta.api.methods.send.SendSharedWidget
@@ -23,7 +24,7 @@ data class SentWidget(val messageId: Int, val widgetId: String?) : Serializable 
 
 internal suspend fun sendWidget(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     html: String,
     caption: String,
     width: Int,
@@ -37,8 +38,8 @@ internal suspend fun sendWidget(
     client.api {
         executeAsync(
             SendWidget.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .html(html)
                 .caption(caption)
                 .width(width.takeIf { it > 0 })
@@ -54,7 +55,7 @@ internal suspend fun sendWidget(
 
 internal suspend fun sendSharedWidget(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     widgetId: String,
     caption: String,
     chatData: String?,
@@ -63,8 +64,8 @@ internal suspend fun sendSharedWidget(
     client.api {
         executeAsync(
             SendSharedWidget.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .widgetId(widgetId)
                 .caption(caption)
                 .chatData(chatData)

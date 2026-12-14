@@ -1,12 +1,12 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramWidgetVotesTable
 import com.helltar.vusan.infra.tables.TelegramWidgetsTable
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.WidgetRequests
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.SentWidget
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -63,7 +63,7 @@ data class TallyOutcome(
  */
 class WidgetRegistry(private val retention: Duration = DEFAULT_RETENTION) {
 
-    suspend fun remember(target: ChatTarget, sent: SentWidget, output: BotOutput) {
+    suspend fun remember(target: Destination, sent: SentWidget, output: BotOutput) {
         val origin = (output as? BotOutput.SharedWidget)?.let { origin(it.widgetId) }
 
         val row =
@@ -85,9 +85,9 @@ class WidgetRegistry(private val retention: Duration = DEFAULT_RETENTION) {
 
         dbTransaction {
             TelegramWidgetsTable.insertIgnore {
-                it[chatId] = target.chatId
+                it[chatId] = target.chat.id
                 it[messageId] = sent.messageId
-                it[threadId] = target.messageThreadId
+                it[threadId] = target.threadId
                 it[widgetId] = sent.widgetId
                 it[requests] = row.requests.name
                 it[caption] = row.caption

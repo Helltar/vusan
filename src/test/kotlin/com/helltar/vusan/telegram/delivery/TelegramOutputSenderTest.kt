@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.telegram.FAKE_CLIENT_CALLS
 import com.helltar.vusan.telegram.answering
@@ -46,7 +48,7 @@ class TelegramOutputSenderTest {
                 historyRevision = 7L,
                 originMessageId = 5,
             ),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -71,7 +73,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Sticker("sticker-file-id", catalogId = 7L),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = "this caption has nowhere to go",
             formattingFileNotice = "notice",
@@ -88,7 +90,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(byteArrayOf(1, 2, 3), "chart.bmp"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -104,7 +106,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(translucentPng(), "image.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -126,7 +128,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(translucentPng(), "image.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -143,7 +145,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(byteArrayOf(1, 2, 3), "image.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -159,7 +161,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(byteArrayOf(1, 2, 3), "chart.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = "<b>broken",
             formattingFileNotice = "notice",
@@ -174,7 +176,7 @@ class TelegramOutputSenderTest {
 
         TelegramOutputSender.sendReplyText(
             client = client.proxy,
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             text = "<b>broken",
             replyParameters = null,
             formattingFileNotice = "notice",
@@ -189,7 +191,7 @@ class TelegramOutputSenderTest {
 
         TelegramOutputSender.sendReplyText(
             client = client.proxy,
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             text = "one<br>two<br/>three<br />four</br>five<BR/>six",
             replyParameters = null,
             formattingFileNotice = "notice",
@@ -206,7 +208,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(byteArrayOf(1, 2, 3), "chart.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = "first line<br/>second line",
             formattingFileNotice = "notice",
@@ -227,7 +229,7 @@ class TelegramOutputSenderTest {
                 filename = "video.mp4",
                 thumbnail = byteArrayOf(4, 5, 6),
             ),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -246,7 +248,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.VideoNote(bytes = byteArrayOf(1, 2, 3), durationSeconds = 7, size = 384),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -270,7 +272,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Animation(bytes = payload, filename = "clip.gif"),
-            target = ChatTarget(1L, messageThreadId = 7),
+            target = Destination(ChatRef(1L), threadId = 7),
             replyParameters = reply,
             caption = "<b>clip</b>",
             formattingFileNotice = "notice",
@@ -293,7 +295,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Animation(bytes = byteArrayOf(1, 2, 3), filename = "clip.gif"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -318,7 +320,7 @@ class TelegramOutputSenderTest {
             TelegramOutputSender.send(
                 client = client.proxy,
                 item = item,
-                target = ChatTarget(1L),
+                target = Destination(ChatRef(1L)),
                 replyParameters = null,
                 caption = null,
                 formattingFileNotice = "notice",
@@ -340,7 +342,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.Photo(byteArrayOf(1, 2, 3), "cat.png"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -356,7 +358,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.RichMessage("# Title\n\n- one\n- two"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -373,7 +375,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.RichMessage("# Title"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",
@@ -390,7 +392,7 @@ class TelegramOutputSenderTest {
         TelegramOutputSender.send(
             client = client.proxy,
             item = BotOutput.RichMessage("# Title"),
-            target = ChatTarget(1L),
+            target = Destination(ChatRef(1L)),
             replyParameters = null,
             caption = null,
             formattingFileNotice = "notice",

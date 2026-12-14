@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.common.rethrowIfCancellation
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
@@ -151,7 +152,7 @@ internal suspend fun sendWithHtmlFallback(send: suspend (parseMode: String?) -> 
 // caption arrives as a document, as in [TelegramOutputSender.sendReplyText].
 internal suspend fun sendWithCaptionHtmlFallback(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     caption: String?,
     replyParameters: ReplyParameters?,
     formattingFileNotice: String,
@@ -177,7 +178,7 @@ internal suspend fun sendWithCaptionHtmlFallback(
 
 internal suspend fun sendMediaWithDocumentFallback(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     replyParameters: ReplyParameters?,
     mediaLabel: String,
     bytes: ByteArray,
@@ -194,7 +195,7 @@ internal suspend fun sendMediaWithDocumentFallback(
             rethrowIfRateLimited(e)
             rethrowIfChatUnreachable(e)
             rethrowIfUnanswered(e)
-            log.warn(e) { "$mediaLabel failed for chat=${target.chatId}, retrying as document" }
+            log.warn(e) { "$mediaLabel failed for chat=${target.chat.id}, retrying as document" }
             sendDocumentWithCaptionFallback(client, target, bytes, filename, caption, replyParameters, formattingFileNotice)
         }
         .onFailure { e ->
@@ -203,13 +204,13 @@ internal suspend fun sendMediaWithDocumentFallback(
             rethrowIfRateLimited(e)
             rethrowIfChatUnreachable(e)
             rethrowIfUnanswered(e)
-            log.warn(e) { "$mediaLabel document fallback failed for chat=${target.chatId}, falling back to text" }
+            log.warn(e) { "$mediaLabel document fallback failed for chat=${target.chat.id}, falling back to text" }
             onTextFallback()
         }
 }
 
 internal suspend fun sendOrFallback(
-    target: ChatTarget,
+    target: Destination,
     replyParameters: ReplyParameters?,
     failureMessage: String,
     send: suspend () -> Unit,
@@ -221,14 +222,14 @@ internal suspend fun sendOrFallback(
         rethrowIfRateLimited(e)
         rethrowIfChatUnreachable(e)
         rethrowIfUnanswered(e)
-        log.warn(e) { "$failureMessage chat=${target.chatId}" }
+        log.warn(e) { "$failureMessage chat=${target.chat.id}" }
         onFallback()
     }
 }
 
 internal suspend fun sendDocumentWithCaptionFallback(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     bytes: ByteArray,
     filename: String,
     caption: String?,
@@ -242,7 +243,7 @@ internal suspend fun sendDocumentWithCaptionFallback(
 
 internal suspend fun sendTextAsDocument(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     text: String,
     notice: String,
     replyParameters: ReplyParameters?,
@@ -262,14 +263,14 @@ internal suspend fun sendTextAsDocument(
         rethrowIfRateLimited(e)
         rethrowIfChatUnreachable(e)
         rethrowIfUnanswered(e)
-        log.warn(e) { "Document fallback failed for chat=${target.chatId}, sending plain text" }
+        log.warn(e) { "Document fallback failed for chat=${target.chat.id}, sending plain text" }
         sendTextMessage(client, target, text, parseMode = null, replyParameters = replyParameters)
     }.getOrThrow()
 }
 
 internal suspend fun sendMarkdownDocument(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     markdown: String,
     replyParameters: ReplyParameters?,
 ) {
@@ -288,7 +289,7 @@ internal suspend fun sendMarkdownDocument(
         rethrowIfRateLimited(e)
         rethrowIfChatUnreachable(e)
         rethrowIfUnanswered(e)
-        log.warn(e) { "Markdown document fallback failed for chat=${target.chatId}, sending plain text" }
+        log.warn(e) { "Markdown document fallback failed for chat=${target.chat.id}, sending plain text" }
         sendTextMessage(client, target, markdown, parseMode = null, replyParameters = replyParameters)
     }.getOrThrow()
 }

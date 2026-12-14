@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
@@ -7,7 +9,6 @@ import com.helltar.vusan.request.testScope
 import com.helltar.vusan.tasks.NewScheduledTask
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.TasksRepository
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.replyParameters
 import java.lang.reflect.Proxy
 import java.nio.file.Files
@@ -85,7 +86,7 @@ class OwnViewHandlerTest {
 
     @Test
     fun `the button is posted in the open and carries no owner`() = runBlocking {
-        handler().sendPrompt(OwnView.TASKS, ChatTarget(-200L), replyParameters(55), english)
+        handler().sendPrompt(OwnView.TASKS, Destination(ChatRef(-200L)), replyParameters(55), english)
 
         val prompt = assertIs<SendMessage>(requests.single())
         assertEquals("-200", prompt.chatId)

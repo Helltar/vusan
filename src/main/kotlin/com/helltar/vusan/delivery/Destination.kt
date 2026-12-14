@@ -7,6 +7,9 @@ import com.helltar.vusan.request.UserRef
  * Where an answer belongs: a chat and, in a forum, its topic. The message an answer hangs under is a third
  * thing, on [Attribution]: a turn nothing sent, such as a scheduled task, has a place to write but no anchor,
  * and never invents one. The topic is not the conversation; the chat is.
+ *
+ * Chat and topic travel together because naming only the chat lands a message in a forum's General. [threadId]
+ * is a forum topic only, never the reply-thread id telegram also sets in ordinary supergroups.
  */
 data class Destination(
     val chat: ChatRef,

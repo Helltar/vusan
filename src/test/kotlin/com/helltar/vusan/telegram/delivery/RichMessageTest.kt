@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +24,7 @@ class RichMessageTest {
 
     @Test
     fun `serializes to the sendRichMessage wire format`() {
-        val method = richMessageRequest(ChatTarget(42), "# Title\n\n- one", ReplyParameters.builder().messageId(7).build())
+        val method = richMessageRequest(Destination(ChatRef(42)), "# Title\n\n- one", ReplyParameters.builder().messageId(7).build())
 
         val json = mapper.readTree(mapper.writeValueAsString(method))
 
@@ -36,7 +38,7 @@ class RichMessageTest {
     // not null.
     @Test
     fun `sends only the markdown field and omits absent optionals`() {
-        val json = mapper.readTree(mapper.writeValueAsString(richMessageRequest(ChatTarget(42), "hi", null)))
+        val json = mapper.readTree(mapper.writeValueAsString(richMessageRequest(Destination(ChatRef(42)), "hi", null)))
 
         assertEquals(setOf("markdown"), json["rich_message"].propertyNames().toSet())
         assertFalse(json.has("reply_parameters"))
@@ -52,7 +54,7 @@ class RichMessageTest {
             """.trimIndent()
 
         // `send` reads the answer as a SendMessageResult, the way the okhttp client parses it.
-        val request = richMessageRequest(ChatTarget(42), "hello", null)
+        val request = richMessageRequest(Destination(ChatRef(42)), "hello", null)
         val message = assertNotNull(SendMessageResult.deserializeResponse(response, request).message)
 
         val paragraph = message.richMessage.blocks.single() as RichBlockParagraph

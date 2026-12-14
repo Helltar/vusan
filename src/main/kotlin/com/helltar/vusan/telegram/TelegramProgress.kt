@@ -1,12 +1,12 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.RequestContext
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.chatActionFor
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -95,7 +95,7 @@ internal suspend fun <T> TelegramClient.withLiveProgress(
                     while (currentCoroutineContext().isActive) {
                         runCatching {
                             indicateChatAction(
-                                request.context.chatTarget,
+                                request.context.destination,
                                 chatActionFor(current),
                             )
                         }
@@ -136,8 +136,8 @@ internal suspend fun <T> TelegramClient.withLiveProgress(
     }
 
 // the live status and typing indicator go to the turn's own chat and topic.
-private val RequestContext.chatTarget: ChatTarget
-    get() = ChatTarget(chatRef.id, chat.threadId)
+private val RequestContext.destination: Destination
+    get() = Destination(chatRef, chat.threadId)
 
 private fun TelegramClient.statusFor(
     request: AgentRequest,
@@ -148,7 +148,7 @@ private fun TelegramClient.statusFor(
 ): TurnStatus =
     TurnStatus(
         client = this,
-        target = request.context.chatTarget,
+        target = request.context.destination,
         ownerId = request.context.user.id,
         replyToMessageId = request.context.messageId,
         messages = Messages.of(request.context.language),
@@ -160,12 +160,12 @@ private fun TelegramClient.statusFor(
         quotes = !request.context.chat.isPrivate,
     )
 
-private suspend fun TelegramClient.indicateChatAction(target: ChatTarget, action: ActionType) {
+private suspend fun TelegramClient.indicateChatAction(target: Destination, action: ActionType) {
     api {
         executeAsync(
             SendChatAction.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .action(action.toString())
                 .build(),
         )

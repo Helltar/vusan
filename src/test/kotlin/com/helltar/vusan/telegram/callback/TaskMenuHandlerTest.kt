@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
@@ -8,7 +10,6 @@ import com.helltar.vusan.request.testUser
 import com.helltar.vusan.tasks.NewScheduledTask
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.TasksRepository
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.EditableMessage
 import com.helltar.vusan.telegram.delivery.replyParameters
 import java.lang.reflect.Proxy
@@ -75,7 +76,7 @@ class TaskMenuHandlerTest {
         createTask(userId = 200L, chatId = -200L, title = "other user's report")
 
         handler.sendMenu(
-            target = ChatTarget(-200L),
+            target = Destination(ChatRef(-200L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = false,
@@ -109,7 +110,7 @@ class TaskMenuHandlerTest {
         val groupId = createTask(userId = 100L, chatId = -200L, title = "news digest")
 
         handler.sendMenu(
-            target = ChatTarget(-200L),
+            target = Destination(ChatRef(-200L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = false,
@@ -129,7 +130,7 @@ class TaskMenuHandlerTest {
         val groupId = createTask(userId = 100L, chatId = -200L, title = "news digest")
 
         handler.sendMenu(
-            target = ChatTarget(100L),
+            target = Destination(ChatRef(100L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = true,
@@ -145,7 +146,7 @@ class TaskMenuHandlerTest {
     @Test
     fun `empty menus show task count and limit without a fraction`() = runBlocking {
         handler.sendMenu(
-            target = ChatTarget(100L),
+            target = Destination(ChatRef(100L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = true,
@@ -161,7 +162,7 @@ class TaskMenuHandlerTest {
         client.requests.clear()
 
         handler.sendMenu(
-            target = ChatTarget(-200L),
+            target = Destination(ChatRef(-200L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = false,
@@ -191,7 +192,7 @@ class TaskMenuHandlerTest {
         }
 
         roomyHandler.sendMenu(
-            target = ChatTarget(100L),
+            target = Destination(ChatRef(100L)),
             userId = 100L,
             replyParameters = replyParameters(55),
             chatIsPrivate = true,

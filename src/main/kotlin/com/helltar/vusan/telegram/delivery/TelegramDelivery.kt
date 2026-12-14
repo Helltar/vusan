@@ -48,8 +48,8 @@ internal fun ephemeralReplyParameters(ephemeralMessageId: Int): ReplyParameters 
 
 // where an answer belongs. an anchored reply finds its topic, but anything unanchored (a notice, a scheduled
 // fire, an item after the anchor is gone) needs the topic named or lands in the forum's General.
-internal val Message.chatTarget: ChatTarget
-    get() = ChatTarget(chatId, forumTopicIdOrNull)
+internal val Message.destination: Destination
+    get() = Destination(ChatRef(chatId), forumTopicIdOrNull)
 
 // the chat action shown just before an item is delivered ("sending photo", "recording audio"). reactions get
 // none.
@@ -112,9 +112,6 @@ internal fun chatActionFor(activity: ToolActivity?): ActionType = when (activity
     else -> ActionType.TYPING
 }
 
-private val Destination.chatTarget: ChatTarget
-    get() = ChatTarget(chat.id, threadId)
-
 // a public @username where there is one, otherwise a link to the account behind the display name. HTML
 // because notices are parsed as HTML, and the name is escaped as user text.
 private val Attribution.mention: String
@@ -145,12 +142,12 @@ class TelegramDelivery(
     private val widgets: WidgetRegistry? = null,
 ) : OutputDelivery {
 
-    private data class DeliveryTarget(val chat: ChatTarget, val replyToMessageId: Int? = null) {
+    private data class DeliveryTarget(val chat: Destination, val replyToMessageId: Int? = null) {
 
         val chatId: Long
-            get() = chat.chatId
+            get() = chat.chat.id
 
-        constructor(chatId: Long) : this(ChatTarget(chatId))
+        constructor(chatId: Long) : this(Destination(ChatRef(chatId)))
 
         fun withoutReply(): DeliveryTarget =
             if (replyToMessageId == null)
@@ -180,15 +177,15 @@ class TelegramDelivery(
     suspend fun send(message: Message, result: AgentResult) {
         dispatch(
             result = result,
-            originTarget = DeliveryTarget(message.chatTarget, replyToMessageId = message.messageId),
-            currentChatTarget = DeliveryTarget(message.chatTarget),
+            originTarget = DeliveryTarget(message.destination, replyToMessageId = message.messageId),
+            currentChatTarget = DeliveryTarget(message.destination),
             senderPrivateChatId = message.senderIdOrNull(),
             messages = Messages.of(message.language),
         )
     }
 
     override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome {
-        val target = delivery.destination.chatTarget
+        val target = delivery.destination
         val messages = Messages.of(delivery.language)
         val recipient = delivery.recipient.id
         val plainTarget = DeliveryTarget(target)
@@ -220,7 +217,7 @@ class TelegramDelivery(
         outputs: List<BotOutput>,
         anchorMessageId: Int?,
     ): DeliveryOutcome {
-        val plainTarget = DeliveryTarget(destination.chatTarget)
+        val plainTarget = DeliveryTarget(destination)
 
         return dispatch(
             result = AgentResult(outputs.map { OutboxItem(it, toPrivate = false) }, comment = null),
@@ -261,7 +258,7 @@ class TelegramDelivery(
         messages: Messages,
     ) {
         val originTarget =
-            DeliveryTarget(message.chatTarget, replyToMessageId = originMessageId ?: message.messageId)
+            DeliveryTarget(message.destination, replyToMessageId = originMessageId ?: message.messageId)
 
         dispatch(
             result = result,
@@ -278,7 +275,7 @@ class TelegramDelivery(
      */
     suspend fun sendWidgetAnswer(
         result: AgentResult,
-        target: ChatTarget,
+        target: Destination,
         widgetMessageId: Int,
         userId: Long,
         messages: Messages,
@@ -295,8 +292,8 @@ class TelegramDelivery(
     }
 
     /** A canned line under a widget, for a turn a press started that failed or was stopped. */
-    suspend fun sendWidgetNotice(target: ChatTarget, widgetMessageId: Int, text: String) {
-        withFloodWaitRetry(target.chatId) {
+    suspend fun sendWidgetNotice(target: Destination, widgetMessageId: Int, text: String) {
+        withFloodWaitRetry(target.chat.id) {
             TelegramOutputSender.sendText(client, target, text, replyParameters(widgetMessageId))
         }
     }
@@ -314,7 +311,7 @@ class TelegramDelivery(
         withFloodWaitRetry(message.chatId) {
             TelegramOutputSender.sendText(
                 client = client,
-                target = message.chatTarget,
+                target = message.destination,
                 text = text,
                 replyParameters = replyParameters(anchor),
             )
@@ -333,7 +330,7 @@ class TelegramDelivery(
             sendEphemeralWithAnchorFallback(message.ephemeralMessageId?.let(::ephemeralReplyParameters)) { anchor ->
                 sendTextMessage(
                     client = client,
-                    target = message.chatTarget,
+                    target = message.destination,
                     text = text,
                     parseMode = ParseMode.HTML,
                     replyParameters = anchor,
@@ -349,17 +346,17 @@ class TelegramDelivery(
      * about the next send.
      */
     override suspend fun notify(destination: Destination, text: String): DeliveryOutcome {
-        val target = destination.chatTarget
+        val target = destination
 
         return runCatching {
-            withFloodWaitRetry(target.chatId) {
+            withFloodWaitRetry(target.chat.id) {
                 TelegramOutputSender.sendText(client, target, text, replyParameters = null)
             }
 
             DeliveryOutcome.Handled
         }.getOrElse { error ->
             error.rethrowIfCancellation()
-            log.warn(error) { "failed to send notice to chat=${target.chatId}" }
+            log.warn(error) { "failed to send notice to chat=${target.chat.id}" }
 
             if (error.isChatUnreachable()) DeliveryOutcome.Unreachable else DeliveryOutcome.Handled
         }
@@ -371,7 +368,7 @@ class TelegramDelivery(
 
         return runCatching {
             withFloodWaitRetry(chatId) {
-                TelegramOutputSender.sendText(client, ChatTarget(chatId), text, replyParameters = null)
+                TelegramOutputSender.sendText(client, Destination(ChatRef(chatId)), text, replyParameters = null)
             }
 
             DeliveryOutcome.Handled
@@ -631,14 +628,14 @@ class TelegramDelivery(
     }
 
     // best-effort: the indicator is cosmetic and must never abort the delivery.
-    private suspend fun indicateAction(target: ChatTarget, action: ActionType?) {
+    private suspend fun indicateAction(target: Destination, action: ActionType?) {
         action ?: return
         runCatching {
             client.api {
                 executeAsync(
                     SendChatAction.builder()
-                        .chatId(target.chatId)
-                        .messageThreadId(target.messageThreadId)
+                        .chatId(target.chat.id)
+                        .messageThreadId(target.threadId)
                         .action(action.toString())
                         .build(),
                 )
@@ -690,11 +687,11 @@ class TelegramDelivery(
 
     // a press is matched against this row; without it the widget still shows, its presses answered with
     // nothing, so a failure here must not fail a send telegram already made.
-    private suspend fun rememberWidget(registry: WidgetRegistry, target: ChatTarget, sent: SentWidget, item: BotOutput) {
+    private suspend fun rememberWidget(registry: WidgetRegistry, target: Destination, sent: SentWidget, item: BotOutput) {
         runCatching { registry.remember(target, sent, item) }
             .onFailure {
                 it.rethrowIfCancellation()
-                log.warn(it) { "failed to remember widget msg=[${sent.messageId}] in chat=[${target.chatId}]; presses in it go unanswered" }
+                log.warn(it) { "failed to remember widget msg=[${sent.messageId}] in chat=[${target.chat.id}]; presses in it go unanswered" }
             }
     }
 

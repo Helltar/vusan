@@ -1,8 +1,8 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.sendCallbackReply
 import com.helltar.vusan.telegram.delivery.sendTextMessage
@@ -40,7 +40,7 @@ internal class OwnViewHandler(
     fun handles(callbackData: String?): Boolean = OwnView.entries.any { it.callbackData == callbackData }
 
     /** Posts in the open the button that shows [view] to whoever presses it. */
-    suspend fun sendPrompt(view: OwnView, target: ChatTarget, replyParameters: ReplyParameters?, messages: Messages) {
+    suspend fun sendPrompt(view: OwnView, target: Destination, replyParameters: ReplyParameters?, messages: Messages) {
         val label =
             when (view) {
                 OwnView.TASKS -> messages.ownTasksButton

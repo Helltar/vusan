@@ -10,7 +10,7 @@ import com.helltar.vusan.telegram.callback.OwnView
 import com.helltar.vusan.telegram.callback.OwnViewHandler
 import com.helltar.vusan.telegram.callback.TaskMenuHandler
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
-import com.helltar.vusan.telegram.delivery.chatTarget
+import com.helltar.vusan.telegram.delivery.destination
 import com.helltar.vusan.telegram.delivery.ephemeralReplyParameters
 import com.helltar.vusan.telegram.delivery.replyParameters
 import com.helltar.vusan.telegram.delivery.sendEphemeralWithAnchorFallback
@@ -106,7 +106,7 @@ internal class TelegramCommands(
             if (forSenderOnly) {
                 sendEphemeralWithAnchorFallback(message.ephemeralMessageId?.let(::ephemeralReplyParameters)) { anchor ->
                     taskMenu.sendMenu(
-                        target = message.chatTarget,
+                        target = message.destination,
                         userId = userId,
                         replyParameters = anchor,
                         chatIsPrivate = false,
@@ -116,7 +116,7 @@ internal class TelegramCommands(
                 }
             } else {
                 taskMenu.sendMenu(
-                    target = message.chatTarget,
+                    target = message.destination,
                     userId = userId,
                     replyParameters = replyParameters(message.messageId),
                     chatIsPrivate = message.isPrivateChat,
@@ -128,7 +128,7 @@ internal class TelegramCommands(
             if (!forSenderOnly || message.isEphemeral) throw error
             log.info { "no ephemeral task menu in chat=${message.chatId} for user=$userId, posting its button: ${error.message}" }
 
-            ownViews.sendPrompt(OwnView.TASKS, message.chatTarget, replyParameters(message.messageId), messages)
+            ownViews.sendPrompt(OwnView.TASKS, message.destination, replyParameters(message.messageId), messages)
         }.onFailure { error ->
             error.rethrowIfCancellation()
 
@@ -213,7 +213,7 @@ internal class TelegramCommands(
                 if (message.isEphemeral) throw error
 
                 log.info { "no ephemeral /sandbox answer in chat=${message.chatId} for user=${sender.id}, posting its button: ${error.message}" }
-                ownViews.sendPrompt(OwnView.SANDBOX, message.chatTarget, replyParameters(message.messageId), messages)
+                ownViews.sendPrompt(OwnView.SANDBOX, message.destination, replyParameters(message.messageId), messages)
             }
             .onFailure { error ->
                 error.rethrowIfCancellation()

@@ -1,9 +1,10 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.WidgetRequests
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.SentWidget
 import java.nio.file.Files
 import java.nio.file.Path
@@ -24,7 +25,7 @@ class WidgetRegistryTest {
     private lateinit var tempDir: Path
     private lateinit var registry: WidgetRegistry
 
-    private val group = ChatTarget(chatId = -100L, messageThreadId = 3)
+    private val group = Destination(ChatRef(-100L), threadId = 3)
 
     private val poll =
         BotOutput.Widget(
@@ -107,7 +108,7 @@ class WidgetRegistryTest {
     @Test
     fun `a shared widget posted again counts into one tally, kept on the first message`() = runBlocking {
         registry.remember(group, SentWidget(7, widgetId = "88"), BotOutput.Widget("<p>poll</p>", "Lunch poll", WidgetRequests.TALLY, shared = true))
-        registry.remember(ChatTarget(-200L), SentWidget(9, widgetId = "88"), BotOutput.SharedWidget("88", "Lunch poll again"))
+        registry.remember(Destination(ChatRef(-200L)), SentWidget(9, widgetId = "88"), BotOutput.SharedWidget("88", "Lunch poll again"))
 
         val repost = assertNotNull(registry.find(-200L, 9))
         assertEquals(WidgetRequests.TALLY, repost.requests)
@@ -136,7 +137,7 @@ class WidgetRegistryTest {
     @Test
     fun `the chat's widgets are listed newest first, a topic's only its own`() = runBlocking {
         registry.remember(group, SentWidget(7, widgetId = null), poll)
-        registry.remember(ChatTarget(-100L, messageThreadId = 5), SentWidget(8, widgetId = null), poll)
+        registry.remember(Destination(ChatRef(-100L), threadId = 5), SentWidget(8, widgetId = null), poll)
         registry.remember(group, SentWidget(9, widgetId = null), poll)
 
         assertEquals(listOf(9, 7), registry.recent(-100L, threadId = 3, limit = 10).map { it.messageId })

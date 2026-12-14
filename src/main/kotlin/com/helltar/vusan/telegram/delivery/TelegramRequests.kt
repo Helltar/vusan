@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.send
 
@@ -28,17 +29,9 @@ import org.telegram.telegrambots.meta.generics.TelegramClient
 // the raw Bot API calls shared by TelegramOutputSender's send policy and TelegramSendFallbacks' rejection
 // handling. nothing here decides what to try or what to do on failure.
 
-/**
- * Where a message goes: the chat, and the forum topic in it when it has topics. They travel together because
- * naming only the chat lands the message in General instead of its conversation. [messageThreadId] is a topic
- * id only, never the reply-thread id telegram also sets in ordinary supergroups; see
- * `Message.forumTopicIdOrNull`.
- */
-data class ChatTarget(val chatId: Long, val messageThreadId: Int? = null)
-
 internal suspend fun sendTextMessage(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     text: String,
     parseMode: String?,
     replyParameters: ReplyParameters?,
@@ -49,8 +42,8 @@ internal suspend fun sendTextMessage(
     client.api {
         executeAsync(
             SendMessage.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .text(text)
                 .parseMode(parseMode)
                 .replyParameters(replyParameters)
@@ -124,7 +117,7 @@ internal suspend fun editTextMessage(
 // and its removal, and its entities say whether the custom emoji in it went through.
 internal suspend fun sendStatusMessage(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     text: String,
     parseMode: String?,
     replyParameters: ReplyParameters?,
@@ -133,8 +126,8 @@ internal suspend fun sendStatusMessage(
     client.api {
         executeAsync(
             SendMessage.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .text(text)
                 .parseMode(parseMode)
                 .replyParameters(replyParameters)
@@ -211,7 +204,7 @@ internal suspend fun answerCallbackQuery(
 
 internal suspend fun sendDocumentFile(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     bytes: ByteArray,
     filename: String,
     caption: String?,
@@ -220,8 +213,8 @@ internal suspend fun sendDocumentFile(
 ) {
     client.send(
         SendDocument.builder()
-            .chatId(target.chatId)
-            .messageThreadId(target.messageThreadId)
+            .chatId(target.chat.id)
+            .messageThreadId(target.threadId)
             .document(bytes.asInputFile(filename))
             .caption(caption)
             .parseMode(parseMode)
@@ -232,7 +225,7 @@ internal suspend fun sendDocumentFile(
 
 internal suspend fun sendAnimationFile(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     animation: InputFile,
     caption: String?,
     parseMode: String?,
@@ -241,8 +234,8 @@ internal suspend fun sendAnimationFile(
 ) {
     client.send(
         SendAnimation.builder()
-            .chatId(target.chatId)
-            .messageThreadId(target.messageThreadId)
+            .chatId(target.chat.id)
+            .messageThreadId(target.threadId)
             .animation(animation)
             .hasSpoiler(spoiler)
             .caption(caption)
@@ -255,14 +248,14 @@ internal suspend fun sendAnimationFile(
 // stickers are always resent by file_id, and the Bot API takes no caption on one.
 internal suspend fun sendStickerFile(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     fileId: String,
     replyParameters: ReplyParameters?,
 ) {
     client.send(
         SendSticker.builder()
-            .chatId(target.chatId)
-            .messageThreadId(target.messageThreadId)
+            .chatId(target.chat.id)
+            .messageThreadId(target.threadId)
             .sticker(InputFile(fileId))
             .replyParameters(replyParameters)
             .build(),
@@ -271,15 +264,15 @@ internal suspend fun sendStickerFile(
 
 internal suspend fun sendMediaGroup(
     client: TelegramClient,
-    target: ChatTarget,
+    target: Destination,
     media: List<InputMedia>,
     replyParameters: ReplyParameters?,
 ) {
     client.api {
         executeAsync(
             SendMediaGroup.builder()
-                .chatId(target.chatId)
-                .messageThreadId(target.messageThreadId)
+                .chatId(target.chat.id)
+                .messageThreadId(target.threadId)
                 .medias(media)
                 .replyParameters(replyParameters)
                 .build(),
@@ -288,13 +281,13 @@ internal suspend fun sendMediaGroup(
 }
 
 internal fun richMessageRequest(
-    target: ChatTarget,
+    target: Destination,
     markdown: String,
     replyParameters: ReplyParameters?,
 ): SendRichMessage =
     SendRichMessage.builder()
-        .chatId(target.chatId)
-        .messageThreadId(target.messageThreadId)
+        .chatId(target.chat.id)
+        .messageThreadId(target.threadId)
         .richMessage(InputRichMessage.builder().markdown(markdown).build())
         .replyParameters(replyParameters)
         .build()

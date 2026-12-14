@@ -8,7 +8,6 @@ import com.helltar.vusan.llm.FakeLlmClient
 import com.helltar.vusan.llm.RequestOptions
 import com.helltar.vusan.llm.TEST_MODEL
 import com.helltar.vusan.outbox.BotOutbox
-import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.requestContext
 import com.helltar.vusan.request.testChat
 import com.helltar.vusan.tools.toolFailure

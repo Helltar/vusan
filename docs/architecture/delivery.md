@@ -125,7 +125,7 @@ Before it: [running a turn](turn.md).
       A refusal of one output kind ("not enough rights to send photos", or `VOICE_MESSAGES_FORBIDDEN` from a recipient
       who takes voice and video messages only from contacts) is deliberately *not* this, and keeps its normal fallback —
       which is why `isForbidden` matches only a leading `Forbidden:` and not the word wherever it appears.
-    - **Forum topics** — every send names the topic it belongs to (`ChatTarget`, carried through the sender and the
+    - **Forum topics** — every send names the topic it belongs to (`Destination`, carried through the sender and the
       raw builders). A reply anchored to a message would land in the right topic on its own, but nothing else would: a
       scheduled fire, a notice, an item sent after the anchor turned out to be gone, and the live status bubble all
       address the chat directly. The id comes from `Message.forumTopicIdOrNull`, which is `message_thread_id` *only*

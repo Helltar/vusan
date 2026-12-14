@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.outbox.AgentResult
 import com.helltar.vusan.agent.AgentRunner
@@ -19,7 +21,6 @@ import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.callback.InlineChoiceHandler
 import com.helltar.vusan.telegram.callback.InlineChoiceSelection
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.TelegramDelivery
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.inbound.canLoadChatDescription
@@ -194,7 +195,7 @@ internal class AgentTurns(
      */
     suspend fun dispatchWidgetRequest(chat: Chat, user: User, widget: WidgetRecord, data: String) {
         val input = widgetRequestInput(widget.messageId, widget.caption, data, widget.chatData, widget.publicData)
-        val target = ChatTarget(chat.id, widget.threadId)
+        val target = Destination(ChatRef(chat.id), widget.threadId)
         val language = Language.fromCode(user.languageCode)
         val profile = if (chat.isUserChat) ChatProfile.NONE else chatProfiles.of(chat.id)
 

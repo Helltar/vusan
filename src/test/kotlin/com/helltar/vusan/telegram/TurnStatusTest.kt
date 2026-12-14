@@ -1,10 +1,11 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import java.lang.reflect.Proxy
 import java.util.concurrent.CompletableFuture
 import kotlin.test.Test
@@ -237,7 +238,7 @@ class TurnStatusTest {
     ) =
         TurnStatus(
             client = client,
-            target = ChatTarget(-7),
+            target = Destination(ChatRef(-7)),
             ownerId = 2,
             replyToMessageId = 77,
             messages = Messages.of(Language.ENGLISH),

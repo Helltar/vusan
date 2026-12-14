@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.telegram.InterfaceIcons.Icon
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.tools.ToolActivity
@@ -8,7 +9,6 @@ import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.telegram.callback.turnStopCallbackData
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.TelegramOutputSender
 import com.helltar.vusan.telegram.delivery.deleteChatMessage
 import com.helltar.vusan.telegram.delivery.editTextMessage
@@ -68,7 +68,7 @@ internal fun statusMessageText(
  */
 internal class TurnStatus(
     private val client: TelegramClient,
-    private val target: ChatTarget,
+    private val target: Destination,
     private val ownerId: Long,
     replyToMessageId: Int?,
     private val messages: Messages,
@@ -117,11 +117,11 @@ internal class TurnStatus(
         edits.withLock {
             val id = anchor ?: return
 
-            runCatching { setMessageReaction(client, target.chatId, id.toInt(), RECEIPT_REACTION) }
+            runCatching { setMessageReaction(client, target.chat.id, id.toInt(), RECEIPT_REACTION) }
                 .onSuccess { acknowledged = true }
                 .onFailure { error ->
                     error.rethrowIfCancellation()
-                    log.info { "the message could not be marked as received in chat=${target.chatId}: ${error.message}" }
+                    log.info { "the message could not be marked as received in chat=${target.chat.id}: ${error.message}" }
                 }
         }
     }
@@ -178,7 +178,7 @@ internal class TurnStatus(
                     }
                     .onFailure { error ->
                         error.rethrowIfCancellation()
-                        log.warn { "an interim message was rejected in chat=${target.chatId}: ${error.message}" }
+                        log.warn { "an interim message was rejected in chat=${target.chat.id}: ${error.message}" }
                     }
                     .isSuccess
 
@@ -198,9 +198,9 @@ internal class TurnStatus(
                 runCatching {
                     withContext(NonCancellable) {
                         if (record == null)
-                            deleteChatMessage(client, target.chatId, id)
+                            deleteChatMessage(client, target.chat.id, id)
                         else
-                            editTextMessage(client, target.chatId, id, record, replyMarkup = null, parseMode = parseMode)
+                            editTextMessage(client, target.chat.id, id, record, replyMarkup = null, parseMode = parseMode)
                     }
                 }.onFailure { error -> error.rethrowIfCancellation() }
 
@@ -217,7 +217,7 @@ internal class TurnStatus(
                 acknowledged = false
 
                 anchor?.let { id ->
-                    runCatching { setMessageReaction(client, target.chatId, id.toInt(), emoji = null) }
+                    runCatching { setMessageReaction(client, target.chat.id, id.toInt(), emoji = null) }
                         .onFailure { error -> error.rethrowIfCancellation() }
                 }
             }
@@ -230,16 +230,16 @@ internal class TurnStatus(
 
             runCatching {
                 if (record == null)
-                    deleteChatMessage(client, target.chatId, id)
+                    deleteChatMessage(client, target.chat.id, id)
                 else
-                    editTextMessage(client, target.chatId, id, record, replyMarkup = null, parseMode = parseMode)
+                    editTextMessage(client, target.chat.id, id, record, replyMarkup = null, parseMode = parseMode)
             }.onFailure { error ->
                 error.rethrowIfCancellation()
 
                 // a plan with no running line under it is already this text.
                 if (error.isMessageNotModified()) return
 
-                log.warn { "live status could not be closed in chat=${target.chatId}: ${error.message}" }
+                log.warn { "live status could not be closed in chat=${target.chat.id}: ${error.message}" }
             }
         }
     }
@@ -285,7 +285,7 @@ internal class TurnStatus(
                     return true
                 }
 
-                log.warn { "live status rejected in chat=${target.chatId}: ${error.message}" }
+                log.warn { "live status rejected in chat=${target.chat.id}: ${error.message}" }
 
                 // a deleted message is not coming back and every write would fail; anything else may be
                 // transient, so the next change retries.
@@ -347,7 +347,7 @@ internal class TurnStatus(
                 } else {
                     editTextMessage(
                         client = client,
-                        chatId = target.chatId,
+                        chatId = target.chat.id,
                         messageId = id,
                         text = text,
                         replyMarkup = stopKeyboard(),

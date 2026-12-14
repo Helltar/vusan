@@ -1,12 +1,12 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.grouplog.ChatErasure
 import com.helltar.vusan.grouplog.RecordedChat
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.telegram.api
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.answerCallbackQuery
 import com.helltar.vusan.telegram.delivery.editTextMessage
 import com.helltar.vusan.telegram.delivery.sendTextMessage
@@ -39,7 +39,7 @@ internal class ForgetMenuHandler(
         val chats = recordedChats()
 
         if (chats.isEmpty()) {
-            sendTextMessage(client, ChatTarget(chatId), messages.forgetMenuEmpty, parseMode = null, replyParameters = null)
+            sendTextMessage(client, Destination(ChatRef(chatId)), messages.forgetMenuEmpty, parseMode = null, replyParameters = null)
             return
         }
 
@@ -50,7 +50,7 @@ internal class ForgetMenuHandler(
                 button("${titleOf(id)} · ${recorded.messages}", "$PREFIX$PICK$id")
             }.plusElement(button(messages.forgetCancelButton, "$PREFIX$CANCEL")) // a row is a list itself, which `+` would splice in
 
-        sendTextMessage(client, ChatTarget(chatId), messages.forgetMenuTitle, parseMode = null, replyParameters = null, keyboard(rows))
+        sendTextMessage(client, Destination(ChatRef(chatId)), messages.forgetMenuTitle, parseMode = null, replyParameters = null, keyboard(rows))
     }
 
     suspend fun handleCallback(callbackQueryId: String, callbackData: String, chatId: Long, messageId: Int, messages: Messages) {

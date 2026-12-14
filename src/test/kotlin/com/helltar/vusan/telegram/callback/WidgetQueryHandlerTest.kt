@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.WidgetRequests
@@ -7,7 +9,6 @@ import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.RecordedCall
 import com.helltar.vusan.telegram.WidgetRegistry
-import com.helltar.vusan.telegram.delivery.ChatTarget
 import com.helltar.vusan.telegram.delivery.SentWidget
 import com.helltar.vusan.telegram.recordingTelegramClient
 import com.helltar.vusan.telegram.tallyPublicData
@@ -60,7 +61,7 @@ class WidgetQueryHandlerTest {
     @Test
     fun `a press in a counting widget is answered with the counts and published`() = runBlocking {
         registry.remember(
-            ChatTarget(-100L),
+            Destination(ChatRef(-100L)),
             SentWidget(7, widgetId = null),
             BotOutput.Widget("<p>poll</p>", "Lunch poll", WidgetRequests.TALLY, publicData = tallyPublicData(0, emptyList())),
         )
@@ -74,7 +75,7 @@ class WidgetQueryHandlerTest {
 
     @Test
     fun `a shared widget's counts go to every copy at once`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, widgetId = "88"), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY, shared = true))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, widgetId = "88"), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY, shared = true))
 
         handler().handle(WidgetPress("q1", ann, "in", fromWallet = false, chat = null, messageId = null, widgetId = "88"))
 
@@ -84,7 +85,7 @@ class WidgetQueryHandlerTest {
 
     @Test
     fun `a press in an agent widget is answered at once and becomes the presser's turn`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, widgetId = null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, widgetId = null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
 
         handler().handle(WidgetPress("q1", ann, "move:e4", fromWallet = false, chat = group, messageId = 7))
 
@@ -95,7 +96,7 @@ class WidgetQueryHandlerTest {
 
     @Test
     fun `a forwarded copy of an agent widget starts no turn`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, widgetId = "88"), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT, shared = true))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, widgetId = "88"), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT, shared = true))
 
         handler().handle(WidgetPress("q1", ann, "move:e4", fromWallet = false, chat = null, messageId = null, widgetId = "88"))
 
@@ -105,7 +106,7 @@ class WidgetQueryHandlerTest {
 
     @Test
     fun `someone the bot does not answer starts no turn`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, widgetId = null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, widgetId = null), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT))
 
         handler(AccessPolicy()).handle(WidgetPress("q1", ann, "move:e4", fromWallet = false, chat = group, messageId = 7))
 
@@ -145,7 +146,7 @@ class WidgetQueryHandlerTest {
 
     @Test
     fun `a wallet's signature is not a vote`() = runBlocking {
-        registry.remember(ChatTarget(-100L), SentWidget(7, widgetId = null), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY))
+        registry.remember(Destination(ChatRef(-100L)), SentWidget(7, widgetId = null), BotOutput.Widget("<p>poll</p>", "Poll", WidgetRequests.TALLY))
 
         val query =
             mapper.readValue(
@@ -164,7 +165,7 @@ class WidgetQueryHandlerTest {
     // the shared widget's first message lives in another chat: its state and caption are not this chat's
     @Test
     fun `a press from a message the bot has no row for borrows no other chat's widget`() = runBlocking {
-        registry.remember(ChatTarget(-200L), SentWidget(3, widgetId = "88"), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT, shared = true))
+        registry.remember(Destination(ChatRef(-200L)), SentWidget(3, widgetId = "88"), BotOutput.Widget("<p>board</p>", "Chess", WidgetRequests.AGENT, shared = true))
 
         handler().handle(WidgetPress("q1", ann, "move:e4", fromWallet = false, chat = group, messageId = 7, widgetId = "88"))
 

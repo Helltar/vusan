@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.delivery
 
+import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.imageDimensions
 import com.helltar.vusan.common.reencodedAsJpeg
@@ -45,7 +46,7 @@ internal object TelegramOutputSender {
     suspend fun send(
         client: TelegramClient,
         item: BotOutput,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         caption: String?,
         formattingFileNotice: String,
@@ -81,7 +82,7 @@ internal object TelegramOutputSender {
     // browser, and failing that the caption.
     private suspend fun sendWidgetOutput(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         widget: BotOutput.Widget,
         formattingFileNotice: String,
@@ -118,7 +119,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendSharedWidgetOutput(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         widget: BotOutput.SharedWidget,
         onWidgetSent: (suspend (SentWidget) -> Unit)?,
@@ -136,7 +137,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendInlineChoice(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         choice: BotOutput.InlineChoice,
         replyParameters: ReplyParameters?,
     ) {
@@ -152,7 +153,7 @@ internal object TelegramOutputSender {
 
     suspend fun sendText(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         text: String,
         replyParameters: ReplyParameters?,
     ) {
@@ -167,7 +168,7 @@ internal object TelegramOutputSender {
     // short note rather than unformatted, so the structure survives. bot notices go through plain [sendText].
     suspend fun sendReplyText(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         text: String,
         replyParameters: ReplyParameters?,
         formattingFileNotice: String,
@@ -189,7 +190,7 @@ internal object TelegramOutputSender {
     // caller can retry unanchored.
     private suspend fun sendRichMessage(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         markdown: String,
         replyParameters: ReplyParameters?,
     ) {
@@ -201,18 +202,18 @@ internal object TelegramOutputSender {
             rethrowIfRateLimited(e)
             rethrowIfChatUnreachable(e)
             rethrowIfUnanswered(e)
-            log.warn(e) { "sendRichMessage failed for chat=${target.chatId}, resending as a $MARKDOWN_DOCUMENT_FILENAME file" }
+            log.warn(e) { "sendRichMessage failed for chat=${target.chat.id}, resending as a $MARKDOWN_DOCUMENT_FILENAME file" }
             sendMarkdownDocument(client, target, markdown, replyParameters)
         }.getOrThrow()
     }
 
     private suspend fun sendReaction(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         reaction: BotOutput.Reaction,
     ) {
         runCatching {
-            setMessageReaction(client, target.chatId, reaction.messageId, reaction.emoji)
+            setMessageReaction(client, target.chat.id, reaction.messageId, reaction.emoji)
         }.onFailure { e ->
             e.rethrowIfCancellation()
             // a failed reaction never breaks a turn, unless the chat is gone or flood control asked for a
@@ -220,14 +221,14 @@ internal object TelegramOutputSender {
             rethrowIfRateLimited(e)
             rethrowIfChatUnreachable(e)
             log.warn(e) {
-                "setMessageReaction failed chat=${target.chatId} message=${reaction.messageId} emoji=[${reaction.emoji}]"
+                "setMessageReaction failed chat=${target.chat.id} message=${reaction.messageId} emoji=[${reaction.emoji}]"
             }
         }
     }
 
     private suspend fun sendDocument(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         document: BotOutput.Document,
         caption: String?,
@@ -252,7 +253,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendAnimation(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         animation: BotOutput.Animation,
         caption: String?,
@@ -300,7 +301,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendPhoto(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         photo: BotOutput.Photo,
         caption: String?,
@@ -311,8 +312,8 @@ internal object TelegramOutputSender {
                 sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
                     client.send(
                         SendPhoto.builder()
-                            .chatId(target.chatId)
-                            .messageThreadId(target.messageThreadId)
+                            .chatId(target.chat.id)
+                            .messageThreadId(target.threadId)
                             .photo(file)
                             .hasSpoiler(photo.spoiler)
                             .caption(text)
@@ -338,14 +339,14 @@ internal object TelegramOutputSender {
                             val size = imageDimensions(photo.bytes)?.let { (w, h) -> "${w}x$h" }
 
                             log.warn {
-                                "sendPhoto could not process the image for chat=${target.chatId}, and it could not be re-encoded " +
+                                "sendPhoto could not process the image for chat=${target.chat.id}, and it could not be re-encoded " +
                                     "format=[${sniffedImageMimeType(photo.bytes)}] size=[$size] bytes=[${photo.bytes.size}]"
                             }
 
                             throw e
                         }
 
-                        log.warn { "sendPhoto could not process the image for chat=${target.chatId}, retrying it as a jpeg" }
+                        log.warn { "sendPhoto could not process the image for chat=${target.chat.id}, retrying it as a jpeg" }
                         sendAs(jpeg.asInputFile(photo.filename.substringBeforeLast('.') + ".jpg"))
                     }
                     .getOrThrow()
@@ -367,7 +368,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendPhotoGroup(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         group: BotOutput.PhotoGroup,
         formattingFileNotice: String,
@@ -386,7 +387,7 @@ internal object TelegramOutputSender {
                 runCatching { sendPhoto(client, target, replyParameters, photo, caption = null, formattingFileNotice) }
                     .onFailure { ie ->
                         ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendPhoto failed for chat=${target.chatId}" }
+                        log.warn(ie) { "Fallback sendPhoto failed for chat=${target.chat.id}" }
                     }
             }
         },
@@ -394,7 +395,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendDocumentGroup(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         group: BotOutput.DocumentGroup,
         formattingFileNotice: String,
@@ -413,7 +414,7 @@ internal object TelegramOutputSender {
                 runCatching { sendDocument(client, target, replyParameters, document, caption = null, formattingFileNotice) }
                     .onFailure { ie ->
                         ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendDocument failed for chat=${target.chatId}" }
+                        log.warn(ie) { "Fallback sendDocument failed for chat=${target.chat.id}" }
                     }
             }
         },
@@ -421,7 +422,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendAudioGroup(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         group: BotOutput.AudioGroup,
         formattingFileNotice: String,
@@ -450,7 +451,7 @@ internal object TelegramOutputSender {
                 runCatching { sendAudio(client, target, replyParameters, audio, caption = null, formattingFileNotice) }
                     .onFailure { ie ->
                         ie.rethrowIfCancellation()
-                        log.warn(ie) { "Fallback sendAudio failed for chat=${target.chatId}" }
+                        log.warn(ie) { "Fallback sendAudio failed for chat=${target.chat.id}" }
                     }
             }
         },
@@ -458,7 +459,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendAudio(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         audio: BotOutput.Audio,
         caption: String?,
@@ -474,8 +475,8 @@ internal object TelegramOutputSender {
                 sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice) { text, parseMode ->
                     client.send(
                         SendAudio.builder()
-                            .chatId(target.chatId)
-                            .messageThreadId(target.messageThreadId)
+                            .chatId(target.chat.id)
+                            .messageThreadId(target.threadId)
                             .audio(audio.bytes.asInputFile(audio.filename))
                             .title(audio.title)
                             .performer(audio.performer)
@@ -496,7 +497,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendVoice(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         voice: BotOutput.Voice,
         caption: String?,
@@ -510,8 +511,8 @@ internal object TelegramOutputSender {
                 sendWithCaptionHtmlFallback(client, target, caption, replyParameters, formattingFileNotice) { text, parseMode ->
                     client.send(
                         SendVoice.builder()
-                            .chatId(target.chatId)
-                            .messageThreadId(target.messageThreadId)
+                            .chatId(target.chat.id)
+                            .messageThreadId(target.threadId)
                             .voice(voice.bytes.asInputFile("voice.mp3"))
                             .duration(voice.durationSeconds)
                             .caption(text)
@@ -527,7 +528,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendVideo(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         video: BotOutput.Video,
         caption: String?,
@@ -550,8 +551,8 @@ internal object TelegramOutputSender {
                 sendWithCaptionHtmlFallback(client, target, fullCaption, replyParameters, formattingFileNotice) { text, parseMode ->
                     client.send(
                         SendVideo.builder()
-                            .chatId(target.chatId)
-                            .messageThreadId(target.messageThreadId)
+                            .chatId(target.chat.id)
+                            .messageThreadId(target.threadId)
                             .video(video.bytes.asInputFile(video.filename))
                             .thumbnail(thumbnail?.asInputFile(VIDEO_THUMBNAIL_FILENAME))
                             .cover(thumbnail?.asInputFile(VIDEO_COVER_FILENAME))
@@ -572,7 +573,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendVideoNote(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         videoNote: BotOutput.VideoNote,
         formattingFileNotice: String,
@@ -580,8 +581,8 @@ internal object TelegramOutputSender {
         runCatching {
             client.send(
                 SendVideoNote.builder()
-                    .chatId(target.chatId)
-                    .messageThreadId(target.messageThreadId)
+                    .chatId(target.chat.id)
+                    .messageThreadId(target.threadId)
                     .videoNote(videoNote.bytes.asInputFile(VIDEO_NOTE_FILENAME))
                     .duration(videoNote.durationSeconds)
                     .length(videoNote.size)
@@ -597,7 +598,7 @@ internal object TelegramOutputSender {
 
             // recipients can refuse voice and video messages from non-contacts (`VOICE_MESSAGES_FORBIDDEN`);
             // the same mp4 is still allowed as a video, which beats the generic document fallback.
-            log.warn(e) { "sendVideoNote rejected for chat=${target.chatId}, sending the same mp4 as a video" }
+            log.warn(e) { "sendVideoNote rejected for chat=${target.chat.id}, sending the same mp4 as a video" }
             sendVideo(client, target, replyParameters, videoNote.asVideo(), caption = null, formattingFileNotice)
         }.getOrThrow()
     }
@@ -613,7 +614,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendQuiz(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         quiz: BotOutput.Quiz,
         onPollSent: (suspend (String) -> Unit)?,
@@ -622,8 +623,8 @@ internal object TelegramOutputSender {
         client.api<Message> {
             executeAsync(
                 SendPoll.builder()
-                    .chatId(target.chatId)
-                    .messageThreadId(target.messageThreadId)
+                    .chatId(target.chat.id)
+                    .messageThreadId(target.threadId)
                     .question(quiz.question)
                     .options(quiz.options.map(::InputPollOption))
                     .type("quiz")
@@ -638,7 +639,7 @@ internal object TelegramOutputSender {
 
     private suspend fun sendPoll(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         replyParameters: ReplyParameters?,
         poll: BotOutput.Poll,
         onPollSent: (suspend (String) -> Unit)?,
@@ -646,8 +647,8 @@ internal object TelegramOutputSender {
         client.api<Message> {
             executeAsync(
                 SendPoll.builder()
-                    .chatId(target.chatId)
-                    .messageThreadId(target.messageThreadId)
+                    .chatId(target.chat.id)
+                    .messageThreadId(target.threadId)
                     .question(poll.question)
                     .options(poll.options.map(::InputPollOption))
                     .type("regular")
@@ -669,7 +670,7 @@ internal object TelegramOutputSender {
     // the caption as a plain message when the media could not be sent at all.
     private fun captionTextFallback(
         client: TelegramClient,
-        target: ChatTarget,
+        target: Destination,
         caption: String?,
         replyParameters: ReplyParameters?
     ): suspend () -> Unit =
