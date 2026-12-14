@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.leavealone
 
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext

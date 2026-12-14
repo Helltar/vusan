@@ -1,10 +1,10 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.agent.grouplog.renderGroupLog
-import com.helltar.vusan.agent.grouplog.withoutExchangesWith
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.renderGroupLog
+import com.helltar.vusan.grouplog.withoutExchangesWith
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.RequestContext

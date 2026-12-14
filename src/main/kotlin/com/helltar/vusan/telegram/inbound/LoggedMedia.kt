@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.inbound
 
-import com.helltar.vusan.agent.grouplog.LoggedFiles
+import com.helltar.vusan.grouplog.LoggedFiles
 import com.helltar.vusan.common.sanitizeFilename
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind

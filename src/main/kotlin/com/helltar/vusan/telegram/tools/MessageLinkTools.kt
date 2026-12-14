@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.tools
 
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool

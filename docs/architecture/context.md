@@ -2,7 +2,7 @@
 
 How a turn's history and tool results are fitted into the model's window. Part of the [architecture index](../architecture.md).
 
-- **History compaction** — `agent/conversation/ConversationPlanner` picks the history a prompt carries:
+- **History compaction** — `conversation/ConversationPlanner` picks the history a prompt carries:
   `ConversationPlan.planConversation` token-budgets complete recent interactions, and `LlmConversationCompactor` rewrites the previous recap plus the next omitted interaction prefix into a
   standalone semantic recap of at most 25,000 characters (20,000 asked) and advances a database checkpoint only after
   that model call succeeds. A recap is an extra LLM round trip, so it runs in front of the user's reply only when the
@@ -16,7 +16,7 @@ How a turn's history and tool results are fitted into the model's window. Part o
   with recap only, but never after a tool ran, which avoids duplicated actions.
 - **Continuing the last request** — on a model whose provider keeps no cache breakpoints
   (`LlmModel.cachesOnlyRepeatedPrefix`: the Codex backend, DeepSeek's own API, Grok on xAI's own API and through OpenRouter) a turn rebuilt from storage reads nothing of the history
-  back, since the stored history is shorter than what was sent. There `agent/conversation/SentConversations` keeps
+  back, since the stored history is shorter than what was sent. There `conversation/SentConversations` keeps
   each conversation's last request exactly as it went, with what it returned, and the next turn sends that before
   its own message instead of the replayed history, so it only appends. It is a copy, never a second history: the
   stored one is still what recaps, other providers and every rebuilt turn read, and a kept request is continued only

@@ -2,7 +2,7 @@ package com.helltar.vusan.tasks
 
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.agent.AgentRunner
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.scheduledTaskBlock
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.runInOwnJob

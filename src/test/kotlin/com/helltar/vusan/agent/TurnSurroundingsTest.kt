@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.requestContext

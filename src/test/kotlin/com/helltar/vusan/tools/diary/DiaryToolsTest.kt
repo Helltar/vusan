@@ -1,11 +1,11 @@
 package com.helltar.vusan.tools.diary
 
-import com.helltar.vusan.agent.presence.CHAT
-import com.helltar.vusan.agent.presence.DiaryEntry
-import com.helltar.vusan.agent.presence.DiaryLookBack
-import com.helltar.vusan.agent.presence.DiaryPeriod
-import com.helltar.vusan.agent.presence.DiaryRepository
-import com.helltar.vusan.agent.presence.DiarySpan
+import com.helltar.vusan.presence.CHAT
+import com.helltar.vusan.presence.DiaryEntry
+import com.helltar.vusan.presence.DiaryLookBack
+import com.helltar.vusan.presence.DiaryPeriod
+import com.helltar.vusan.presence.DiaryRepository
+import com.helltar.vusan.presence.DiarySpan
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext

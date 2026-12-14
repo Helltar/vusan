@@ -7,11 +7,11 @@ Telegram ──► telegram/ ──► agent/ ◄──► tools/ ──► exte
                 │            │           │
                 │            │           └─ writes outputs into ─► outbox/
                 │            ├─ asks the model through ─► llm/ ──► model providers
-                │            ├─ reads/stores the dialogue via ─► agent/conversation/ ─► infra/
-                │            └─ reads/stores memory via ──► agent/memory/ ──► infra/
-                ├─ records every group message into ─► agent/grouplog/ ─► infra/
+                │            ├─ reads/stores the dialogue via ─► conversation/ ─► infra/
+                │            └─ reads/stores memory via ──► memory/ ──► infra/
+                ├─ records every group message into ─► grouplog/ ─► infra/
                 │                                          ▲
-                │            agent/presence/ ── reads ─────┘  (and speaks through delivery/)
+                │            presence/ ── reads ─────┘  (and speaks through delivery/)
                 └─ delivers outbox back to Telegram
 ```
 
@@ -61,15 +61,15 @@ that is who owns writing them, not because only `agent/` reads them. No other ar
   the `AgentTurn` (system prompt + history + tools over the model client) and budgets its model context, and
   `AgentTurn` is the agent loop itself; `SystemPrompt` keeps the deployment's customizable personality and the
   fixed delivery/tool contract in separate XML-delimited blocks, the contract naming the model and whichever of
-  pictures and videos this deployment cannot make. `agent/conversation/` groups turns into complete
+  pictures and videos this deployment cannot make. `conversation/` groups turns into complete
   interactions, persists raw history and maintains its semantic recap; `ConversationPlanner` picks what of it a prompt
   carries, recapping first when it does not fit. All of it is keyed by a `ConversationScope` — one
   person in one chat, so a private exchange can never be replayed as that person's own words inside a group, and what
-  travels between chats is durable memory rather than raw turns; `agent/memory/` stores that memory under a
+  travels between chats is durable memory rather than raw turns; `memory/` stores that memory under a
   `MemoryOwner` (one person, or one group), which survives a history clear and is injected as
-  `<user_memory>`/`<group_memory>`; `agent/grouplog/` is the group transcript, keyed by chat alone, holding every message the bot saw in a group rather than only the turns it took
+  `<user_memory>`/`<group_memory>`; `grouplog/` is the group transcript, keyed by chat alone, holding every message the bot saw in a group rather than only the turns it took
   part in. `GroupLogReader` answers a window from it under a character budget, giving each closed day as its diary
-  entry when the window is too wide to quote — through the `RememberedDays` port, so it never names `agent/presence/`. `agent/presence/` is what the bot does in a
+  entry when the window is too wide to quote — through the `RememberedDays` port, so it never names `presence/`. `presence/` is what the bot does in a
   group with nobody asking: `Diary` writes an entry about each closed day, and `Initiative` looks over a chat people are
   writing in and now and then reacts or says something. Neither is a turn — no history, no tools, one model call each;
   see [Background and side flows](groups.md). `LeaveAloneRepository`

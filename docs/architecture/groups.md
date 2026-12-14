@@ -3,7 +3,7 @@
 What the bot keeps and does in a group beyond answering: the transcript, the diary, initiative, poll answers and
 the sticker catalog. Part of the [architecture index](../architecture.md).
 
-- **Group chat log** — `agent/grouplog/` records what a group says, so a recap or a search can be asked for later,
+- **Group chat log** — `grouplog/` records what a group says, so a recap or a search can be asked for later,
   and keeps it for good: nothing expires, no chat is capped, and nothing in the running bot deletes a row. Ingestion is
   `TelegramBotRunner.recordGroupLog`, a detached write that runs before the mention filter and outside private chats;
   the bot's own group messages are recorded from `TelegramDelivery.dispatch` after a send succeeds, skipping anything
@@ -39,7 +39,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   `GroupLogSearchTools`, behind the `group_log_search` group: in two months of turns it was called three times, always
   by someone asking to find something, so its schema waits in the menu, while the read and the read around a message
   stay in front of the model.
-- **Diary** — `agent/presence/Diary` gives the bot a memory of what a group's days were like, which neither history
+- **Diary** — `presence/Diary` gives the bot a memory of what a group's days were like, which neither history
   (one person's exchanges with it) nor durable memory (facts somebody asked to be kept) holds. Every fifteen minutes it
   looks for chats people wrote in yesterday that have no entry for that day, and has `DiaryWriter` write one from the
   day's transcript: first person, in the deployment's own personality, with the two entries before it for continuity.
@@ -55,7 +55,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   months, then weeks, then the newest days kept when a read outgrows its budget, and `readGroupLog` gives the
   entries for the closed days of a window too wide to quote. An entry is written with nobody having asked, so a whole day of a chat goes to the chat model unprompted: it runs wherever the group log
   does, with no switch of its own, and a chat the allowlist no longer names is never read.
-- **Initiative** — `agent/presence/Initiative` is the bot speaking up without being called. Code decides whether to
+- **Initiative** — `presence/Initiative` is the bot speaking up without being called. Code decides whether to
   look, a model decides what comes of it. Once a minute it takes the chats people wrote in during the last quarter of
   an hour and, for each, checks the gates: outside the quiet hours, one to eight in the morning; a pause drawn at random between half and
   one and a half of thirty minutes has passed since the last look (a chat seen for the first time waits one

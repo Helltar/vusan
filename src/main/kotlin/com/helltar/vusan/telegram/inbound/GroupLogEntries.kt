@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram.inbound
 
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.telegram.SentPoll

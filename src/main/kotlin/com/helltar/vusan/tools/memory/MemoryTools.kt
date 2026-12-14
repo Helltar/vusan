@@ -3,9 +3,9 @@ package com.helltar.vusan.tools.memory
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
-import com.helltar.vusan.agent.memory.MemoryOwner
-import com.helltar.vusan.agent.memory.MemoryRepository
-import com.helltar.vusan.agent.memory.memoryOwner
+import com.helltar.vusan.memory.MemoryOwner
+import com.helltar.vusan.memory.MemoryRepository
+import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.suspendToolGuard

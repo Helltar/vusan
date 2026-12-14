@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram
 
 import java.time.ZoneId
 import com.helltar.vusan.telegram.callback.ForgetMenuHandler
-import com.helltar.vusan.agent.ChatErasure
+import com.helltar.vusan.grouplog.ChatErasure
 import com.helltar.vusan.agent.VIDEO_NOTE_ONLY_PROMPT
 import com.helltar.vusan.agent.MENTION_ONLY_PROMPT
 import com.helltar.vusan.agent.MEDIA_ONLY_PROMPT
@@ -12,8 +12,8 @@ import com.helltar.heartbeat.Heartbeat
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.agent.ChatFloor
 import com.helltar.vusan.llm.FallbackInUse
-import com.helltar.vusan.agent.addressing.AmbientAddressing
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.addressing.AmbientAddressing
+import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.albumContextBlock
 import com.helltar.vusan.agent.wrapAudioTranscript
 import com.helltar.vusan.agent.wrapRichMessage

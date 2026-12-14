@@ -2,8 +2,8 @@ package com.helltar.vusan.telegram.delivery
 
 import com.helltar.vusan.agent.AgentResult
 import com.helltar.vusan.agent.ToolActivity
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.escapeHtml
 import com.helltar.vusan.common.rethrowIfCancellation

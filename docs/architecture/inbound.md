@@ -67,11 +67,11 @@ turn starts from. Next: [running a turn](turn.md).
    answer to a private message would leak it. On the text, caption and album paths a group message `shouldHandle` turned away gets one more look when
    `ADDRESSING_ENABLED` is on: `TelegramBotRunner.acceptance` builds an `AmbientCandidate`
    (`telegram/inbound/AmbientCandidates.kt` — typed text or a caption only, never a forward, command, bot or
-   channel post; an edit counts only when it names the bot) and asks `agent/addressing/AmbientAddressing`. That puts it to a classifier model of its own only when
+   channel post; an edit counts only when it names the bot) and asks `addressing/AmbientAddressing`. That puts it to a classifier model of its own only when
    the message names the bot, its author has a turn under way (`AgentRunner.hasTurnUnderWay`), or the bot spoke within
    five minutes and that line is among the six the classifier is shown, read from the group log; nothing else leaves
    the machine. The follow-up door is the bot's own guess, and it stays shut for a person who asked to be left alone
-   (`agent/presence/LeaveAloneRepository`); the name door is theirs like anybody's. A failure, a timeout, an unreadable
+   (`presence/LeaveAloneRepository`); the name door is theirs like anybody's. A failure, a timeout, an unreadable
    answer or a chat over twenty checks a minute all mean no. The classifier is a chat model asked for a JSON verdict
    (`LlmAddressingClassifier`) or, on `ADDRESSING_PROVIDER=typesafe`, Jev asked the same wording about the same state
    and answering with a probability that code cuts at 0.6 (`JevAddressingClassifier`). Either way it can

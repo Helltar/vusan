@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.leavealone
 
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext

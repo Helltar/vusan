@@ -1,8 +1,8 @@
 package com.helltar.vusan.infra
 
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.agent.grouplog.LogFilter
+import com.helltar.vusan.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.LogFilter
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.request.testChat
 import kotlinx.coroutines.Dispatchers

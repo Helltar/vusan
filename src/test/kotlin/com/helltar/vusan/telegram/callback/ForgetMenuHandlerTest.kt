@@ -1,11 +1,11 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.agent.ChatErasure
-import com.helltar.vusan.agent.conversation.ConversationRepository
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.agent.grouplog.LogFilter
-import com.helltar.vusan.agent.memory.MemoryRepository
+import com.helltar.vusan.grouplog.ChatErasure
+import com.helltar.vusan.conversation.ConversationRepository
+import com.helltar.vusan.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.LogFilter
+import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.i18n.Messages

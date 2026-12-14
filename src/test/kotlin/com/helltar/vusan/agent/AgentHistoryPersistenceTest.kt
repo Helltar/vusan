@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.conversation.ChatRole
+import com.helltar.vusan.conversation.ChatRole
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.OutboxItem
 import com.helltar.vusan.tools.message.MessageTools

@@ -1,8 +1,8 @@
 package com.helltar.vusan.agent
 
 import com.helltar.vusan.config.AppConfig
-import com.helltar.vusan.agent.conversation.PromptConversation
-import com.helltar.vusan.agent.conversation.toMessages
+import com.helltar.vusan.conversation.PromptConversation
+import com.helltar.vusan.conversation.toMessages
 import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.llm.LlmClient
 import com.helltar.vusan.llm.LlmModel
@@ -13,6 +13,8 @@ import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.tools.ToolCatalog
 import com.helltar.vusan.common.neutralizePromptBlocks
+import com.helltar.vusan.llm.ContextTokenBudget
+import com.helltar.vusan.llm.ContextWindowPolicy
 
 data class AgentPromptPreparation(
     val toolCatalog: ToolCatalog,

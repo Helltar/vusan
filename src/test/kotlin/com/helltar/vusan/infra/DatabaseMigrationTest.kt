@@ -1,6 +1,6 @@
 package com.helltar.vusan.infra
 
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.request.testChat

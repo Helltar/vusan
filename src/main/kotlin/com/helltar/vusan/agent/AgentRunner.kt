@@ -1,10 +1,10 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.grouplog.GroupLogFiles
+import com.helltar.vusan.grouplog.GroupLogFiles
 import com.helltar.vusan.request.AttachedFile
-import com.helltar.vusan.agent.conversation.*
-import com.helltar.vusan.agent.memory.MemoryRepository
-import com.helltar.vusan.agent.memory.memoryOwner
+import com.helltar.vusan.conversation.*
+import com.helltar.vusan.memory.MemoryRepository
+import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.llm.TokenUsage
 import com.helltar.vusan.common.collapseWhitespaceAndCap
@@ -26,6 +26,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import com.helltar.vusan.conversation.ConversationCompactor
+import com.helltar.vusan.conversation.ConversationPlanner
+import com.helltar.vusan.conversation.ConversationRepository
+import com.helltar.vusan.conversation.PromptConversation
+import com.helltar.vusan.conversation.SentConversations
 
 private const val EMERGENCY_SUMMARY_MAX_CHARS = 1_500
 private const val LOG_REPLY_MAX_CHARS = 300

@@ -1,7 +1,7 @@
 package com.helltar.vusan.tools.memory
 
-import com.helltar.vusan.agent.memory.MemoryRepository
-import com.helltar.vusan.agent.memory.memoryOwner
+import com.helltar.vusan.memory.MemoryRepository
+import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.requestContext

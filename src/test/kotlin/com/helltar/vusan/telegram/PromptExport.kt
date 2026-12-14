@@ -3,11 +3,11 @@ package com.helltar.vusan.telegram
 import com.helltar.vusan.agent.DEFAULT_PERSONALITY
 import com.helltar.vusan.agent.TurnShelf
 import com.helltar.vusan.agent.TurnToolBudget
-import com.helltar.vusan.agent.conversation.ConversationRepository
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
-import com.helltar.vusan.agent.memory.MemoryRepository
-import com.helltar.vusan.agent.presence.DiaryRepository
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.conversation.ConversationRepository
+import com.helltar.vusan.grouplog.GroupLogRepository
+import com.helltar.vusan.memory.MemoryRepository
+import com.helltar.vusan.presence.DiaryRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.agent.systemPromptFor
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.config.ElevenLabsTtsConfig

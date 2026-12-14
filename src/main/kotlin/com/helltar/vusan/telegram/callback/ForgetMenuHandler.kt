@@ -1,7 +1,7 @@
 package com.helltar.vusan.telegram.callback
 
-import com.helltar.vusan.agent.ChatErasure
-import com.helltar.vusan.agent.grouplog.RecordedChat
+import com.helltar.vusan.grouplog.ChatErasure
+import com.helltar.vusan.grouplog.RecordedChat
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.ChatRef

@@ -1,6 +1,6 @@
 package com.helltar.vusan.tasks
 
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.i18n.Language

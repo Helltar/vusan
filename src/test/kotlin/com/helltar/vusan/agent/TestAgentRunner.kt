@@ -1,11 +1,11 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.conversation.CompactedConversation
-import com.helltar.vusan.agent.conversation.ConversationCompactor
-import com.helltar.vusan.agent.conversation.ConversationInteraction
-import com.helltar.vusan.agent.conversation.ConversationRepository
-import com.helltar.vusan.agent.memory.MemoryRepository
-import com.helltar.vusan.agent.presence.LeaveAloneRepository
+import com.helltar.vusan.conversation.CompactedConversation
+import com.helltar.vusan.conversation.ConversationCompactor
+import com.helltar.vusan.conversation.ConversationInteraction
+import com.helltar.vusan.conversation.ConversationRepository
+import com.helltar.vusan.memory.MemoryRepository
+import com.helltar.vusan.presence.LeaveAloneRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.llm.ChatRequest

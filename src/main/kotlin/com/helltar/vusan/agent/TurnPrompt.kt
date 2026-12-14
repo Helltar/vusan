@@ -1,6 +1,6 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.memory.MemoryEntry
+import com.helltar.vusan.memory.MemoryEntry
 import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.request.RequestContext
 import java.time.Instant

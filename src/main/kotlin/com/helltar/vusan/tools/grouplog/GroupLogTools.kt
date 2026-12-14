@@ -1,9 +1,9 @@
 package com.helltar.vusan.tools.grouplog
 
-import com.helltar.vusan.agent.grouplog.GroupLogReader
-import com.helltar.vusan.agent.grouplog.LogCursor
-import com.helltar.vusan.agent.grouplog.LogFilter
-import com.helltar.vusan.agent.grouplog.fullTextQuery
+import com.helltar.vusan.grouplog.GroupLogReader
+import com.helltar.vusan.grouplog.LogCursor
+import com.helltar.vusan.grouplog.LogFilter
+import com.helltar.vusan.grouplog.fullTextQuery
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool

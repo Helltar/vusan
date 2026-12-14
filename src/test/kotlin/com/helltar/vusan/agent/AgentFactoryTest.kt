@@ -1,8 +1,8 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.conversation.ChatRole
-import com.helltar.vusan.agent.conversation.ChatTurn
-import com.helltar.vusan.agent.conversation.PromptConversation
+import com.helltar.vusan.conversation.ChatRole
+import com.helltar.vusan.conversation.ChatTurn
+import com.helltar.vusan.conversation.PromptConversation
 import com.helltar.vusan.llm.ChatRequest
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.llm.RequestOptions

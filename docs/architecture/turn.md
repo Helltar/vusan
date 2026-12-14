@@ -24,7 +24,7 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    than being refused. The lock is taken **before** the place in every path: a turn that holds a place is running and
    waits for nothing, so nothing can wait in a circle, and a person's line costs everybody else no places.
    It then loads durable memory
-   (`agent/memory/MemoryRepository` — the sender's user memory always, plus the group's memory in non-private chats),
+   (`memory/MemoryRepository` — the sender's user memory always, plus the group's memory in non-private chats),
    and places it with `<message_context>` immediately before the current request in one user-role turn. That
    metadata also carries
    `last_exchange` — how long ago this user last spoke with Vusan in this chat — but only once the gap is long enough to

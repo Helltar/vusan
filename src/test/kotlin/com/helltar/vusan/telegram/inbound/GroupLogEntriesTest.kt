@@ -3,7 +3,7 @@ package com.helltar.vusan.telegram.inbound
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import com.helltar.vusan.request.testChat
-import com.helltar.vusan.agent.grouplog.GroupLogEntry
+import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.request.AttachedFileKind
 import kotlin.test.Test
 import kotlin.test.assertEquals

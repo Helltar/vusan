@@ -1,8 +1,8 @@
 package com.helltar.vusan.agent
 
-import com.helltar.vusan.agent.conversation.ChatRole
-import com.helltar.vusan.agent.conversation.ChatTurn
-import com.helltar.vusan.agent.conversation.toolCallArgsForStorage
+import com.helltar.vusan.conversation.ChatRole
+import com.helltar.vusan.conversation.ChatTurn
+import com.helltar.vusan.conversation.toolCallArgsForStorage
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.isEffectivelyBlank
 import com.helltar.vusan.outbox.BotOutput

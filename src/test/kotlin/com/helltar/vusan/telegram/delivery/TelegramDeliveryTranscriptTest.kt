@@ -1,7 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
 import com.helltar.vusan.agent.AgentResult
-import com.helltar.vusan.agent.grouplog.GroupLogRepository
+import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutbox
