@@ -3,15 +3,15 @@
 What runs on a clock rather than on a message: the task scheduler, maintenance and the agent's own follow-ups.
 Part of the [architecture index](../architecture.md).
 
-- **Task scheduler** — `TaskScheduler.launchIn` polls the task store every 30 seconds. Due tasks run through
+- **Task scheduler** — `scheduler/TaskScheduler.launchIn` polls the task store (`tasks/`) every 30 seconds. Due tasks run through
   `AgentRunner.handleQueued` (waits for the user lock instead of bailing), each fire in a job of its own
   (`common/runInOwnJob`): a fire is registered in `RunningTurns` under the conversation it belongs to, so `/stop` and
   the stop button reach it like any turn, and without a job to be canceled the one they would end is the scheduler's
   own loop. A stopped fire is not a failure — it is not retried, the chat gets the same "stopped" notice a stopped
   turn does, and the recurrence moves on. Fires are delivered through the
-  `delivery/OutputDelivery` port, which is what keeps the Bot API client out of `tasks/`: it addresses a `Destination`
+  `delivery/OutputDelivery` port, which is what keeps the Bot API client out of `scheduler/`: it addresses a `Destination`
   (chat and optional topic), names the `UserRef` a DM-routed item belongs to, and answers a
-  `DeliveryOutcome`. Chat facts come the same way, through `request/ChatProfileLookup`. A task runs with no incoming message behind it, so its `<message_context>` is
+  `DeliveryOutcome`. Chat facts come the same way, through `request/ChatProfileLookup`. A fire hands the runner a `TurnInput.ScheduledFire` — the task as written, its recurrence, where it delivers and which attempt this is — and the runner writes the prompt from it. A task runs with no incoming message behind it, so its `<message_context>` is
   rebuilt from what the task stored — the chat, and who set it up — instead of the live chat flavor, title, and
   description a normal turn carries. A follow-up the bot set itself (`selfInitiated`), in a group or a private chat, is dropped instead of
   fired while its person's request to be left alone holds (`LeaveAloneRepository`): it is the one fire that writes to
