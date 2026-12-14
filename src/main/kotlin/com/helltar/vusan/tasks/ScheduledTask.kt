@@ -5,6 +5,7 @@ import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.request.ChatContext
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.RequestContext
@@ -63,9 +64,9 @@ internal fun formatFire(instant: Instant, tz: ZoneId): String =
     "${FIRE_DISPLAY.format(ZonedDateTime.ofInstant(instant, tz))} ${tz.id}"
 
 /**
- * Where a fired task runs, rebuilt from what was stored at creation. With no incoming message there is no
- * live chat kind and nothing to answer; what survives is who set it up and where, so the turn can address the
- * person by name. The chat's description and permissions are read fresh.
+ * Where a fired task runs, rebuilt from what was stored at creation. With no incoming message there is nothing
+ * to answer; what survives is who set it up and where, so the turn can address the person by name. The chat's
+ * kind, title, description and permissions are read fresh.
  */
 internal fun ScheduledTask.toRequestContext(profile: ChatProfile = ChatProfile.NONE): RequestContext =
     RequestContext(
@@ -73,9 +74,11 @@ internal fun ScheduledTask.toRequestContext(profile: ChatProfile = ChatProfile.N
             ChatContext(
                 id = scope.chat.id,
                 isPrivate = chatIsPrivate,
+                kind = profile.kind ?: ChatKind.assumed(chatIsPrivate),
                 // the turn runs in the task's topic, so a follow-up it schedules is anchored there too, not
                 // in the forum's General.
                 threadId = creatorThreadId,
+                title = profile.title,
                 description = profile.description,
                 capabilities = profile.capabilities,
             ),

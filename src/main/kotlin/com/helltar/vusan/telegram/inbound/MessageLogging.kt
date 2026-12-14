@@ -11,7 +11,7 @@ private val log = KotlinLogging.logger("com.helltar.vusan.telegram.inbound")
 internal fun Message.logIncoming() {
     log.debug {
         buildString {
-            append("message: chat=$chatId chatType=${promptChatType()} msg=$messageId")
+            append("message: chat=$chatId chatType=${chatKind().label} msg=$messageId")
             append(" type=${contentTypeName()}")
             chat.titleOrDisplayName()?.let { append(" chatTitle=[$it]") }
             senderIdOrNull()?.let { append(" user=$it") }

@@ -5,6 +5,7 @@ import com.helltar.vusan.config.testConfig
 import com.helltar.vusan.delivery.AttributionReason
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.infra.Db
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.testScope
 import com.helltar.vusan.request.testUser
@@ -53,6 +54,21 @@ class TaskSchedulerTest {
         assertEquals(100L, context.sender.id)
         assertEquals("helltar", context.sender.username)
         assertEquals("Helltar", context.sender.displayName)
+    }
+
+    @Test
+    fun `a fired task reads its chat's kind and title from the lookup`() {
+        val profile = ChatProfile(kind = ChatKind.SUPERGROUP_FORUM, title = "friends")
+        val chat = scheduledAgentRequest(task, attempt = 1, profile).context.chat
+
+        // the kind decides tools such as message links, so a supergroup must not pass for a plain group
+        assertEquals(ChatKind.SUPERGROUP_FORUM, chat.kind)
+        assertEquals("friends", chat.title)
+    }
+
+    @Test
+    fun `a fired task whose lookup failed is taken for a plain group`() {
+        assertEquals(ChatKind.GROUP, scheduledAgentRequest(task, attempt = 1, ChatProfile.NONE).context.chat.kind)
     }
 
     @Test

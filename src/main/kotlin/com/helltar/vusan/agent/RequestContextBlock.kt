@@ -26,7 +26,7 @@ internal fun RequestContext.toPromptBlock(
         buildList {
             add("Chat:")
             add("- id: ${chat.id}")
-            add("- type: ${chat.type.asMetadataValue() ?: "unknown"}")
+            add("- type: ${chat.kind.label}")
             add("- private: ${chat.isPrivate}")
             chat.title?.asMetadataValue()?.let { add("- title: $it") }
             chat.username?.asMetadataValue()?.let { add("- username: $it") }

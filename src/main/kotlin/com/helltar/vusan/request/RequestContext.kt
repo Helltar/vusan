@@ -3,15 +3,11 @@ package com.helltar.vusan.request
 import com.helltar.vusan.i18n.Language
 import java.time.Instant
 
-/**
- * The conversation a turn happens in: its identity, kind, and what it lets the bot post. [type] is never
- * matched on, only shown to the model.
- */
+/** The conversation a turn happens in: its identity, kind, and what it lets the bot post. */
 data class ChatContext(
     val id: Long,
     val isPrivate: Boolean,
-    /** Telegram's name for this kind of chat, e.g. `supergroup_forum`. */
-    val type: String = if (isPrivate) "private" else "group",
+    val kind: ChatKind = ChatKind.assumed(isPrivate),
     /** The forum topic of this turn; `null` is the chat itself. */
     val threadId: Int? = null,
     val title: String? = null,

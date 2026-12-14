@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.tools
 
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.llm.FakeLlmClient
 import com.helltar.vusan.llm.RequestOptions
@@ -130,7 +131,7 @@ class TelegramToolSetsTest {
     @Test
     fun `a channel, or a chat refusing photos, is offered no widgets, a group is`() {
         val noPhotos = requestContext(capabilities = ChatCapabilities(photos = false))
-        val channel = requestContext().let { it.copy(chat = it.chat.copy(isPrivate = false, type = "channel")) }
+        val channel = requestContext().let { it.copy(chat = it.chat.copy(isPrivate = false, kind = ChatKind.CHANNEL)) }
         val group = requestContext(chatId = -100L, isPrivate = false)
 
         fun offersWidgets(context: RequestContext) =

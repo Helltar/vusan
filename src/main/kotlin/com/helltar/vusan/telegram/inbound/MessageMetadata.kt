@@ -4,6 +4,7 @@ import com.helltar.vusan.agent.grouplog.GroupLogEntry
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.request.ChatContext
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.SenderContext
 import org.telegram.telegrambots.meta.api.objects.*
@@ -82,7 +83,7 @@ internal fun Message.toChatContext(profile: ChatProfile): ChatContext =
     ChatContext(
         id = chatId,
         isPrivate = isPrivateChat,
-        type = promptChatType(),
+        kind = chatKind(),
         threadId = forumTopicIdOrNull,
         title = chat.titleOrDisplayName(),
         username = chat.userName,
@@ -111,7 +112,7 @@ internal fun Chat.toChatContext(profile: ChatProfile, threadId: Int?): ChatConte
     ChatContext(
         id = id,
         isPrivate = isUserChat,
-        type = promptChatType(),
+        kind = chatKind(),
         threadId = threadId,
         title = titleOrDisplayName(),
         username = userName,
@@ -119,23 +120,24 @@ internal fun Chat.toChatContext(profile: ChatProfile, threadId: Int?): ChatConte
         capabilities = profile.capabilities,
     )
 
-// the bot api models chat kinds as flags on `Chat` and `Message`, so the label is assembled from them.
-internal fun Message.promptChatType(): String =
+// the bot api models chat kinds as flags on `Chat` and `Message`, so the kind is assembled from them.
+internal fun Message.chatKind(): ChatKind =
     when {
-        businessConnectionId != null -> "business"
-        !chat.isUserChat && directMessagesTopic != null -> "channel_direct_messages"
-        else -> chat.promptChatType()
+        businessConnectionId != null -> ChatKind.BUSINESS
+        !chat.isUserChat && directMessagesTopic != null -> ChatKind.CHANNEL_DIRECT_MESSAGES
+        else -> chat.chatKind()
     }
 
-private fun Chat.promptChatType(): String =
-    when {
-        isUserChat && isForum == true -> "private_forum"
-        isUserChat -> "private"
-        isSuperGroupChat && isForum == true -> "supergroup_forum"
-        isSuperGroupChat -> "supergroup"
-        isGroupChat -> "group"
-        isChannelChat -> "channel"
-        else -> "unknown"
+private fun Chat.chatKind(): ChatKind = chatKindOf(type, isForum)
+
+/** The kind of a chat from the bot api's `type` and `is_forum`, which `Chat` and `ChatFullInfo` both carry. */
+internal fun chatKindOf(type: String?, isForum: Boolean?): ChatKind =
+    when (type) {
+        "private" -> if (isForum == true) ChatKind.PRIVATE_FORUM else ChatKind.PRIVATE
+        "supergroup" -> if (isForum == true) ChatKind.SUPERGROUP_FORUM else ChatKind.SUPERGROUP
+        "group" -> ChatKind.GROUP
+        "channel" -> ChatKind.CHANNEL
+        else -> ChatKind.UNKNOWN
     }
 
 internal fun Chat.titleOrDisplayName(): String? =

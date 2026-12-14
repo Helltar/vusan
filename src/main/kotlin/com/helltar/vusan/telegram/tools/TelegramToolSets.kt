@@ -3,6 +3,7 @@ package com.helltar.vusan.telegram.tools
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.BotOutbox
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.PlatformLimits
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.ChatProfiles
@@ -46,14 +47,12 @@ class TelegramToolSets(
             add(PlatformToolSet(ChatFileTools(client, outbox, limits)))
             if (chat.stickersAndAnimations) stickers?.let { add(PlatformToolSet(StickerTools(it, context, outbox))) }
             if (!context.chat.isPrivate) add(PlatformToolSet(ChatPhotoTools(client, context, outbox), ToolGroup.CHAT_PHOTO))
-            if (context.chat.type in LINKABLE_CHAT_TYPES) add(PlatformToolSet(MessageLinkTools(context, groupLog)))
+            if (context.chat.kind.linksMessages) add(PlatformToolSet(MessageLinkTools(context, groupLog)))
             if (chat.chatInfo) add(PlatformToolSet(ChatSettingsTools(client, profiles, context), ToolGroup.CHAT_SETTINGS))
             if (chat.topics) add(PlatformToolSet(ForumTopicTools(client, delivery, context), ToolGroup.FORUM_TOPICS))
             // from a group the tools refuse until the turn has switched to the person's private chat
-            if (chat.photos && context.chat.type != CHANNEL_TYPE)
+            if (chat.photos && context.chat.kind != ChatKind.CHANNEL)
                 add(PlatformToolSet(WidgetTools(client, widgets, context, outbox), ToolGroup.WIDGETS))
         }
     }
 }
-
-private const val CHANNEL_TYPE = "channel"

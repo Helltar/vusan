@@ -29,9 +29,6 @@ class MessageLinkTools(
     }
 }
 
-/** The supergroup chat types, the only ones whose messages telegram links to. */
-internal val LINKABLE_CHAT_TYPES = setOf("supergroup", "supergroup_forum")
-
 internal fun messageLink(username: String?, chatId: Long, topicId: Int?, messageId: Int): String {
     val chat = username?.takeIf { it.isNotBlank() } ?: "c/${privateLinkId(chatId)}"
     val topic = topicId?.let { "$it/" }.orEmpty()

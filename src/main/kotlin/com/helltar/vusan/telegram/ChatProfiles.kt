@@ -5,6 +5,7 @@ import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.telegram.inbound.chatKindOf
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -67,6 +68,7 @@ class ChatProfiles(
             }
 
         return ChatProfile(
+            kind = chat?.let { chatKindOf(it.type, it.isForum) },
             title = chat?.title,
             description = chat?.description,
             capabilities = capabilitiesOf(membership, chat),

@@ -25,6 +25,7 @@ import com.helltar.vusan.llm.codex.CodexAuthStore
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatContext
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
 import com.helltar.vusan.tasks.TasksRepository
@@ -168,7 +169,7 @@ private fun parseExportArgs(args: List<String>): Pair<PromptExportOptions, File?
 
 private fun exportContext(options: PromptExportOptions) =
     RequestContext(
-        chat = if (options.privateChat) ChatContext(id = 1, isPrivate = true) else ChatContext(id = -100, isPrivate = false, type = "supergroup"),
+        chat = if (options.privateChat) ChatContext(id = 1, isPrivate = true) else ChatContext(id = -100, isPrivate = false, kind = ChatKind.SUPERGROUP),
         sender = SenderContext(id = 1),
     )
 

@@ -1,6 +1,7 @@
 package com.helltar.vusan.telegram.inbound
 
 import tools.jackson.databind.json.JsonMapper
+import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatProfile
@@ -21,23 +22,23 @@ class MessageMetadataTest {
 
     @Test
     fun `each chat flavor gets its own prompt label`() {
-        assertEquals("private", messageIn("""{"id": 5, "type": "private"}""").promptChatType())
-        assertEquals("group", messageIn("""{"id": -100, "type": "group"}""").promptChatType())
-        assertEquals("supergroup", messageIn("""{"id": -100, "type": "supergroup"}""").promptChatType())
-        assertEquals("channel", messageIn("""{"id": -100, "type": "channel"}""").promptChatType())
-        assertEquals("unknown", messageIn("""{"id": -100, "type": "sender"}""").promptChatType())
+        assertEquals("private", messageIn("""{"id": 5, "type": "private"}""").chatKind().label)
+        assertEquals("group", messageIn("""{"id": -100, "type": "group"}""").chatKind().label)
+        assertEquals("supergroup", messageIn("""{"id": -100, "type": "supergroup"}""").chatKind().label)
+        assertEquals("channel", messageIn("""{"id": -100, "type": "channel"}""").chatKind().label)
+        assertEquals("unknown", messageIn("""{"id": -100, "type": "sender"}""").chatKind().label)
     }
 
     @Test
     fun `the forum flag refines a label rather than replacing it`() {
         assertEquals(
             "supergroup_forum",
-            messageIn("""{"id": -100, "type": "supergroup", "is_forum": true}""").promptChatType(),
+            messageIn("""{"id": -100, "type": "supergroup", "is_forum": true}""").chatKind().label,
         )
 
         assertEquals(
             "private_forum",
-            messageIn("""{"id": 5, "type": "private", "is_forum": true}""").promptChatType(),
+            messageIn("""{"id": 5, "type": "private", "is_forum": true}""").chatKind().label,
         )
     }
 
@@ -47,7 +48,7 @@ class MessageMetadataTest {
         assertEquals(
             "business",
             message(""""business_connection_id": "conn-1"""", chat = """{"id": -100, "type": "supergroup"}""")
-                .promptChatType(),
+                .chatKind().label,
         )
     }
 
@@ -56,13 +57,13 @@ class MessageMetadataTest {
         assertEquals(
             "channel_direct_messages",
             message(""""direct_messages_topic": {"topic_id": 4}""", chat = """{"id": -100, "type": "channel"}""")
-                .promptChatType(),
+                .chatKind().label,
         )
 
         assertEquals(
             "private",
             message(""""direct_messages_topic": {"topic_id": 4}""", chat = """{"id": 5, "type": "private"}""")
-                .promptChatType(),
+                .chatKind().label,
         )
     }
 
@@ -286,7 +287,7 @@ class MessageMetadataTest {
             ).toChatContext(profile)
 
         assertEquals(-100L, context.id)
-        assertEquals("supergroup_forum", context.type)
+        assertEquals(ChatKind.SUPERGROUP_FORUM, context.kind)
         assertEquals(77, context.threadId)
         assertEquals("Crew", context.title)
         assertEquals("the rules", context.description)
