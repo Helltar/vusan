@@ -112,7 +112,8 @@ counterparts do; the timeout follows the primary's when unset.
   filter, and the primary stays in use.
 - **For how long** — a usage limit until the reset time it named, an expired sign-in for half an
   hour, a rate limit or an outage for two minutes; then Vusan tries the primary again.
-- **Vision** — switches too, so pick a fallback that sees images if the chat model does.
+- **Vision** — switches too, so pick a fallback that sees images if the chat model does: one
+  that does not is never sent a picture, and what needed one fails until the primary is back.
 - **Window** — history is planned against the smaller of the two, so keep them close.
 - **Pictures** — do not switch: on `IMAGE_PROVIDER=codex` they fail with the spent plan, so a
   deployment that wants them through an outage uses `IMAGE_PROVIDER=openai`.

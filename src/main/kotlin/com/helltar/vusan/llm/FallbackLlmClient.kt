@@ -22,6 +22,9 @@ data class FallbackInUse(val model: String, val primaryBackIn: Duration?)
  */
 class ProviderOutage(val until: Instant, val deadlineNamed: Boolean)
 
+private val Message.hasImages: Boolean
+    get() = this is Message.User && parts.any { it is Part.Image }
+
 /**
  * The primary provider with a second behind it for when the first is out (a spent subscription, an expired
  * sign-in). A call refused that way is repeated on the fallback with its own model and options, and the
@@ -108,6 +111,12 @@ class FallbackLlmClient(
     // the fallback uses its own options but keeps what the caller asked of this call: the cache key (so it
     // builds a warm prefix per conversation too), whether to cache at all, and the call's own output ceiling.
     private suspend fun onFallback(request: ChatRequest): Reply {
+        // a caller chose to send pictures by the primary's facts; a fallback that cannot see them would answer
+        // about pictures it never saw
+        check(fallbackModel.seesImages || request.messages.none { it.hasImages }) {
+            "$primaryLabel is out and $fallbackLabel cannot see images; nothing was asked"
+        }
+
         val asked = request.options
 
         val options =

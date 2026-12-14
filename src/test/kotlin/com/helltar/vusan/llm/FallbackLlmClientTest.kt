@@ -100,6 +100,20 @@ class FallbackLlmClientTest {
     }
 
     @Test
+    fun `a picture is not handed to a fallback that cannot see it`() = runBlocking {
+        val primary = Scripted("from primary", failWith = LlmException("Codex", 429, USAGE_LIMIT_BODY))
+        val fallback = Scripted("from fallback")
+        val blind = FallbackLlmClient(primary, "a", fallback, "b", FALLBACK_MODEL.copy(seesImages = false), FALLBACK_OPTIONS, TickingClock(start))
+        val picture = ChatRequest(listOf(Message.User(listOf(Part.Text("what is this"), Part.Image(ByteArray(1), "image/png")))))
+
+        assertFailsWith<IllegalStateException> { blind.complete(PRIMARY_MODEL, picture) }
+        assertTrue(fallback.calls.isEmpty())
+
+        // the outage stands, and words alone still go to the fallback
+        assertEquals("from fallback", blind.complete(PRIMARY_MODEL, request()).message.text)
+    }
+
+    @Test
     fun `the conversation's cache key travels to a fallback that keeps one`() = runBlocking {
         val primary = Scripted("x", failWith = LlmException("Codex", 429, USAGE_LIMIT_BODY))
         val fallback = Scripted("y")
