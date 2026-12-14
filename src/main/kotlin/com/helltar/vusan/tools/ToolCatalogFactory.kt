@@ -10,7 +10,6 @@ import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.memory.MemoryRepository
 import com.helltar.vusan.agent.presence.DiaryRepository
 import com.helltar.vusan.agent.presence.LeaveAloneRepository
-import com.helltar.vusan.agent.presence.OwnJournal
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.config.ImageProviderConfig
 import com.helltar.vusan.config.WebSearchConfig
@@ -79,8 +78,6 @@ import com.helltar.vusan.tools.voice.ElevenLabsTtsClient
 import com.helltar.vusan.tools.voice.VideoNoteTools
 import com.helltar.vusan.tools.voice.VoiceTools
 import com.helltar.vusan.tools.youtube.*
-import com.helltar.vusan.tools.journal.JournalReadTools
-import com.helltar.vusan.tools.journal.JournalTools
 import io.ktor.client.*
 
 class ToolCatalogFactory(
@@ -102,8 +99,6 @@ class ToolCatalogFactory(
     // generation ride it instead of a second paid key.
     codexAuth: CodexAuthStore? = null,
     private val selfImage: SelfImage? = null,
-    // only where the bot takes turns of its own
-    private val ownJournal: OwnJournal? = null,
 ) {
 
     // what each conversation already loaded, offered from the start of its next turn: no reload needed, and
@@ -258,22 +253,15 @@ class ToolCatalogFactory(
         ) {
             tools(MessageTools(outbox, narrator))
             tools(ContextTools(toolBudget))
-            // on a turn of its own there is nobody to press a button, and a task it set would fire as a person's:
-            // with a memory and a home that follow it from chat to chat
-            if (!context.sender.isSelf) tools(InlineChoiceTools(context, outbox, conversation::revision))
+            tools(InlineChoiceTools(context, outbox, conversation::revision))
             tools(MemoryTools(memory, context))
-            ownJournal?.let { journal ->
-                // written by a turn of its own alone; read by anyone's turn in the group, since people ask
-                if (context.sender.isSelf) tools(JournalTools(journal, context))
-                if (!context.chat.isPrivate) tools(JournalReadTools(journal, context, chatReadBudgetChars))
-            }
-            if (!context.sender.isSelf) tools(FollowUpTools(tasks, context, TasksRepository.MAX_FOLLOW_UPS_PER_USER))
+            tools(FollowUpTools(tasks, context, TasksRepository.MAX_FOLLOW_UPS_PER_USER))
             // a leave-alone request names one person, which a shared account is not
             if (context.sender.isPerson) tools(LeaveAloneTools(leaveAlone, context))
             tools(ToolGroup.TELEGRAM_CHANNELS, telegramChannel)
             tools(ToolGroup.YOUTUBE, youTubeTranscript)
 
-            if (!context.sender.isSelf) tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER))
+            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER))
 
             if (chat.reactions) tools(ReactionTools(context, outbox))
             tools(ToolGroup.YOUTUBE, YouTubeMusicTools(ytDlpClient, outbox))

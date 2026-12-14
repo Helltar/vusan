@@ -1,6 +1,5 @@
 package com.helltar.vusan.telegram.tools.chat
 
-import com.helltar.vusan.agent.AgentResult
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
@@ -77,9 +76,6 @@ internal class RecordingDelivery : OutputDelivery {
 
         return DeliveryOutcome.Handled
     }
-
-    override suspend fun deliverOwnTurn(destination: Destination, result: AgentResult, anchorMessageId: Int?): DeliveryOutcome =
-        error("not a turn")
 
     override suspend fun notify(destination: Destination, text: String): DeliveryOutcome = error("not a notice")
 

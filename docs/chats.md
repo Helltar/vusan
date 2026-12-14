@@ -120,21 +120,12 @@ member of the chat, not a notification.
 - **When it looks** — at a chat someone wrote in during the last fifteen minutes, after a random
   pause of fifteen to forty-five minutes, with at least three new messages since its last look or
   line. Not while it is answering someone there, and not within five minutes of its own last line.
-  And at a chat people wrote in during the last day that has been quiet for two hours, at most
-  every three hours, only for a turn of its own: never twice a day, and never while its own
-  message is the newest there, so a dead chat gets at most one message of its own nobody
-  answered.
 - **What it may do** — nothing, one reaction, one short message — a joke on what was just said, an
-  opinion, a question about someone who has gone quiet, once a day something from its own day — one
-  sticker from the chat's catalog, or a turn of its own, with its tools. That turn may be about
-  the chat — looking a thing up, reworking a photo someone posted — or time of its own, to read or
-  make something; it may post what came of it or nothing. It runs in a sandbox that belongs to
-  that chat alone, and ends with a few sentences in a journal Vusan keeps for itself, per chat,
-  which is how it knows the next day what it was up to; asked what it has been doing, it can read
-  further back in it.
+  opinion, a question about someone who has gone quiet, once a day something from its own day — or one
+  sticker from the chat's catalog.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
   a look. A video, a voice message or a link is only its label.
-- **How often** — at most five lines a day per chat, a turn of its own being one, at least ninety minutes apart, and fifteen
+- **How often** — at most five lines a day per chat, at least ninety minutes apart, and fifteen
   reactions; no looks from one to eight in the morning.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
 - **Removal from a group** — initiative stops when Vusan loses posting access and becomes available

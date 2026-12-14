@@ -143,9 +143,7 @@ data class AppConfig(
                     GroupLogConfig(enabled = readBooleanEnv("GROUP_LOG_ENABLED") ?: true),
 
                 // on unless turned off; how often it looks and how much it does are the feature's own numbers.
-                initiative =
-                    InitiativeConfig(ownLife = readBooleanEnv("LIFE_ENABLED") != false)
-                        .takeIf { readBooleanEnv("INITIATIVE_ENABLED") != false },
+                initiative = InitiativeConfig().takeIf { readBooleanEnv("INITIATIVE_ENABLED") != false },
 
                 elevenLabsTts =
                     elevenLabsKey?.let {

@@ -15,8 +15,6 @@ data class InitiativeConfig(
     val intervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
     val maxMessagesPerDay: Int = DEFAULT_MAX_MESSAGES_PER_DAY,
     val quietHours: QuietHours = QuietHours.DEFAULT,
-    /** Whether a look may end in a turn of the bot's own, with tools, and a journal is kept of those. */
-    val ownLife: Boolean = true,
 ) {
 
     init {

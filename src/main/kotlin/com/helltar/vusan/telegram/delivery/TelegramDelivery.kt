@@ -219,18 +219,11 @@ class TelegramDelivery(
         destination: Destination,
         outputs: List<BotOutput>,
         anchorMessageId: Int?,
-    ): DeliveryOutcome =
-        deliverOwnTurn(destination, AgentResult(outputs.map { OutboxItem(it, toPrivate = false) }, comment = null), anchorMessageId)
-
-    override suspend fun deliverOwnTurn(
-        destination: Destination,
-        result: AgentResult,
-        anchorMessageId: Int?,
     ): DeliveryOutcome {
         val plainTarget = DeliveryTarget(destination.chatTarget)
 
         return dispatch(
-            result = result.copy(outputs = result.outputs.map { it.copy(toPrivate = false) }, commentToPrivate = false),
+            result = AgentResult(outputs.map { OutboxItem(it, toPrivate = false) }, comment = null),
             originTarget = plainTarget.copy(replyToMessageId = anchorMessageId),
             currentChatTarget = plainTarget,
             senderPrivateChatId = null,

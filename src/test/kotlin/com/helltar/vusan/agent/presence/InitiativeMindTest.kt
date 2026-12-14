@@ -63,68 +63,6 @@ class InitiativeMindTest {
     }
 
     @Test
-    fun `an act is read with its brief, and is no decision without one`() {
-        assertEquals(
-            InitiativeDecision.Act(brief = "redraw the photo as a postcard", target = 2, why = "it begs for it"),
-            parseInitiativeDecision("""{"action": "act", "brief": "redraw the photo as a postcard", "target": 2, "why": "it begs for it"}"""),
-        )
-        assertEquals(InitiativeDecision.Act(brief = "look up the ferry times"), parseInitiativeDecision("""{"action": "act", "brief": "look up the ferry times"}"""))
-        assertNull(parseInitiativeDecision("""{"action": "act", "brief": " "}"""))
-    }
-
-    @Test
-    fun `the journal is shown to a look that has one`() {
-        fun state(journal: String?) =
-            initiativeState(InitiativeInput(ZonedDateTime.parse("2026-03-02T10:00:00Z"), emptyList(), saidToday = 0, maySpeak = true, journal = journal))
-
-        assertTrue("<journal>\n2026-03-01 18:00: read about tide tables\n</journal>" in state("2026-03-01 18:00: read about tide tables"))
-        assertFalse("<journal>" in state(null))
-    }
-
-    @Test
-    fun `a look is told when an act is not open to it`() {
-        fun state(mayAct: Boolean) =
-            initiativeState(InitiativeInput(ZonedDateTime.parse("2026-03-02T10:00:00Z"), emptyList(), saidToday = 0, maySpeak = true, mayAct = mayAct))
-
-        assertTrue("`act` is not open" in state(mayAct = false))
-        assertFalse("`act` is not open" in state(mayAct = true))
-    }
-
-    @Test
-    fun `a quiet look is told what is open to it, and a look how many turns of its own it had`() {
-        val now = ZonedDateTime.parse("2026-03-02T15:00:00Z")
-        val quiet =
-            initiativeState(
-                InitiativeInput(
-                    now, emptyList(), saidToday = 1, maySpeak = false, mayAct = true,
-                    ownTurnsToday = 0, quietSince = ZonedDateTime.parse("2026-03-02T11:40:00Z"),
-                ),
-            )
-        val after =
-            initiativeState(
-                InitiativeInput(
-                    now, emptyList(), saidToday = 1, maySpeak = true, mayAct = true,
-                    ownTurnsToday = 1, lastOwnTurnAt = ZonedDateTime.parse("2026-03-02T12:05:00Z"),
-                ),
-            )
-        val withoutTurns = initiativeState(InitiativeInput(now, emptyList(), saidToday = 0, maySpeak = true))
-        val sinceLastEvening =
-            initiativeState(
-                InitiativeInput(
-                    now, emptyList(), saidToday = 0, maySpeak = false, mayAct = true,
-                    ownTurnsToday = 0, quietSince = ZonedDateTime.parse("2026-03-01T20:53:00Z"),
-                ),
-            )
-
-        assertTrue("quiet since 11:40: only `act` and `silent` are open" in quiet, quiet)
-        assertFalse("only `silent` and `react`" in quiet, quiet)
-        assertTrue("Turns of your own today: 0." in quiet, quiet)
-        assertTrue("Turns of your own today: 1, the last at 12:05." in after, after)
-        assertFalse("Turns of your own" in withoutTurns, withoutTurns)
-        assertTrue("quiet since yesterday at 20:53:" in sinceLastEvening, sinceLastEvening)
-    }
-
-    @Test
     fun `a decision wrapped in a code fence or in prose is still read`() {
         val answer = """
             Here you go:

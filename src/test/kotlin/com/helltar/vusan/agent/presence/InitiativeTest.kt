@@ -1,6 +1,5 @@
 package com.helltar.vusan.agent.presence
 
-import com.helltar.vusan.agent.AgentResult
 import com.helltar.vusan.agent.grouplog.GroupLogRepository
 import com.helltar.vusan.agent.grouplog.LoggedFiles
 import com.helltar.vusan.config.InitiativeConfig
@@ -280,37 +279,6 @@ class InitiativeTest {
     }
 
     @Test
-    fun `an act is a turn of its own with the photo of its line, and a line of the day`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Act(brief = "redraw it as a postcard", target = 1))
-        val acts = mutableListOf<Triple<ChatRef, OwnAct, List<String>>>()
-        val initiative = initiative(mind, files = FakeFiles(), ownTurn = { chat, act -> acts += Triple(chat, act, act.files.map { it.name }); true })
-
-        val ids = lookWith(initiative, messages = 2) { groupLog.record(photo(nextMessageId++, "media-1", now.minusSeconds(30))) }
-        lookAgain(initiative)
-
-        val (chat, act, files) = acts.single()
-
-        assertEquals(CHAT, chat)
-        assertEquals("redraw it as a postcard", act.brief)
-        assertEquals(ids.first() - 1, act.anchorMessageId)
-        assertEquals(listOf("media-1.jpg"), files)
-        // what it made is a line of the day, so the gap between two lines holds for the next act as well
-        assertEquals(listOf(true, false), mind.inputs.takeLast(2).map { it.mayAct })
-        assertEquals(1, mind.inputs.last().saidToday)
-    }
-
-    @Test
-    fun `an act is not open where no turn of its own can run, and one anyway decided is dropped`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Act(brief = "look it up"))
-        val delivery = FakeDelivery()
-
-        lookWith(initiative(mind, delivery))
-
-        assertFalse(mind.inputs.last().mayAct)
-        assertTrue(delivery.sent.isEmpty())
-    }
-
-    @Test
     fun `what stood above its own last line is read, not new`() = runBlocking {
         val mind = FakeMind(InitiativeDecision.Silent())
         val initiative = initiative(mind)
@@ -506,91 +474,6 @@ class InitiativeTest {
         assertTrue(input.leftAlone.isEmpty(), input.leftAlone.toString())
     }
 
-    @Test
-    fun `a chat gone quiet today gets a look with only an act open, and the act runs`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Act(brief = "draw the harbor at night"))
-        val acts = mutableListOf<OwnAct>()
-        val initiative = initiative(mind, ownTurn = { _, act -> acts += act; false })
-
-        quietLook(initiative) { groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(3 * HOUR))) }
-
-        val input = mind.inputs.single()
-
-        assertEquals(9, input.quietSince?.hour)
-        assertFalse(input.maySpeak)
-        assertTrue(input.mayAct)
-        assertEquals(0, input.ownTurnsToday)
-        assertEquals("draw the harbor at night", acts.single().brief)
-    }
-
-    @Test
-    fun `a quiet chat gets one turn of its own a day, while a silent quiet look comes back hours later`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Silent())
-        val acting = FakeMind(InitiativeDecision.Act(brief = "read about lighthouses"))
-        val silent = initiative(mind, ownTurn = { _, _ -> false })
-        val busy = initiative(acting, ownTurn = { _, _ -> false })
-
-        quietLook(silent) { groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(3 * HOUR))) }
-        busy.tick()
-        repeat(3) {
-            now = now.plusSeconds(HOUR)
-            silent.tick()
-            busy.tick()
-        }
-
-        assertEquals(2, mind.inputs.size)
-        assertEquals(1, acting.inputs.size)
-    }
-
-    @Test
-    fun `its own line standing last keeps a quiet chat from another look until someone writes`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Act(brief = "draw the harbor at night"))
-        val initiative = initiative(mind, ownTurn = { _, _ -> true })
-
-        quietLook(initiative) {
-            groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(4 * HOUR)))
-            groupLog.record(bot("drew the harbor at night", now.minusSeconds(3 * HOUR)))
-        }
-
-        assertTrue(mind.inputs.isEmpty())
-    }
-
-    @Test
-    fun `a line, a reaction or a sticker decided at a quiet look is not sent`() = runBlocking {
-        val delivery = FakeDelivery()
-        val mind = FakeMind(InitiativeDecision.Say("anyone up?"))
-
-        quietLook(initiative(mind, delivery, ownTurn = { _, _ -> false })) {
-            groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(3 * HOUR)))
-        }
-
-        assertEquals(1, mind.inputs.size)
-        assertTrue(delivery.sent.isEmpty())
-    }
-
-    @Test
-    fun `a chat quiet for a day, quiet only lately or without turns of its own gets no quiet look`() = runBlocking {
-        val mind = FakeMind(InitiativeDecision.Silent())
-
-        quietLook(initiative(mind, ownTurn = { _, _ -> false })) {
-            groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(25 * HOUR)))
-        }
-        quietLook(initiative(mind)) { groupLog.record(person(nextMessageId++, "see you tomorrow", now.minusSeconds(3 * HOUR))) }
-        quietLook(initiative(mind, ownTurn = { _, _ -> false })) {
-            groupLog.record(person(nextMessageId++, "back in an hour", now.minusSeconds(HOUR)))
-        }
-
-        assertTrue(mind.inputs.isEmpty())
-    }
-
-    // a quiet chat is noted on the first pass like any other, and looked at once its pause has passed
-    private suspend fun quietLook(initiative: Initiative, before: suspend () -> Unit) {
-        before()
-        initiative.tick()
-        now = now.plusSeconds(LONGEST_PAUSE_SECONDS)
-        initiative.tick()
-    }
-
     // the first pass only notes the chat and draws its pause; the look comes the pass after
     private suspend fun lookWith(
         initiative: Initiative,
@@ -637,7 +520,6 @@ class InitiativeTest {
         chatPosting: ChatPosting = ChatPosting(),
         files: LoggedFiles? = null,
         seesPhotos: () -> Boolean = { true },
-        ownTurn: (suspend (ChatRef, OwnAct) -> Boolean)? = null,
     ) =
         Initiative(
             mind = mind,
@@ -650,7 +532,6 @@ class InitiativeTest {
             leaveAlone = leaveAlone,
             files = files,
             seesPhotos = seesPhotos,
-            ownTurn = ownTurn,
             clock = { now },
             random = Random(1),
             chatPosting = chatPosting,
@@ -672,12 +553,6 @@ class InitiativeTest {
 
         override suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome =
             error("not an unprompted send")
-
-        override suspend fun deliverOwnTurn(
-            destination: Destination,
-            result: AgentResult,
-            anchorMessageId: Int?,
-        ): DeliveryOutcome = error("not a look's send")
 
         override suspend fun deliverUnprompted(
             destination: Destination,
@@ -736,7 +611,5 @@ class InitiativeTest {
 
         // a skipped look retries within ten minutes
         const val RETRY_SECONDS = 10 * 60L + 1
-
-        const val HOUR = 3600L
     }
 }
