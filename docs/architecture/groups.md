@@ -75,8 +75,13 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   number, count as nothing new — a chat where only they write gets no look — are left out of the people asked after,
   and are named to the look under `<left_alone>` so a line of its own is not meant for them either. The answer is one JSON object — `silent`, `react` (one emoji from Telegram's
   free set on one numbered line), `say` (one short plain-text line, optionally a reply to a numbered line) or `sticker`
-  (one entry of the chat's `<sticker_catalog>`, the shortlist a turn is shown, optionally under a numbered line; an id
-  the catalog cannot resolve sends nothing) — and anything unreadable, failed or slower than ninety seconds is silence.
+  (one entry of the chat's `<sticker_catalog>` by its id, or, when none of those fits, the sticker it `want`s in a few
+  words; optionally under a numbered line) — and anything unreadable, failed or slower than ninety seconds is silence.
+  For a want, `StickerShortlist.candidatesFor` searches the chat's whole collection and fills up to eighty with the
+  catalog's draw, and `InitiativeMind.pickSticker`, a second tool-free call shown the want, the line it answers and the
+  candidates' lines, names one or none. None, an id nobody offered or one the chat's collection lacks sends nothing and
+  spends nothing. The catalog stays in the look because the shown stickers are what make one chosen at all: replayed
+  without it, a look asked for a sticker once in 66, against five times with it.
   What it writes is bounded per chat per day (five lines, three stickers, fifteen reactions); its own lines are at least ninety minutes apart and its stickers forty-five, so a lively hour
   cannot take the whole day's count; a decision over either bound is dropped. A sticker spends none of the lines: it
   answers a moment the way a reaction does, and its own count and gap keep it from becoming the bot's whole voice. The line goes out
@@ -111,8 +116,8 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   which is what both the catalog and `searchStickers` match. The description carries the version of the wording it
   was written under (`STICKER_DESCRIPTION_VERSION`); once no new sticker waits, the worker rewrites older ones twenty
   at a time every twenty minutes, the sets chats use most first, and a sticker vision now refuses or fails on keeps
-  the description it had. `TurnSurroundings` puts 24 ready-to-send entries into the current user turn, and an initiative look is shown
-  the same block: six stickers the chat itself reached for lately, then a draw from everything the chat's sets hold, a
+  the description it had. `TurnSurroundings` puts 24 ready-to-send entries into the current user turn, an
+  initiative look is shown the same block, and a pick fills its candidates from the same draw: six stickers the chat itself reached for lately, then a draw from everything the chat's sets hold, a
   set the chat uses often weighing more. The draw is fresh for every turn — the block rides in the user turn, outside the
   cached prefix — and leaves out what the bot sent there lately, which `TelegramDelivery` reports back to the catalog
   and the catalog keeps in memory, with the time of the last one: `sendSticker` refuses a second sticker in a turn, or

@@ -41,11 +41,18 @@ import kotlin.time.TimeSource
 import kotlin.time.toJavaDuration
 
 /**
- * A chat's stickers, as a look shows them and delivery sends them. The sticker catalog answers both: a
- * look hands back the id it read from the block it was shown, so nothing here holds a sticker's own identity.
+ * A chat's stickers, as a look is shown and searches them and delivery sends them. The sticker catalog answers all
+ * three: a look or a pick hands back the id of a sticker it was shown, so nothing here holds a sticker's own identity.
  */
 interface StickerShortlist {
+    suspend fun hasStickers(chat: ChatRef): Boolean
+
+    /** The `<sticker_catalog>` block of ready stickers, as a turn is shown it. */
     suspend fun indexBlockFor(chat: ChatRef): String?
+
+    /** Up to [limit] of the chat's stickers for [want]: what a search finds first, then a varied draw. */
+    suspend fun candidatesFor(chat: ChatRef, want: String, limit: Int): List<StickerCandidate>
+
     suspend fun fileIdFor(chat: ChatRef, id: Long): String?
 }
 
@@ -186,7 +193,8 @@ class Initiative(
         // and gap keep it from becoming the bot's whole voice
         val maySticker =
             state.stickers < MAX_STICKERS_PER_DAY &&
-                    state.lastStickerAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_STICKERS) } != false
+                    state.lastStickerAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_STICKERS) } != false &&
+                    stickers?.hasStickers(chat) == true
 
         val skip =
             when {
@@ -226,8 +234,9 @@ class Initiative(
                 groupMemory = groupMemory?.invoke(chat).orEmpty(),
                 diary = diary?.invoke(chat),
                 leftAlone = leftAloneLines(entries, leftAlone),
-                // each serves only what is still open, so a spent allowance pays for neither
+                // serves only a line of its own, so a spent day pays for none
                 quietLately = if (maySpeak) quietLately(chat, now, leftAlone.keys) else emptyList(),
+                maySticker = maySticker,
                 stickerCatalog = if (maySticker) stickers?.indexBlockFor(chat) else null,
                 photos = photosOf(glance),
             )
@@ -327,6 +336,9 @@ class Initiative(
             is InitiativeDecision.Sticker -> sticker(chat, state, glance, decision, allowed.sticker)
         }
 
+    // a look picks from the few it was shown, or says what it is after when none of them fits: then the chat's whole
+    // collection is searched for it and a second call picks among what came back, so the choice is not held to a
+    // handful drawn before anyone knew what was wanted
     private suspend fun sticker(
         chat: ChatRef,
         state: ChatState,
@@ -334,20 +346,51 @@ class Initiative(
         decision: InitiativeDecision.Sticker,
         maySticker: Boolean,
     ): String {
-        if (!maySticker) return "action=[sticker] result=[over budget]"
+        val asked = decision.id?.let { "id=[$it]" } ?: "want=[${decision.want}]"
+        val shortlist = stickers?.takeIf { maySticker } ?: return "action=[sticker] result=[over budget] $asked"
 
-        // an id the shortlist never listed, or no shortlist at all, sends nothing
+        val (picked, found) = decision.id?.let { it to "" } ?: searchedSticker(chat, shortlist, glance, decision)
+
+        // an unreadable pick, an id nobody offered or a sticker gone since sends nothing and spends nothing
         val fileId =
-            stickers?.fileIdFor(chat, decision.id)
-                ?: return "action=[sticker] result=[no such sticker] id=[${decision.id}]"
+            picked?.let { shortlist.fileIdFor(chat, it) }
+                ?: return "action=[sticker] result=[nothing fit] $asked$found"
         val anchor = decision.replyTo?.let(glance::messageIdOf)
 
         state.stickers++
         state.lastStickerAt = clock()
-        send(chat, BotOutput.Sticker(fileId, catalogId = decision.id), anchor)
+        send(chat, BotOutput.Sticker(fileId, catalogId = picked), anchor)
 
-        return "action=[sticker] id=[${decision.id}]" + anchor?.let { " msg=[$it]" }.orEmpty()
+        return "action=[sticker] id=[$picked]" + decision.want?.let { " want=[$it]" }.orEmpty() + found +
+                anchor?.let { " msg=[$it]" }.orEmpty()
     }
+
+    // the id picked for the look's want, if any, and how many candidates the pick was shown, for the log
+    private suspend fun searchedSticker(
+        chat: ChatRef,
+        shortlist: StickerShortlist,
+        glance: Glance,
+        decision: InitiativeDecision.Sticker,
+    ): Pair<Long?, String> {
+        val want = requireNotNull(decision.want)
+        val candidates = shortlist.candidatesFor(chat, want, MAX_STICKER_CANDIDATES)
+        val answering = decision.replyTo?.let(glance::lineOf)
+
+        val picked =
+            candidates.takeIf { it.isNotEmpty() }
+                ?.let { pickSticker(chat, StickerPick(want, answering, it)) }
+                ?.takeIf { id -> candidates.any { it.id == id } }
+
+        return picked to " candidates=[${candidates.size}]"
+    }
+
+    private suspend fun pickSticker(chat: ChatRef, pick: StickerPick): Long? =
+        runCatching { withTimeoutOrNull(MIND_TIMEOUT) { mind.pickSticker(pick) } }
+            .getOrElse {
+                it.rethrowIfCancellation()
+                log.warn(it) { "sticker pick failed: chat=[$chat]" }
+                null
+            }
 
     private suspend fun send(chat: ChatRef, output: BotOutput, anchor: Int?) {
         val posting = chatPosting[chat]
@@ -402,6 +445,9 @@ class Initiative(
         // stickers keep their own count and gap, apart from the lines
         const val MAX_STICKERS_PER_DAY = 3
         val MIN_GAP_BETWEEN_STICKERS = 45.minutes
+
+        // what a pick reads: room for every close search match and a varied rest, at a few thousand tokens
+        const val MAX_STICKER_CANDIDATES = 80
 
         const val BUDGET_SPENT = "budget spent"
 
@@ -473,6 +519,9 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
         get() = photoLines
 
     fun messageIdOf(number: Int): Int? = targets[number]
+
+    /** The numbered line as the look showed it, author and all. */
+    fun lineOf(number: Int): String? = lines.firstOrNull { it.number == number }?.let { "${it.author}: ${it.content}" }
 
     private companion object {
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

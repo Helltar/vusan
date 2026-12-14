@@ -284,6 +284,24 @@ class StickerCatalogTest {
     }
 
     @Test
+    fun `a look's candidates put what the search finds first, then fill up from the draw`() = runBlocking {
+        val stickers = (1..60).map { sticker("a$it") }
+        val catalog = catalog(FakeStickerClient(setOf = stickers), visionAnswer = "unused")
+
+        catalog.learn(stickers.first())
+        val fox = stickers[41].fileUniqueId
+        describeStored { uniqueId -> if (uniqueId == fox) "fox yawning | for: good night" else "penguin waving" }
+
+        val candidates = catalog.candidatesFor(testChat(CHAT), "good night", 10)
+
+        assertEquals(stickerId(fox), candidates.first().id)
+        assertContains(candidates.first().line, "fox yawning | for: good night")
+        assertEquals(10, candidates.map { it.id }.distinct().size)
+        assertTrue(catalog.hasStickers(testChat(CHAT)))
+        assertTrue(!catalog.hasStickers(testChat(OTHER_CHAT)))
+    }
+
+    @Test
     fun `send sticker rejects an id from a different chat catalog`() = runBlocking {
         val client = FakeStickerClient(setOf = listOf(sticker("a")))
         val catalog = catalog(client, visionAnswer = "penguin waving")

@@ -8,6 +8,7 @@ import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.textReply
 import java.time.ZonedDateTime
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -60,6 +61,14 @@ class InitiativeMindTest {
             InitiativeDecision.Sticker(id = 42, replyTo = 3, why = "the joke landed"),
             parseInitiativeDecision("""{"action": "sticker", "id": 42, "reply_to": 3, "why": "the joke landed"}"""),
         )
+
+        assertEquals(
+            InitiativeDecision.Sticker(want = "slow clap", replyTo = 3, why = "the joke landed"),
+            parseInitiativeDecision("""{"action": "sticker", "want": "slow clap", "reply_to": 3, "why": "the joke landed"}"""),
+        )
+
+        // the catalog's id is what it can send without a search
+        assertEquals(InitiativeDecision.Sticker(id = 42), parseInitiativeDecision("""{"action": "sticker", "id": 42, "want": "slow clap"}"""))
     }
 
     @Test
@@ -80,6 +89,7 @@ class InitiativeMindTest {
         assertNull(parseInitiativeDecision("""{"action": "react", "target": 3}"""))
         assertNull(parseInitiativeDecision("""{"action": "say", "text": "  "}"""))
         assertNull(parseInitiativeDecision("""{"action": "sticker", "reply_to": 2}"""))
+        assertNull(parseInitiativeDecision("""{"action": "sticker", "want": " ", "reply_to": 2}"""))
         assertNull(parseInitiativeDecision("""{"action": "sing", "text": "la"}"""))
         assertNull(parseInitiativeDecision("""{"action": "say", "text": "unterminated"""))
         assertNull(parseInitiativeDecision("nothing to add"))
@@ -163,17 +173,40 @@ class InitiativeMindTest {
     }
 
     @Test
-    fun `the sticker shortlist appears as the catalog wrote it, only when the chat has one`() {
+    fun `a look is told when the sticker is closed to it, and shown the catalog only while it is open`() {
         val block = "<sticker_catalog>\n#3 penguin waving\n</sticker_catalog>"
 
-        assertFalse("<sticker_catalog>" in initiativeState(input()))
-        assertTrue(block in initiativeState(input(stickerCatalog = block)))
+        assertFalse("`sticker` is closed" in initiativeState(input(maySticker = true)))
+        assertTrue("`sticker` is closed" in initiativeState(input(maySticker = false)))
+        assertTrue(block in initiativeState(input(maySticker = true, stickerCatalog = block)))
+        assertFalse(block in initiativeState(input(maySticker = false, stickerCatalog = block)))
+    }
+
+    @Test
+    fun `a pick is shown what was wanted, the line it answers and the candidates, and read back as an id`() {
+        val pick =
+            StickerPick(
+                want = "slow clap",
+                answering = "bob: the bridge is closed again",
+                candidates = listOf(StickerCandidate(3, "#3 man clapping slowly | for: sarcastic applause")),
+            )
+
+        val state = stickerPickState(pick)
+
+        assertContains(state, "<want>\nslow clap\n</want>")
+        assertContains(state, "bob: the bridge is closed again")
+        assertContains(state, "#3 man clapping slowly | for: sarcastic applause")
+
+        assertEquals(3, parseStickerPick("""{"id": 3}"""))
+        assertNull(parseStickerPick("""{"id": null}"""))
+        assertNull(parseStickerPick("none fits"))
     }
 
     private fun input(
         maySpeak: Boolean = true,
         diary: String? = null,
         quietLately: List<String> = emptyList(),
+        maySticker: Boolean = true,
         stickerCatalog: String? = null,
         chatTitle: String? = null,
         chatDescription: String? = null,
@@ -186,6 +219,7 @@ class InitiativeMindTest {
             maySpeak = maySpeak,
             diary = diary,
             quietLately = quietLately,
+            maySticker = maySticker,
             stickerCatalog = stickerCatalog,
             chatTitle = chatTitle,
             chatDescription = chatDescription,

@@ -181,34 +181,73 @@ class InitiativeTest {
     }
 
     @Test
-    fun `a sticker from the shortlist goes out under the message it answers`() = runBlocking {
+    fun `a sticker from the catalog the look was shown goes out by its id, with no search`() = runBlocking {
         val delivery = FakeDelivery()
-        val mind = FakeMind(InitiativeDecision.Sticker(id = 3, replyTo = 2))
+        val mind = FakeMind(InitiativeDecision.Sticker(id = 4, replyTo = 2))
+        val shortlist = FakeShortlist(mapOf(3L to "file-3", 4L to "file-4"))
 
-        val ids = lookWith(initiative(mind, delivery, stickers = FakeShortlist(mapOf(3L to "file-3"))))
+        val ids = lookWith(initiative(mind, delivery, stickers = shortlist))
 
-        assertEquals(listOf(Sent(CHAT, BotOutput.Sticker("file-3", catalogId = 3), anchor = ids[1])), delivery.sent)
-        assertTrue("#3" in mind.inputs.single().stickerCatalog.orEmpty())
+        assertEquals(listOf(Sent(CHAT, BotOutput.Sticker("file-4", catalogId = 4), anchor = ids[1])), delivery.sent)
+        assertTrue("#4" in mind.inputs.single().stickerCatalog.orEmpty())
+        assertTrue(shortlist.wants.isEmpty())
+        assertTrue(mind.picks.isEmpty())
     }
 
     @Test
-    fun `a sticker the shortlist does not list is not sent`() = runBlocking {
+    fun `an id the chat's collection does not have is not sent`() = runBlocking {
         val delivery = FakeDelivery()
-        val shortlist = FakeShortlist(mapOf(3L to "file-3"))
 
-        lookWith(initiative(FakeMind(InitiativeDecision.Sticker(id = 9)), delivery, stickers = shortlist))
+        lookWith(initiative(FakeMind(InitiativeDecision.Sticker(id = 9)), delivery, stickers = FakeShortlist(mapOf(3L to "file-3"))))
 
         assertTrue(delivery.sent.isEmpty())
     }
 
     @Test
-    fun `a chat without a shortlist is shown none and sends none`() = runBlocking {
+    fun `a sticker is searched for by what the look wants and goes out under the message it answers`() = runBlocking {
         val delivery = FakeDelivery()
-        val mind = FakeMind(InitiativeDecision.Sticker(id = 3))
+        val mind = FakeMind(InitiativeDecision.Sticker(want = "slow clap", replyTo = 2), pick = 3)
+        val shortlist = FakeShortlist(mapOf(3L to "file-3", 4L to "file-4"))
 
-        lookWith(initiative(mind, delivery))
+        val ids = lookWith(initiative(mind, delivery, stickers = shortlist))
 
+        assertEquals(listOf(Sent(CHAT, BotOutput.Sticker("file-3", catalogId = 3), anchor = ids[1])), delivery.sent)
+        assertEquals(listOf("slow clap"), shortlist.wants)
+
+        val pick = mind.picks.single()
+        assertEquals("slow clap", pick.want)
+        assertEquals(listOf(3L, 4L), pick.candidates.map { it.id })
+        assertTrue(pick.answering.orEmpty().endsWith("plan m${ids[1]}"), pick.answering)
+    }
+
+    @Test
+    fun `nothing fit, or an id the pick was not offered, sends nothing and spends nothing`() = runBlocking {
+        val shortlist = FakeShortlist(mapOf(3L to "file-3"))
+
+        listOf<Long?>(null, 9).forEach { picked ->
+            val delivery = FakeDelivery()
+            val mind = FakeMind(InitiativeDecision.Sticker(want = "slow clap"), pick = picked)
+            val initiative = initiative(mind, delivery, stickers = shortlist)
+
+            lookWith(initiative)
+            lookAgain(initiative)
+
+            assertTrue(delivery.sent.isEmpty())
+            // a sticker that never went out leaves the allowance and its gap untouched
+            assertEquals(listOf(true, true), mind.inputs.map { it.maySticker })
+        }
+    }
+
+    @Test
+    fun `a chat without stickers has the sticker closed and sends none`() = runBlocking {
+        val delivery = FakeDelivery()
+        val mind = FakeMind(InitiativeDecision.Sticker(want = "slow clap"), pick = 3)
+
+        lookWith(initiative(mind, delivery, stickers = FakeShortlist(emptyMap())))
+
+        assertFalse(mind.inputs.single().maySticker)
         assertNull(mind.inputs.single().stickerCatalog)
+        assertTrue(mind.picks.isEmpty())
         assertTrue(delivery.sent.isEmpty())
     }
 
@@ -216,7 +255,7 @@ class InitiativeTest {
     @Test
     fun `a sticker spends none of the day's lines`() = runBlocking {
         val delivery = FakeDelivery()
-        val mind = FakeMind(InitiativeDecision.Sticker(id = 3))
+        val mind = FakeMind(InitiativeDecision.Sticker(want = "slow clap"), pick = 3)
         val initiative = initiative(mind, delivery, maxMessagesPerDay = 0, stickers = FakeShortlist(mapOf(3L to "file-3")))
 
         lookWith(initiative)
@@ -225,11 +264,10 @@ class InitiativeTest {
         assertEquals(listOf(Sent(CHAT, BotOutput.Sticker("file-3", catalogId = 3), anchor = null)), delivery.sent)
     }
 
-    // a look the stickers are closed to is not even shown the catalog
     @Test
     fun `stickers keep a count and a gap of their own`() = runBlocking {
         val delivery = FakeDelivery()
-        val mind = FakeMind(InitiativeDecision.Sticker(id = 3))
+        val mind = FakeMind(InitiativeDecision.Sticker(want = "slow clap"), pick = 3)
         val initiative = initiative(mind, delivery, stickers = FakeShortlist(mapOf(3L to "file-3")))
 
         lookWith(initiative)
@@ -240,7 +278,7 @@ class InitiativeTest {
             lookAgain(initiative)
         }
 
-        assertEquals(listOf(false, true, false, false, true), mind.inputs.map { it.stickerCatalog == null })
+        assertEquals(listOf(true, false, true, true, false), mind.inputs.map { it.maySticker })
         assertEquals(3, delivery.sent.size)
         assertEquals(listOf(0, 0, 0, 0, 0), mind.inputs.map { it.saidToday })
     }
@@ -624,9 +662,19 @@ class InitiativeTest {
 
     private class FakeShortlist(private val stickers: Map<Long, String>) : StickerShortlist {
 
+        val wants = mutableListOf<String>()
+
+        override suspend fun hasStickers(chat: ChatRef): Boolean = stickers.isNotEmpty()
+
         override suspend fun indexBlockFor(chat: ChatRef): String? =
             stickers.keys.takeIf { it.isNotEmpty() }
                 ?.joinToString("\n", "<sticker_catalog>\n", "\n</sticker_catalog>") { "#$it penguin waving" }
+
+        override suspend fun candidatesFor(chat: ChatRef, want: String, limit: Int): List<StickerCandidate> {
+            wants += want
+
+            return stickers.keys.map { StickerCandidate(it, "#$it penguin clapping slowly") }
+        }
 
         override suspend fun fileIdFor(chat: ChatRef, id: Long): String? = stickers[id]
     }
@@ -634,15 +682,23 @@ class InitiativeTest {
     private class FakeMind(
         private val decision: InitiativeDecision? = null,
         private val failure: Throwable? = null,
+        private val pick: Long? = null,
     ) : InitiativeMind {
 
         val inputs = mutableListOf<InitiativeInput>()
+        val picks = mutableListOf<StickerPick>()
 
         override suspend fun decide(input: InitiativeInput): InitiativeDecision? {
             inputs += input
             failure?.let { throw it }
 
             return decision
+        }
+
+        override suspend fun pickSticker(pick: StickerPick): Long? {
+            picks += pick
+
+            return this.pick
         }
     }
 

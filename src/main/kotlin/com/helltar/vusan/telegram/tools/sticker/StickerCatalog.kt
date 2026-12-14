@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.tools.sticker
 
+import com.helltar.vusan.agent.presence.StickerCandidate
 import com.helltar.vusan.agent.presence.StickerShortlist
 import com.helltar.vusan.agent.neutralizePromptBlocks
 import com.helltar.vusan.common.collapseWhitespaceAndCap
@@ -229,16 +230,27 @@ class StickerCatalog(
     /**
      * The shortlist for a turn in [chat], or `null` when there is nothing worth showing.
      */
-    override suspend fun indexBlockFor(chat: ChatRef): String? = indexBlockFor(chat.id)
-
-    private suspend fun indexBlockFor(chatId: Long): String? {
-        val entries = describedEntriesFor(chatId)
+    override suspend fun indexBlockFor(chat: ChatRef): String? {
+        val entries = describedEntriesFor(chat.id, MAX_INDEX_ENTRIES)
         if (entries.isEmpty()) return null
 
         return xmlBlock(
             "sticker_catalog",
             entries.joinToString("\n", transform = StickerEntry::catalogLine),
         )
+    }
+
+    override suspend fun hasStickers(chat: ChatRef): Boolean = repository.describedStickersFor(chat.id).isNotEmpty()
+
+    override suspend fun candidatesFor(chat: ChatRef, want: String, limit: Int): List<StickerCandidate> {
+        val left = sentLatelyIn(chat.id)
+        val found = searchIn(chat.id, want, limit / 2).filterNot { it.id in left }
+        val drawn = describedEntriesFor(chat.id, limit)
+
+        return (found + drawn)
+            .distinctBy { it.id }
+            .take(limit)
+            .map { StickerCandidate(it.id, it.catalogLine()) }
     }
 
     /** Finds described stickers from every set this chat used, ranked by textual meaning. */
@@ -476,7 +488,8 @@ class StickerCatalog(
             .orEmpty()
             .filter { it.type == null || it.type == REGULAR_STICKER }
 
-    private suspend fun describedEntriesFor(chatId: Long): List<StickerEntry> {
+    // a few of what the chat reached for lately, then a draw weighted toward its frequent sets
+    private suspend fun describedEntriesFor(chatId: Long, size: Int): List<StickerEntry> {
         val stickers = repository.describedStickersFor(chatId)
         if (stickers.isEmpty()) return emptyList()
 
@@ -499,7 +512,7 @@ class StickerCatalog(
                 .groupBy { it.entry.setName }
                 .mapValues { (_, stickers) -> stickers.toMutableList() }
 
-        weightedDraw(remainingBySet, repository.setWeightsFor(chatId), MAX_INDEX_ENTRIES - selected.size, random)
+        weightedDraw(remainingBySet, repository.setWeightsFor(chatId), size - selected.size, random)
             .forEach { selected[it.entry.id] = it }
 
         return selected.values.map { it.entry }
