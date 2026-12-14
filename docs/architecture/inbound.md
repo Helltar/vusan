@@ -4,8 +4,9 @@ Steps 1–3 of the [request lifecycle](../architecture.md#request-lifecycle): fr
 turn starts from. Next: [running a turn](turn.md).
 
 1. **Receive** — `TelegramBotRunner` long-polls via `TelegramBotsLongPollingApplication`, funnels updates into a
-   channel, and dispatches each message by content (text/command, rich message, sticker, voice, audio, photo, video,
-   video note, GIF, document). Album (media group) parts arrive as separate updates sharing a `media_group_id`; the
+   channel, batches them, and hands each message to `MessageDispatcher`, which reads it by content (text/command,
+   rich message, sticker, voice, audio, photo, video, video note, GIF, document) after asking `MessageGate` whether it
+   is the bot's to answer. Album (media group) parts arrive as separate updates sharing a `media_group_id`; the
    runner buffers them until that album has been quiet for `ALBUM_QUIET_PERIOD` (or hits the ten-item cap) and handles
    the batch as one gallery message: the caption may sit on any album part, every inspectable item becomes an
    `AttachedFile` on the turn, the sandbox and image editing take them all, and the agent is told that vision sees only
@@ -45,7 +46,7 @@ turn starts from. Next: [running a turn](turn.md).
    drops every update id the replay already queued — a button press, a widget vote or a poll answer has no
    per-message claim to stop it being handled twice.
 
-2. **Filter** — the allowlist (`ALLOWED_IDS`, and the `OWNER_ID` it never needs to list) comes first, in `TelegramBotRunner.passesAllowlist`, on the polling loop
+2. **Filter** — the allowlist (`ALLOWED_IDS`, and the `OWNER_ID` it never needs to list) comes first, in `MessageGate.passesAllowlist`, on the polling loop
    itself: an update from a chat and user it does not name is dropped there, before the transcript, the sticker catalog,
    album buffering or a dispatch coroutine can cost anything, and only a message actually aimed at the bot is logged as
    denied. `BANNED_IDS` is checked first and wins over the allowlist, so a banned user is denied inside a chat that is
@@ -57,15 +58,15 @@ turn starts from. Next: [running a turn](turn.md).
    collect is precisely what nobody addressed to the bot: `recordGroupLog` writes the group transcript row, and
    `learnSticker` teaches the catalog which sets the chat uses. Both sit ahead of album buffering too, so each part of a
    gallery is seen individually. `MessageFilter.shouldHandle` then drops messages the bot shouldn't answer (in groups:
-   only replies, mentions, or targeted commands), and past it `isAccepted` claims the message in `AnsweredMessages`; a
+   only replies, mentions, or targeted commands), and past it `MessageGate.accepts` claims the message in `AnsweredMessages`; a
    message already claimed is dropped with a warning, because Telegram hands the same one over more than once — as an
    edit of it, and as a plain redelivery under a fresh update id, which the polling session's own duplicate filter does
    not catch. An ephemeral command — `/tasks`, `/clear` or `/sandbox` in a group, sent so by a client that knows them as such — has no message id, so `shouldHandle` takes
-   it as addressed, `isAccepted` does not dedupe it and the group log skips it; a reply to the bot's ephemeral answer
+   it as addressed, `MessageGate.accepts` does not dedupe it and the group log skips it; a reply to the bot's ephemeral answer
    is ephemeral itself, and `dispatch` turns any ephemeral message that is not a command into a private note to write
    in the open (`TelegramDelivery.sendForSenderOnly`), since the agent's own delivery is not ephemeral and a public
    answer to a private message would leak it. On the text, caption and album paths a group message `shouldHandle` turned away gets one more look when
-   `ADDRESSING_ENABLED` is on: `TelegramBotRunner.acceptance` builds an `AmbientCandidate`
+   `ADDRESSING_ENABLED` is on: `MessageGate.acceptance` builds an `AmbientCandidate`
    (`telegram/inbound/AmbientCandidates.kt` — typed text or a caption only, never a forward, command, bot or
    channel post; an edit counts only when it names the bot) and asks `addressing/AmbientAddressing`. That puts it to a classifier model of its own only when
    the message names the bot, its author has a turn under way (`AgentRunner.hasTurnUnderWay`), or the bot spoke within
@@ -80,7 +81,7 @@ turn starts from. Next: [running a turn](turn.md).
 3. **Normalize** — text is sanitized (`MessageSanitizer`); voice/audio is transcribed (`VoiceTranscriber` → `stt/`);
    stickers become a metadata prompt; a rich message — which never carries `text` — is flattened back into rich markdown
    (`telegram/inbound/RichMessageText.kt`), both as its own input and when one is quoted in a reply, capped on the way
-   in by `TelegramBotRunner.MAX_RICH_MESSAGE_CHARS` — well under the 32768 characters Telegram allows a rich message
+   in by `MessageDispatcher.MAX_RICH_MESSAGE_CHARS` — well under the 32768 characters Telegram allows a rich message
    against plain text's 4096, and a different constant from the outbound cap `MessageTools` enforces; replied-message
    context is wrapped in `<reply_context>`/`<user_message>` — `telegram/` reads the update, and `agent/TurnInput.kt`
    writes those blocks, as it writes every block the request arrives in; current or replied photo, video, and document input becomes
