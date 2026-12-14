@@ -75,6 +75,15 @@ class SandboxManagementTools(
             "Nothing was running in the sandbox, so there was nothing to restart; the next command starts a fresh session."
         }
     }
+
+    @Tool(SandboxManagementToolDescriptions.RESET_SANDBOX)
+    suspend fun resetSandbox(): String = suspendToolGuard {
+        if (sandbox.reset()) {
+            "The sandbox is empty again. Every file, installed dependency and snapshot is gone, and so is any site published from it; the next command starts in a new home."
+        } else {
+            "There was no sandbox to reset; the next command starts in an empty home."
+        }
+    }
 }
 
 private fun missing(id: String): String = "This sandbox has no snapshot `$id`; `sandboxStatus` lists the ones it keeps"

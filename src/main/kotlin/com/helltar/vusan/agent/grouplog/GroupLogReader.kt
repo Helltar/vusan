@@ -201,7 +201,7 @@ class GroupLogReader(
             append("how you remembered the day, not what was said")
             append(if (todayFilter != null) ", and today is quoted. " else ". ")
             append("For exact words, a link, or who wrote something, read one day at a time (`from` = `yyyy-MM-dd`) ")
-            append("or search with `searchGroupLog`. ")
+            append("or search with `searchGroupLog` from the `group_log_search` group. ")
             append(COUNT_FROM_HEADER)
 
             if (entries.size < written.size) {

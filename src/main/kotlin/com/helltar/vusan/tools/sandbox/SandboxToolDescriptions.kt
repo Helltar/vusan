@@ -90,14 +90,6 @@ internal object SandboxToolDescriptions {
     const val EDIT_REPLACE_ALL =
         "`true` replaces every occurrence of the passage; `false`, the default, requires it to occur exactly once."
 
-    const val RESET_SANDBOX =
-        "Empties this person's sandbox completely and starts it over as a new, empty home. " +
-                "Use when the user asks to wipe or reset their sandbox, or when its home is beyond saving. " +
-                "Anything still running in it is stopped. " +
-                "Every file, project and installed dependency is removed permanently and cannot be recovered afterward, and its snapshots go with it. " +
-                "A site published from it is taken down with it and its address is never served again, so say so before resetting while a site is up. " +
-                "Use `rm` through `runCommand` instead when only some files should go."
-
     const val SEND_FILES =
         "Sends finished files from the sandbox to the chat: images as photos, GIFs as animations, videos as videos, and other files as documents, unless `sendAs` asks for something else. " +
                 "Files may come from this person's other chats; send only files requested for the current chat. " +

@@ -73,9 +73,6 @@ both values the tools are not registered and the bot never mentions them; see
 - **Reading and editing** — `readSandboxFile` returns a text file with line numbers, a range at a time.
   `editSandboxFile` replaces one exact passage, so a change to a long file costs the passage rather
   than the whole file. Both refuse binary files and files over 2 MB, which the shell handles.
-- **`resetSandbox`** — deletes the sandbox with its home and its snapshots, for one too full or
-  tangled to repair file by file. A site published from it goes down too, and its address is never
-  served again.
 - **Privacy** — what a command creates stays in the sandbox until the agent sends it. A request in a
   group reaches the same files as private chat: files are shared across chats on purpose, history is
   not.
@@ -101,7 +98,7 @@ Every command is a fresh shell starting at the home.
   a command's own — a `pkill` that took the session down, background jobs left to fill the process
   limit.
 
-## Snapshots, status and restarts
+## Snapshots, status, restarts and resets
 
 These tools wait behind the `sandbox_management` group, since a turn rarely needs them.
 
@@ -117,6 +114,9 @@ These tools wait behind the `sandbox_management` group, since a turn rarely need
   Asking never creates a sandbox for someone who has none.
 - **`restartSandbox`** — ends every process, background servers and stuck jobs included, and keeps
   every file.
+- **`resetSandbox`** — deletes the sandbox with its home and its snapshots, for one too full or
+  tangled to repair file by file. A site published from it goes down too, and its address is never
+  served again.
 
 A snapshot is a way back inside the sandbox, not a backup: it lives beside the home on the server and
 goes wherever the home goes.

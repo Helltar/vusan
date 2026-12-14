@@ -33,6 +33,7 @@ import com.helltar.vusan.tools.files.FileDownloadClient
 import com.helltar.vusan.tools.files.FileTools
 import com.helltar.vusan.tools.giphy.GiphyClient
 import com.helltar.vusan.tools.giphy.GiphyTools
+import com.helltar.vusan.tools.grouplog.GroupLogSearchTools
 import com.helltar.vusan.tools.grouplog.GroupLogTools
 import com.helltar.vusan.tools.imagegen.AnimationTools
 import com.helltar.vusan.tools.imagegen.ImageAuth
@@ -301,6 +302,7 @@ class ToolCatalogFactory(
 
             if (groupLog != null && groupLogReader != null) {
                 tools(GroupLogTools(groupLogReader, context, groupLog.zone))
+                tools(ToolGroup.GROUP_LOG_SEARCH, GroupLogSearchTools(groupLogReader, context, groupLog.zone))
             }
 
             diary?.let { tools(DiaryTools(it, context, chatReadBudgetChars)) }

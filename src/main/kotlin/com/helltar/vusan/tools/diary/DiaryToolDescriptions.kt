@@ -5,7 +5,7 @@ internal object DiaryToolDescriptions {
     const val READ_DIARY =
         "Reads your own diary about this group: an entry for each day worth one, and entries looking back over each week and month, some from before the chat log begins. " +
                 """Use it when the conversation reaches back past the few days your `<diary>` block shows: "remember when…", "what were we on about last month", "when did we last talk about NAME", what a given month was like. """ +
-                "For what exactly was said, `readGroupLog` and `searchGroupLog` are the record and the diary only how you remembered it. " +
+                "For what exactly was said, `readGroupLog` and its search, `searchGroupLog` in the `group_log_search` group, are the record and the diary only how you remembered it. " +
                 "Only a group has a diary."
 
     const val READ_DIARY_FROM =

@@ -28,8 +28,8 @@ history still uses `(userId, chatId)`; only the files and the commands running i
   `no answer from the sandbox server`. Why a session ended under a command, or ended last, is turned into a sentence here as
   well, from the reasons the protocol names.
 - **`SandboxTools`** — the model-facing surface: run a command and read its output, cancel it, write, read and edit
-  a file, reset the sandbox, send files out. **`SandboxManagementTools`**, behind the `sandbox_management` group,
-  takes, restores and deletes snapshots of the home, reports the sandbox's status and restarts it; a snapshot is
+  a file, send files out. **`SandboxManagementTools`**, behind the `sandbox_management` group,
+  takes, restores and deletes snapshots of the home, reports the sandbox's status, restarts it and resets it; a snapshot is
   refused while a command runs, and an id is looked up among the person's own snapshots before it reaches a path. It copies each of
   the turn's files into a directory of the turn's own before the first command that might want them, and renders a
   command as text the model can act on — the exit code, and the session limit that explains it

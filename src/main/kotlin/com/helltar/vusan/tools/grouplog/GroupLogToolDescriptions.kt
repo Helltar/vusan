@@ -12,7 +12,7 @@ internal object GroupLogToolDescriptions {
                 "What a transcription or a look found is kept on the line after, under `read from its file`. " +
                 "A stretch too long to quote comes a page at a time, and the result names the `page` value that continues it; one spanning several days gives its past days as your diary entries instead, so read a single day for its exact words. " +
                 "The result header carries the exact message count for the stretch, so answer how many and how often from it and never by counting the quoted lines. " +
-                "To find whether, when or by whom something was mentioned, use `searchGroupLog` instead. " +
+                "To find whether, when or by whom something was mentioned, use `searchGroupLog` instead, from the `group_log_search` group. " +
                 "Use these messages as your evidence and answer from them; do not paste the transcript back to the user, and name a message by its number only when someone needs to find it. " +
                 "You cannot erase this log: when asked to forget what the group said, say that only the bot's owner can."
 

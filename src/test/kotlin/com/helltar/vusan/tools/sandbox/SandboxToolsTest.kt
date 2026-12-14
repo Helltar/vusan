@@ -66,6 +66,7 @@ class SandboxToolsTest {
     private val deletes = mutableListOf<String>()
     private var creations = 0
     private var resets = 0
+    private lateinit var handle: SandboxClient.PersonSandbox
 
     private fun tools(
         info: String = execInfo(),
@@ -137,6 +138,7 @@ class SandboxToolsTest {
 
         val sandbox = SandboxClient(Http.createClient(engine), "http://regolith:8080", "test-token").sandboxOf(requireNotNull(context.personKeyOrNull))
         shelf.connectSandbox(sandbox)
+        handle = sandbox
 
         return SandboxTools(sandbox, outbox, shelf)
     }
@@ -412,7 +414,8 @@ class SandboxToolsTest {
             name = "unused.csv", fileSizeBytes = 1, mimeType = "text/csv", kind = AttachedFileKind.OTHER,
             loadBytes = { error("A reset must not download attachments") },
         )
-        val result = tools(attached = listOf(attached)).resetSandbox()
+        tools(attached = listOf(attached))
+        val result = SandboxManagementTools(handle).resetSandbox()
         assertEquals(1, resets)
         assertEquals(0, creations, "a reset made a sandbox in order to delete it")
         assertTrue(writes.isEmpty())
@@ -436,7 +439,8 @@ class SandboxToolsTest {
         sandbox.writeSandboxFile("notes.txt", "hello")
         assertEquals(1, creations)
 
-        sandbox.resetSandbox()
+        // the reset is the management set's, on the same handle as the shell tools, as a turn builds them
+        SandboxManagementTools(handle).resetSandbox()
         sandbox.runCommand("ls")
 
         assertEquals(2, creations)

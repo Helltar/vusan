@@ -36,4 +36,12 @@ internal object SandboxManagementToolDescriptions {
         "Restarts this person's sandbox: every process in it ends, background servers and stuck jobs included, while every file stays. " +
                 "Use it when leftover processes hold a port, fill the memory or the process limit, or keep the sandbox from answering, and canceling one command is not enough. " +
                 "Commands still running end interrupted; the next command starts a fresh session."
+
+    const val RESET_SANDBOX =
+        "Empties this person's sandbox completely and starts it over as a new, empty home. " +
+                "Use when the user asks to wipe or reset their sandbox, or when its home is beyond saving. " +
+                "Anything still running in it is stopped. " +
+                "Every file, project and installed dependency is removed permanently and cannot be recovered afterward, and its snapshots go with it. " +
+                "A site published from it is taken down with it and its address is never served again, so say so before resetting while a site is up. " +
+                "Use `rm` through `runCommand` instead when only some files should go."
 }

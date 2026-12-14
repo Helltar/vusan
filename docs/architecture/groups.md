@@ -35,7 +35,10 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
   a "how many" answer must not be a tally of quoted lines. A search never takes the diary path, and quotes each match
   marked among the line before and after it. The lines a tool shows carry the message number, what it replies to, its
   topic and its pre-edit text (`LineDetail`); `<recent_chat>` and the diary writer's source stay without them.
-  `readAroundMessage` reads ten lines either side of one message.
+  `readAroundMessage` reads ten lines either side of one message. `searchGroupLog` is a tool set of its own,
+  `GroupLogSearchTools`, behind the `group_log_search` group: in two months of turns it was called three times, always
+  by someone asking to find something, so its schema waits in the menu, while the read and the read around a message
+  stay in front of the model.
 - **Diary** — `agent/presence/Diary` gives the bot a memory of what a group's days were like, which neither history
   (one person's exchanges with it) nor durable memory (facts somebody asked to be kept) holds. Every fifteen minutes it
   looks for chats people wrote in yesterday that have no entry for that day, and has `DiaryWriter` write one from the
