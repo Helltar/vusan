@@ -10,7 +10,6 @@ import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.RequestContext
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Instant
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 // enough to follow a question without a subject, bounded so it stays a glance rather than a transcript.
@@ -85,7 +84,7 @@ class TurnSurroundings(
 
         val recent = recentChatSlice(entries, context.sender.id, context.messageId, context.ambient)
 
-        return renderGroupLog(recent, ZoneId.systemDefault(), RECENT_CHAT_LINE_CHARS, RECENT_CHAT_MAX_CHARS)
+        return renderGroupLog(recent, repository.zone, RECENT_CHAT_LINE_CHARS, RECENT_CHAT_MAX_CHARS)
             .text
             .takeIf { it.isNotBlank() }
     }
