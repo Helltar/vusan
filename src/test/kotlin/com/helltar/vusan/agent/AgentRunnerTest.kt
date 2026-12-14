@@ -1,0 +1,147 @@
+package com.helltar.vusan.agent
+
+import com.helltar.vusan.i18n.Language
+import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.llm.ScriptedLlmClient
+import com.helltar.vusan.llm.textReply
+import com.helltar.vusan.request.requestContext
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+class AgentRunnerTest {
+
+    private val dm = requestContext(chatId = 7, userId = 7)
+    private val group = requestContext(chatId = -100, userId = 7, isPrivate = false)
+    private val messages = Messages.of(Language.DEFAULT)
+
+    @Test
+    fun `a turn returns its answer and stores the exchange`() =
+        withAgentRunner(ScriptedLlmClient(textReply("hi there"))) { runner, conversation ->
+            val result = runner.handle(agentRequest(dm, "hello"))
+
+            assertEquals("hi there", result.comment)
+            assertFalse(result.failed)
+            assertEquals(listOf("hello", "hi there"), conversation.load(dm.scope).interactions.single().turns.map { it.content })
+        }
+
+    @Test
+    fun `the next turn reads the exchange before it`() {
+        val client = ScriptedLlmClient(textReply("the answer is four"), textReply("you are welcome"))
+
+        withAgentRunner(client) { runner, _ ->
+            runner.handle(agentRequest(dm, "what is two and two"))
+            runner.handle(agentRequest(dm, "thanks"))
+
+            val replayed = client.requests[1].messages.joinToString("\n") { it.toString() }
+            assertContains(replayed, "the answer is four")
+        }
+    }
+
+    @Test
+    fun `a model that fails answers with the canned reply and stores nothing`() {
+        val client = ScriptedLlmClient().apply { failWith = IllegalStateException("the provider broke") }
+
+        withAgentRunner(client) { runner, conversation ->
+            val result = runner.handle(agentRequest(dm))
+
+            assertTrue(result.failed)
+            assertFalse(result.comment.isNullOrBlank())
+            assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+        }
+    }
+
+    // one running and three waiting; the fifth would be answered when nobody waits for it any more
+    @Test
+    fun `a conversation's queue is bounded, and an ambient arrival past it is turned away in silence`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, _ ->
+            coroutineScope {
+                val running = async { runner.handle(agentRequest(group, "first")) }
+                val gate = client.awaitCall()
+
+                val waiting = (1..QUEUED_PER_CONVERSATION).map { n ->
+                    async(start = CoroutineStart.UNDISPATCHED) { runner.handle(agentRequest(group, "waiting $n")) }
+                }
+
+                assertEquals(messages.busyReply, runner.handle(agentRequest(group, "one too many")).comment)
+                assertNull(runner.handle(agentRequest(group.copy(ambient = true), "not for the bot")).comment)
+
+                gate.complete(Unit)
+                running.await()
+                repeat(waiting.size) { launch { client.awaitCall().complete(Unit) } }
+                waiting.forEach { assertEquals("answered", it.await().comment) }
+            }
+        }
+    }
+
+    @Test
+    fun `a stop cancels the running turn and the ones waiting behind it`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, conversation ->
+            coroutineScope {
+                val running = launch { runner.handle(agentRequest(dm, "first")) }
+                client.awaitCall()
+                val waiting = launch(start = CoroutineStart.UNDISPATCHED) { runner.handle(agentRequest(dm, "second")) }
+
+                assertTrue(runner.hasTurnUnderWay(dm.scope))
+                assertTrue(runner.stop(dm.scope))
+
+                running.join()
+                waiting.join()
+
+                assertTrue(running.isCancelled)
+                assertTrue(waiting.isCancelled)
+                assertFalse(runner.hasTurnUnderWay(dm.scope))
+                assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+            }
+        }
+    }
+
+    // `/forget` erases a whole chat without the turn lock, so the running turn must notice on its own
+    @Test
+    fun `a turn running while its chat is erased does not write the erased history back`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, conversation ->
+            coroutineScope {
+                val running = async { runner.handle(agentRequest(group, "remember this")) }
+                val gate = client.awaitCall()
+
+                conversation.clearChat(group.chatRef)
+                gate.complete(Unit)
+
+                assertEquals("answered", running.await().comment)
+                assertTrue(conversation.load(group.scope).interactions.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun `a sender who has had the group to themselves for a stretch is left unanswered`() {
+        val replies = (1..ChatFloor.ANSWERS_PER_STRETCH).map { textReply("answer $it") }.toTypedArray()
+
+        withAgentRunner(ScriptedLlmClient(*replies)) { runner, _ ->
+            repeat(ChatFloor.ANSWERS_PER_STRETCH) { runner.handle(agentRequest(group, "line $it")) }
+
+            val closed = runner.handle(agentRequest(group, "one more"))
+
+            assertNull(closed.comment)
+            assertTrue(closed.outputs.isEmpty())
+        }
+    }
+
+    private companion object {
+        // how many messages may wait behind a conversation's running turn
+        const val QUEUED_PER_CONVERSATION = 3
+    }
+}
