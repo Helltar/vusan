@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.files
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
@@ -21,6 +23,7 @@ class FileTools(
 ) : ToolSet {
 
     @Tool(FileToolDescriptions.SEND_FILE)
+    @Activity(ToolActivity.SENDING_FILE)
     suspend fun sendFile(
         @Arg(FileToolDescriptions.CONTENT, takesReference = true)
         content: String,
@@ -41,6 +44,7 @@ class FileTools(
     }
 
     @Tool(FileToolDescriptions.DOWNLOAD_FILE)
+    @Activity(ToolActivity.SENDING_FILE)
     suspend fun downloadFile(
         @Arg(FileToolDescriptions.DOWNLOAD_URL)
         url: String,

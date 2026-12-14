@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
@@ -285,7 +286,7 @@ class AgentTurn internal constructor(
     private suspend fun perform(call: Part.ToolCall, slot: TurnShelf.Call): Outcome {
         val tool = catalog.find(call.name)
 
-        onToolStarting(toolActivityFor(call.name))
+        onToolStarting(tool?.activity)
 
         val (output, isError) =
             when {

@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.tools
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.request.PlatformLimits
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
@@ -36,6 +38,7 @@ class ChatFileTools(
 ) : ToolSet {
 
     @Tool(ChatFileToolDescriptions.SEND_CHAT_FILE)
+    @Activity(ToolActivity.SENDING_FILE)
     suspend fun sendChatFile(
         @Arg(ChatFileToolDescriptions.CHAT_FILE_ID)
         fileId: String,

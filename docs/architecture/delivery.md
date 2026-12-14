@@ -9,8 +9,8 @@ Before it: [running a turn](turn.md).
    instead; it is a bubble of its own, never merged with text under another anchor, and a redirect to the private chat
    drops it.
     - **Live progress** — an indicator runs through the whole turn (`telegram/TelegramProgress.kt`, `withLiveProgress`).
-      The loop resolves each tool it is about to run to a neutral `ToolActivity` (`agent/ToolActivity.kt`, keyed
-      by `@Tool` method references), and the Telegram layer renders it two ways: as a chat action (`chatActionFor`, e.g.
+      The loop reads the `ToolActivity` each tool it is about to run declares (`@Activity` beside its `@Tool`,
+      `tools/ToolActivity.kt`), and the Telegram layer renders it two ways: as a chat action (`chatActionFor`, e.g.
       `upload_photo` while an image generates) and, once there is something to name, as the turn's status message
       (`telegram/TurnStatus.kt`, the words of `Messages.progressLabel` behind an emoji per activity). Only one is on
       screen — both announce the same turn — so the action carries the turn until the status message lands and then

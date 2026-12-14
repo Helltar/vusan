@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.tasks
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -19,6 +21,7 @@ class TaskTools(
 ) : ToolSet {
 
     @Tool(TaskToolDescriptions.SCHEDULE_TASK)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun scheduleTask(
         @Arg(TaskToolDescriptions.SCHEDULE_PROMPT)
         prompt: String,
@@ -78,6 +81,7 @@ class TaskTools(
     }
 
     @Tool(TaskToolDescriptions.LIST_TASKS, readOnly = true)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun listTasks(): String = suspendToolGuard {
         val owner = context.user
         val scopedChat = scopedChat()
@@ -94,6 +98,7 @@ class TaskTools(
     }
 
     @Tool(TaskToolDescriptions.EDIT_TASK)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun editTask(
         @Arg(TaskToolDescriptions.EDIT_ID)
         id: Long,
@@ -183,6 +188,7 @@ class TaskTools(
     }
 
     @Tool(TaskToolDescriptions.PAUSE_TASK)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun pauseTask(
         @Arg(TaskToolDescriptions.PAUSE_ID)
         id: Long,
@@ -204,6 +210,7 @@ class TaskTools(
     }
 
     @Tool(TaskToolDescriptions.RESUME_TASK)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun resumeTask(
         @Arg(TaskToolDescriptions.RESUME_ID)
         id: Long,
@@ -230,6 +237,7 @@ class TaskTools(
     }
 
     @Tool(TaskToolDescriptions.CANCEL_TASK)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun cancelTask(
         @Arg(TaskToolDescriptions.CANCEL_ID)
         id: Long,

@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.giphy
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -22,6 +24,7 @@ class GiphyTools(private val client: GiphyClient, private val outbox: BotOutbox)
     private val sent = ConcurrentHashMap.newKeySet<String>()
 
     @Tool(GiphyToolDescriptions.SEARCH_GIFS, readOnly = true)
+    @Activity(ToolActivity.SEARCHING_GIF)
     suspend fun searchGifs(
         @Arg(GiphyToolDescriptions.QUERY)
         query: String,

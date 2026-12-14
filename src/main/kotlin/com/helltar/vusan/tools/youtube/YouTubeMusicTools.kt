@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.youtube
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -14,6 +16,7 @@ import com.helltar.vusan.tools.suspendToolGuard
 class YouTubeMusicTools(private val client: YtDlpClient, private val outbox: BotOutbox) : ToolSet {
 
     @Tool(YouTubeMusicToolDescriptions.PLAY_FULL_TRACK)
+    @Activity(ToolActivity.DOWNLOADING_AUDIO)
     suspend fun playFullTrack(
         @Arg(YouTubeMusicToolDescriptions.PLAY_FULL_TRACK_QUERY)
         query: String,

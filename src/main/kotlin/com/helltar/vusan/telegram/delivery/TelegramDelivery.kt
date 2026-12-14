@@ -1,7 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
 import com.helltar.vusan.agent.AgentResult
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.common.collapseWhitespaceAndCap

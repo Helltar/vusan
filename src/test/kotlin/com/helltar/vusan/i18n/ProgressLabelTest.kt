@@ -1,6 +1,6 @@
 package com.helltar.vusan.i18n
 
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

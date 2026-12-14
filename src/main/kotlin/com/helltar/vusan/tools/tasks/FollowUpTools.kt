@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.tasks
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -25,6 +27,7 @@ class FollowUpTools(
 ) : ToolSet {
 
     @Tool(FollowUpToolDescriptions.SCHEDULE_FOLLOW_UP)
+    @Activity(ToolActivity.MANAGING_TASKS)
     suspend fun scheduleFollowUp(
         @Arg(FollowUpToolDescriptions.PROMPT)
         prompt: String,

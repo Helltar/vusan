@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.grouplog
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.grouplog.GroupLogReader
 import com.helltar.vusan.grouplog.LogCursor
 import com.helltar.vusan.grouplog.LogFilter
@@ -22,6 +24,7 @@ class GroupLogTools(
 ) : ToolSet {
 
     @Tool(GroupLogToolDescriptions.READ_GROUP_LOG, readOnly = true)
+    @Activity(ToolActivity.READING_CHAT_LOG)
     suspend fun readGroupLog(
         @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_FROM) from: String,
         @Arg(GroupLogToolDescriptions.READ_GROUP_LOG_TO) to: String? = null,
@@ -38,6 +41,7 @@ class GroupLogTools(
     }
 
     @Tool(GroupLogToolDescriptions.READ_AROUND_MESSAGE, readOnly = true)
+    @Activity(ToolActivity.READING_CHAT_LOG)
     suspend fun readAroundMessage(
         @Arg(GroupLogToolDescriptions.READ_AROUND_MESSAGE_ID) messageId: Int,
     ): String = suspendToolGuard {
@@ -60,6 +64,7 @@ class GroupLogSearchTools(
 ) : ToolSet {
 
     @Tool(GroupLogToolDescriptions.SEARCH_GROUP_LOG, readOnly = true)
+    @Activity(ToolActivity.READING_CHAT_LOG)
     suspend fun searchGroupLog(
         @Arg(GroupLogToolDescriptions.SEARCH_GROUP_LOG_QUERY) query: String,
         @Arg(GroupLogToolDescriptions.SEARCH_GROUP_LOG_FROM) from: String? = null,

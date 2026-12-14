@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.memory
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -18,6 +20,7 @@ private const val NO_PERSONAL_MEMORY =
 class MemoryTools(private val memory: MemoryRepository, private val context: RequestContext) : ToolSet {
 
     @Tool(MemoryToolDescriptions.REMEMBER_ABOUT_ME)
+    @Activity(ToolActivity.REMEMBERING)
     suspend fun rememberAboutMe(
         @Arg(MemoryToolDescriptions.REMEMBER_ABOUT_ME_DETAIL)
         detail: String,
@@ -30,6 +33,7 @@ class MemoryTools(private val memory: MemoryRepository, private val context: Req
     }
 
     @Tool(MemoryToolDescriptions.REMEMBER_ABOUT_GROUP)
+    @Activity(ToolActivity.REMEMBERING)
     suspend fun rememberAboutGroup(
         @Arg(MemoryToolDescriptions.REMEMBER_ABOUT_GROUP_DETAIL)
         detail: String,
@@ -43,6 +47,7 @@ class MemoryTools(private val memory: MemoryRepository, private val context: Req
     }
 
     @Tool(MemoryToolDescriptions.FORGET_MEMORY)
+    @Activity(ToolActivity.REMEMBERING)
     suspend fun forgetMemory(
         @Arg(MemoryToolDescriptions.FORGET_MEMORY_ID)
         id: Long,
@@ -54,6 +59,7 @@ class MemoryTools(private val memory: MemoryRepository, private val context: Req
     }
 
     @Tool(MemoryToolDescriptions.FORGET_EVERYTHING_ABOUT_ME)
+    @Activity(ToolActivity.REMEMBERING)
     suspend fun forgetEverythingAboutMe(): String = suspendToolGuard {
         if (!context.sender.isPerson) return@suspendToolGuard NO_PERSONAL_MEMORY
 

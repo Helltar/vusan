@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.conversation.PromptConversation
 import com.helltar.vusan.conversation.toMessages

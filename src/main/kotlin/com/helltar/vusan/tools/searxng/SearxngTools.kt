@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.searxng
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -20,6 +22,7 @@ class SearxngTools(
 ) : ToolSet {
 
     @Tool(SearxngToolDescriptions.WEB_SEARCH, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.SEARCHING_WEB)
     suspend fun webSearch(
         @Arg(SearxngToolDescriptions.WEB_SEARCH_QUERY)
         query: String,
@@ -102,6 +105,7 @@ class SearxngTools(
     }
 
     @Tool(SearxngToolDescriptions.SEARCH_IMAGES)
+    @Activity(ToolActivity.SEARCHING_IMAGES)
     suspend fun searchImages(
         @Arg(SearxngToolDescriptions.SEARCH_IMAGES_QUERY)
         query: String,

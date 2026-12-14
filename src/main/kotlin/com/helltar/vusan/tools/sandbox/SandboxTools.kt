@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.sandbox
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.agent.TurnShelf
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
@@ -43,6 +45,7 @@ class SandboxTools(
 ) : ToolSet {
 
     @Tool(SandboxToolDescriptions.RUN_COMMAND)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun runCommand(
         @Arg(SandboxToolDescriptions.COMMAND)
         command: String,
@@ -57,6 +60,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.READ_COMMAND, readOnly = true)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun readSandboxCommand(
         @Arg(SandboxToolDescriptions.READ_JOB_ID)
         jobId: String = "",
@@ -77,6 +81,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.CANCEL_COMMAND)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun cancelSandboxCommand(
         @Arg(SandboxToolDescriptions.JOB_ID)
         jobId: String,
@@ -85,6 +90,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.WRITE_FILE)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun writeSandboxFile(
         @Arg(SandboxToolDescriptions.WRITE_PATH)
         path: String,
@@ -99,6 +105,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.READ_FILE, readOnly = true)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun readSandboxFile(
         @Arg(SandboxToolDescriptions.READ_PATH)
         path: String,
@@ -133,6 +140,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.EDIT_FILE)
+    @Activity(ToolActivity.RUNNING_CODE)
     suspend fun editSandboxFile(
         @Arg(SandboxToolDescriptions.EDIT_PATH)
         path: String,
@@ -170,6 +178,7 @@ class SandboxTools(
     }
 
     @Tool(SandboxToolDescriptions.SEND_FILES)
+    @Activity(ToolActivity.SENDING_FILE)
     suspend fun sendFromSandbox(
         @Arg(SandboxToolDescriptions.SEND_PATHS)
         paths: List<String>,

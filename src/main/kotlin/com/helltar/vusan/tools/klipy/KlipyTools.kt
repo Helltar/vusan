@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.klipy
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.request.PlatformLimits
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
@@ -38,6 +40,7 @@ class KlipyTools(
         get() = if (this == KlipyKind.MEME) MAX_MEME_BYTES else downloads.maxBytes
 
     @Tool(KlipyToolDescriptions.SEARCH_GIFS, readOnly = true)
+    @Activity(ToolActivity.SEARCHING_GIF)
     suspend fun searchGifs(
         @Arg(KlipyToolDescriptions.QUERY)
         query: String,

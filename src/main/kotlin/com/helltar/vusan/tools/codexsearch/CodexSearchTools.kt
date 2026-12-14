@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.codexsearch
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -12,6 +14,7 @@ import com.helltar.vusan.tools.suspendToolGuard
 class CodexSearchTools(private val client: CodexSearchClient) : ToolSet {
 
     @Tool(CodexSearchToolDescriptions.ANSWER_FROM_WEB, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.SEARCHING_WEB)
     suspend fun answerFromWeb(
         @Arg(CodexSearchToolDescriptions.ANSWER_FROM_WEB_QUESTION)
         question: String,

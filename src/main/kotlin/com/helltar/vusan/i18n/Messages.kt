@@ -1,7 +1,7 @@
 package com.helltar.vusan.i18n
 
 import com.helltar.vusan.grouplog.ChatErasure
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import kotlin.time.Duration
 
 interface Messages {

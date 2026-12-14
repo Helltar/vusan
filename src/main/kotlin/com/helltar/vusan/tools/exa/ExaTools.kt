@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.exa
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.xmlBlock
@@ -27,6 +29,7 @@ class ExaTools(
 ) : ToolSet {
 
     @Tool(ExaToolDescriptions.WEB_SEARCH, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.SEARCHING_WEB)
     suspend fun webSearch(
         @Arg(ExaToolDescriptions.WEB_SEARCH_QUERY)
         query: String,
@@ -84,6 +87,7 @@ class ExaTools(
     }
 
     @Tool(ExaToolDescriptions.SEARCH_IMAGES)
+    @Activity(ToolActivity.SEARCHING_IMAGES)
     suspend fun searchImages(
         @Arg(ExaToolDescriptions.SEARCH_IMAGES_QUERY)
         query: String,
@@ -115,6 +119,7 @@ class ExaTools(
     }
 
     @Tool(ExaToolDescriptions.EXTRACT_PAGE_CONTENT, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.READING_PAGE)
     suspend fun extractPageContent(
         @Arg(ExaToolDescriptions.EXTRACT_PAGE_URL)
         url: String,

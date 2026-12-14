@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.voice
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -20,6 +22,7 @@ class VoiceTools(
 ) : ToolSet {
 
     @Tool(VoiceToolDescriptions.SPEAK_WITH_VOICE)
+    @Activity(ToolActivity.SPEAKING)
     suspend fun speakWithVoice(
         @Arg(VoiceToolDescriptions.TEXT, takesReference = true)
         text: String,

@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram
 
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.llm.FallbackInUse
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.RequestContext

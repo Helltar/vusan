@@ -46,6 +46,14 @@ import kotlin.reflect.jvm.isAccessible
 annotation class Tool(val description: String, val readOnly: Boolean = false, val copiedToSandbox: Boolean = false)
 
 /**
+ * What the chat is shown while this tool runs. A tool without one is too quick to caption (a poll, a reaction,
+ * a sticker), and the caption would flash by unread.
+ */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class Activity(val value: ToolActivity)
+
+/**
  * What the model reads about one tool argument.
  *
  * [takesReference] lets a text argument be given as a label (`#4`) or `sandbox:<path>`, and the decoder
@@ -79,6 +87,8 @@ class ToolFunction internal constructor(
     val readOnly: Boolean,
     /** Whether its answer is copied into the turn's sandbox directory. */
     val copiedToSandbox: Boolean,
+    /** What the chat is shown while it runs; `null` for a tool too quick to caption. */
+    val activity: ToolActivity?,
     private val invoke: suspend (JsonObject) -> String,
 ) {
 
@@ -140,7 +150,7 @@ private fun toolFunction(instance: ToolSet, function: KFunction<*>): ToolFunctio
             putJsonArray("required") { required.forEach { add(it) } }
         }
 
-    return ToolFunction(name, description, schema, required, annotation.readOnly, annotation.copiedToSandbox) { arguments ->
+    return ToolFunction(name, description, schema, required, annotation.readOnly, annotation.copiedToSandbox, function.findAnnotation<Activity>()?.value) { arguments ->
         val values =
             buildMap {
                 put(requireNotNull(function.instanceParameter) { "tool $name is not a method" }, instance)

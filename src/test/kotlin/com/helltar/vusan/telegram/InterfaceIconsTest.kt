@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram
 
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.telegram.InterfaceIcons.Icon
 import kotlin.test.Test
 import kotlin.test.assertEquals

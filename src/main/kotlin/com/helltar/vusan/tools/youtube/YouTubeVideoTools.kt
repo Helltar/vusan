@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.youtube
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -14,6 +16,7 @@ import com.helltar.vusan.tools.suspendToolGuard
 class YouTubeVideoTools(private val client: YtDlpClient, private val outbox: BotOutbox) : ToolSet {
 
     @Tool(YouTubeVideoToolDescriptions.DOWNLOAD_VIDEO)
+    @Activity(ToolActivity.DOWNLOADING_VIDEO)
     suspend fun downloadVideo(
         @Arg(YouTubeVideoToolDescriptions.DOWNLOAD_VIDEO_QUERY)
         query: String,

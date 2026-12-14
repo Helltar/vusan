@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.message
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -35,6 +37,7 @@ class MessageTools(
     private var interimSent = 0
 
     @Tool(MessageToolDescriptions.SEND_MESSAGE)
+    @Activity(ToolActivity.WRITING)
     suspend fun sendMessage(
         @Arg(MessageToolDescriptions.TEXT, takesReference = true)
         text: String,
@@ -54,6 +57,7 @@ class MessageTools(
     }
 
     @Tool(MessageToolDescriptions.SEND_RICH_MESSAGE)
+    @Activity(ToolActivity.WRITING)
     suspend fun sendRichMessage(
         @Arg(MessageToolDescriptions.RICH_MARKDOWN, takesReference = true)
         markdown: String,
@@ -108,6 +112,7 @@ class MessageTools(
     }
 
     @Tool(MessageToolDescriptions.SEND_MESSAGE_NOW)
+    @Activity(ToolActivity.WRITING)
     suspend fun sendMessageNow(
         @Arg(MessageToolDescriptions.NOW_TEXT)
         text: String,

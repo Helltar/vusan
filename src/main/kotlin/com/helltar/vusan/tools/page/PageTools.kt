@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.page
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -25,6 +27,7 @@ class PageTools(
 ) : ToolSet {
 
     @Tool(PageToolDescriptions.READ_PAGE, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.READING_PAGE)
     suspend fun readPage(
         @Arg(PageToolDescriptions.URL)
         url: String,
@@ -78,6 +81,7 @@ class PageTools(
     }
 
     @Tool(PageToolDescriptions.PAGE_IMAGES)
+    @Activity(ToolActivity.SEARCHING_IMAGES)
     suspend fun pageImages(
         @Arg(PageToolDescriptions.PAGE_IMAGES_URL)
         url: String,

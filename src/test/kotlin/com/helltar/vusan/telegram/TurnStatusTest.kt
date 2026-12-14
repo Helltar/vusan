@@ -1,6 +1,6 @@
 package com.helltar.vusan.telegram
 
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.llm.FallbackInUse
 import com.helltar.vusan.i18n.Language
 import com.helltar.vusan.i18n.Messages

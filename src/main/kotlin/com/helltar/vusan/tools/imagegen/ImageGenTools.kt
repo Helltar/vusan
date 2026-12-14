@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.imagegen
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -26,6 +28,7 @@ class ImageGenTools(
 ) : ToolSet {
 
     @Tool(ImageGenToolDescriptions.GENERATE_IMAGE)
+    @Activity(ToolActivity.DRAWING)
     suspend fun generateImage(
         @Arg(ImageGenToolDescriptions.PROMPT)
         prompt: String,
@@ -88,6 +91,7 @@ class ImageGenTools(
     }
 
     @Tool(ImageGenToolDescriptions.EDIT_IMAGE)
+    @Activity(ToolActivity.DRAWING)
     suspend fun editImage(
         @Arg(ImageGenToolDescriptions.EDIT_PROMPT)
         prompt: String,

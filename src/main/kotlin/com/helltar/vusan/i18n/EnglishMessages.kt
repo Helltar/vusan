@@ -1,7 +1,7 @@
 package com.helltar.vusan.i18n
 
 import com.helltar.vusan.grouplog.ChatErasure
-import com.helltar.vusan.agent.ToolActivity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.escapeHtml
 import kotlin.time.Duration
 

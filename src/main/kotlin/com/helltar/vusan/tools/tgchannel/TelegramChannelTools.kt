@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.tgchannel
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -12,6 +14,7 @@ private val MAX_WINDOW = 30.days
 class TelegramChannelTools(private val reader: TelegramChannelReader) : ToolSet {
 
     @Tool(TelegramChannelToolDescriptions.READ_TELEGRAM_CHANNEL_POSTS, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.READING_CHANNEL)
     suspend fun readTelegramChannelPosts(
         @Arg(TelegramChannelToolDescriptions.CHANNEL)
         channel: String,

@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.tavily
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
@@ -21,6 +23,7 @@ class TavilyTools(
 ) : ToolSet {
 
     @Tool(TavilyToolDescriptions.WEB_SEARCH, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.SEARCHING_WEB)
     suspend fun webSearch(
         @Arg(TavilyToolDescriptions.WEB_SEARCH_QUERY)
         query: String,
@@ -69,6 +72,7 @@ class TavilyTools(
     }
 
     @Tool(TavilyToolDescriptions.SEARCH_IMAGES)
+    @Activity(ToolActivity.SEARCHING_IMAGES)
     suspend fun searchImages(
         @Arg(TavilyToolDescriptions.SEARCH_IMAGES_QUERY)
         query: String,
@@ -109,6 +113,7 @@ class TavilyTools(
     }
 
     @Tool(TavilyToolDescriptions.EXTRACT_PAGE_CONTENT, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.READING_PAGE)
     suspend fun extractPageContent(
         @Arg(TavilyToolDescriptions.EXTRACT_PAGE_URL)
         url: String,

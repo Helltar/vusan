@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.vision
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.request.PlatformLimits
 import com.helltar.vusan.tools.Arg
@@ -21,6 +23,7 @@ class VisionTools(
 ) : ToolSet {
 
     @Tool(VisionToolDescriptions.DESCRIBE_IMAGE, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.LOOKING_AT_IMAGE)
     suspend fun describeImage(
         @Arg(VisionToolDescriptions.FOCUS)
         focus: String = "",
@@ -46,6 +49,7 @@ class VisionTools(
     }
 
     @Tool(VisionToolDescriptions.DESCRIBE_VIDEO, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.WATCHING_VIDEO)
     suspend fun describeVideo(
         @Arg(VisionToolDescriptions.VIDEO_FOCUS)
         focus: String = "",

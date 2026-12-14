@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.videogen
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.sniffedImageMimeType
 import com.helltar.vusan.outbox.BotOutbox
@@ -26,6 +28,7 @@ class VideoGenTools(
 ) : ToolSet {
 
     @Tool(VideoGenToolDescriptions.GENERATE_VIDEO)
+    @Activity(ToolActivity.FILMING)
     suspend fun generateVideo(
         @Arg(VideoGenToolDescriptions.PROMPT)
         prompt: String,
@@ -91,6 +94,7 @@ class VideoGenTools(
     }
 
     @Tool(VideoGenToolDescriptions.EDIT_VIDEO)
+    @Activity(ToolActivity.FILMING)
     suspend fun editVideo(
         @Arg(VideoGenToolDescriptions.EDIT_PROMPT)
         prompt: String,
@@ -113,6 +117,7 @@ class VideoGenTools(
     }
 
     @Tool(VideoGenToolDescriptions.EXTEND_VIDEO)
+    @Activity(ToolActivity.FILMING)
     suspend fun extendVideo(
         @Arg(VideoGenToolDescriptions.EXTEND_PROMPT)
         prompt: String,

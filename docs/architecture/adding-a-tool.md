@@ -7,6 +7,8 @@ A new agent tool typically touches these, in order:
 
 1. **`tools/<feature>/<Feature>Tools.kt`** — `class <Feature>Tools(...) : ToolSet` whose constructor takes the
    `BotOutbox` and/or a client; each method is `@Tool(...) suspend fun … = suspendToolGuard { … }`, its arguments `@Arg(...)`.
+   A tool slow enough for a caption adds `@Activity(ToolActivity.…)`, what the chat is shown while it runs; a
+   quick one (a reaction, a poll) has none.
 2. **`tools/<feature>/<Feature>ToolDescriptions.kt`** — an `internal object` of `const val` descriptions referenced by
    the `@Tool` and `@Arg` descriptions (see the convention in `AGENTS.md`).
 3. *(optional)* **`<Feature>Client.kt`** / **`<Feature>Models.kt`** — the external I/O and its DTOs.

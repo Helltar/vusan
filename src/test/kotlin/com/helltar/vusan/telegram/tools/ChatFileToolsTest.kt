@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.tools
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.agent.TurnShelf
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
@@ -22,6 +24,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.io.path.createTempFile
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.writeBytes
+import kotlin.reflect.full.findAnnotation
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -29,6 +32,12 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class ChatFileToolsTest {
+
+    // a tool that needs the bot api client says what it is doing like any other
+    @Test
+    fun `sending a chat file shows as sending a file`() {
+        assertEquals(ToolActivity.SENDING_FILE, ChatFileTools::sendChatFile.findAnnotation<Activity>()?.value)
+    }
 
     private fun tools(
         outbox: BotOutbox,

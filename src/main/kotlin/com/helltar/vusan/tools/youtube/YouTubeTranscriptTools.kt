@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.youtube
 
+import com.helltar.vusan.tools.Activity
+import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -13,6 +15,7 @@ private const val MAX_TRANSCRIPT_CHARS = 24_000
 class YouTubeTranscriptTools(private val client: YouTubeTranscriptClient) : ToolSet {
 
     @Tool(YouTubeTranscriptToolDescriptions.READ_TRANSCRIPT, readOnly = true, copiedToSandbox = true)
+    @Activity(ToolActivity.READING_TRANSCRIPT)
     suspend fun readYouTubeTranscript(
         @Arg(YouTubeTranscriptToolDescriptions.READ_TRANSCRIPT_QUERY)
         query: String,
