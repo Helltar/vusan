@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.files
 
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.common.extensionOfMime
 import com.helltar.vusan.common.sanitizeFilename
 import com.helltar.vusan.infra.isPublicDestination
@@ -49,7 +49,7 @@ sealed class FileDownloadResult {
 class FileDownloadClient(
     http: HttpClient,
     /** The most the chat takes in one upload: a larger download could never be delivered, so it is not finished. */
-    val maxBytes: Long = PlatformLimits.TELEGRAM.uploadBytes,
+    val maxBytes: Long = TelegramLimits.TELEGRAM.uploadBytes,
 ) {
 
     // redirects are followed by hand so every hop is checked against the local-address guard; a public URL

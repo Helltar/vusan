@@ -23,7 +23,7 @@ import kotlin.test.fail
  * `telegram/`. A green run means no shared file names the SDK or the package, not that none reaches it; check
  * what the constructors actually take.
  */
-class PlatformBoundaryTest {
+class BotApiBoundaryTest {
 
     @Test
     fun `nothing outside telegram imports the Bot API or its package`() {
@@ -45,13 +45,13 @@ class PlatformBoundaryTest {
                 "these files outside telegram/ started importing Telegram:\n" +
                         regrown.sorted().joinToString("\n") { "  $it" } +
                         "\n\nreach the Bot API only from telegram/, or add the file to " +
-                        "PlatformBoundaryTest.ALLOWED with the reason it cannot be.",
+                        "BotApiBoundaryTest.ALLOWED with the reason it cannot be.",
             )
         }
 
         if (cleaned.isNotEmpty()) {
             fail(
-                "these files no longer import Telegram — drop them from PlatformBoundaryTest.ALLOWED:\n" +
+                "these files no longer import Telegram — drop them from BotApiBoundaryTest.ALLOWED:\n" +
                         cleaned.sorted().joinToString("\n") { "  $it" },
             )
         }
@@ -81,7 +81,7 @@ class PlatformBoundaryTest {
         /**
          * Shared files still reaching into telegram, and what each waits for. Empty, the state to hold: a new
          * entry means the boundary moved the wrong way. A tool that needs the Bot API client belongs in
-         * `telegram/tools/` and reaches the registry through `PlatformToolSets`.
+         * `telegram/tools/` and reaches the registry through `BotApiToolSets`.
          */
         val ALLOWED = emptyMap<String, String>()
     }

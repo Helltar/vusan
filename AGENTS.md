@@ -46,7 +46,7 @@ that closes a cycle — move what both sides need down instead.
 - Outside `telegram/`, deliver through `delivery/OutputDelivery` and read chat
   facts through `request/ChatProfileLookup`. Shared code, `scheduler/` included,
   holds no `TelegramClient` and imports neither the SDK nor `telegram/`;
-  `PlatformBoundaryTest`'s allowlist may only shrink.
+  `BotApiBoundaryTest`'s allowlist may only shrink.
 - Tools enqueue an immutable `BotOutput` (invariants in `init {}` blocks) into
   `BotOutbox`, never call TelegramBots send methods.
 - Canned bot text lives in `i18n/Messages`, one implementation per `Language` —
@@ -191,7 +191,7 @@ The files a new tool touches, in order:
   one line per capability in one shape, so a missing key is an info line, not a
   warning.
 - A tool that needs the Bot API client lives in `telegram/tools/` and reaches
-  the catalog through `PlatformToolSets`; nothing under `tools/` holds the
+  the catalog through `BotApiToolSets`; nothing under `tools/` holds the
   client.
 - Every `@Tool` method returns `String` and is wrapped in `suspendToolGuard { ... }`
   from [`tools/ToolGuard.kt`](src/main/kotlin/com/helltar/vusan/tools/ToolGuard.kt),

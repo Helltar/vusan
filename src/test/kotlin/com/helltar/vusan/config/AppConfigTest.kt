@@ -4,7 +4,7 @@ import com.helltar.vusan.config.llm.AddressingConfig
 import com.helltar.vusan.config.llm.AddressingJudge
 import com.helltar.vusan.config.llm.LlmProviderConfig
 import com.helltar.vusan.request.AccessPolicy
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -135,8 +135,8 @@ class AppConfigTest {
 
     @Test
     fun `a local bot api server raises what a file may weigh`() {
-        assertEquals(PlatformLimits.TELEGRAM, config().platformLimits)
-        assertEquals(PlatformLimits.TELEGRAM_LOCAL_SERVER, config(telegramBotApiUrl = "http://telegram-bot-api:8081").platformLimits)
+        assertEquals(TelegramLimits.TELEGRAM, config().telegramLimits)
+        assertEquals(TelegramLimits.TELEGRAM_LOCAL_SERVER, config(telegramBotApiUrl = "http://telegram-bot-api:8081").telegramLimits)
     }
 
     @Test

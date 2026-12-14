@@ -1,6 +1,6 @@
 package com.helltar.vusan.tools.youtube
 
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 class YtDlpClient(
     private val runner: YtDlpRunner,
     // the most the chat takes in one message: nothing larger is downloaded, since it could never be sent
-    uploadMb: Int = PlatformLimits.TELEGRAM.uploadMb,
+    uploadMb: Int = TelegramLimits.TELEGRAM.uploadMb,
 ) {
 
     private data class DownloadAttempt<out T>(val result: YtDlpResult<T>, val retryable: Boolean = false)

@@ -180,7 +180,7 @@ private fun catalogFactory(options: PromptExportOptions): ToolCatalogFactory {
     return ToolCatalogFactory(
         http = http,
         publicHttp = http,
-        platformTools =
+        botApiTools =
             TelegramToolSets(
                 telegram, refusingDelivery(), ChatProfiles(telegram, botId = 1), WidgetRegistry(),
                 StickerCatalog(telegram, ImageVisionClient(vision.client, vision.model, vision.options)),

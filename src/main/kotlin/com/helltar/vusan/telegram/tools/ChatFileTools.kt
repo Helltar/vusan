@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram.tools
 
 import com.helltar.vusan.tools.Activity
 import com.helltar.vusan.tools.ToolActivity
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -34,7 +34,7 @@ class ChatFileTools(
     private val telegram: TelegramClient,
     private val outbox: BotOutbox,
     // telegram serves bots stored files only up to its download limit, whatever the chat could upload
-    private val limits: PlatformLimits = PlatformLimits.TELEGRAM,
+    private val limits: TelegramLimits = TelegramLimits.TELEGRAM,
 ) : ToolSet {
 
     @Tool(ChatFileToolDescriptions.SEND_CHAT_FILE)

@@ -13,8 +13,8 @@ import com.helltar.vusan.common.neutralizePromptBlocks
 private const val MAX_REPLIED_STORED_TEXT_CHARS = 600
 
 /**
- * The message a request replies to, as far as the adapter could read it. Any of it may be someone else's text
- * (a display name, a file name, a caption) and is defused where the block is written, so the adapter only
+ * The message a request replies to, as far as `telegram/` could read it. Any of it may be someone else's text
+ * (a display name, a file name, a caption) and is defused where the block is written, so `telegram/` only
  * caps it.
  */
 internal data class RepliedMessageSummary(
@@ -29,7 +29,7 @@ internal data class RepliedMessageSummary(
 
 /**
  * The request as the model sees it, with what it replies to and the part the sender quoted.
- * [currentMessageText] is already defused by the adapter, while the blocks it wrapped around it (a
+ * [currentMessageText] is already defused by `telegram/`, while the blocks it wrapped around it (a
  * transcript, an album) are meant to stay blocks, so nothing here defuses it again.
  */
 internal fun formatAgentInput(

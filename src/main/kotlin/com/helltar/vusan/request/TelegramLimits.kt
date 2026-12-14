@@ -5,7 +5,7 @@ package com.helltar.vusan.request
  * live here alone, and one value is chosen at startup, by which server the bot talks to, and handed to
  * whatever needs it.
  */
-data class PlatformLimits(
+data class TelegramLimits(
     /** The most a bot may upload in one message. */
     val uploadMb: Int,
     /** The most the platform serves a bot of a file someone sent. */
@@ -24,14 +24,14 @@ data class PlatformLimits(
         const val PHOTO_MB = 10
 
         /** Telegram's own Bot API server. */
-        val TELEGRAM = PlatformLimits(uploadMb = 50, downloadMb = 20)
+        val TELEGRAM = TelegramLimits(uploadMb = 50, downloadMb = 20)
 
         /**
          * A local Bot API server, which takes uploads up to 2000 MB and serves downloads of any size. What bounds
          * a file then is the bot itself: it holds every file it moves in memory whole, so both directions stop
          * well short of what the server would take.
          */
-        val TELEGRAM_LOCAL_SERVER = PlatformLimits(uploadMb = 100, downloadMb = 100)
+        val TELEGRAM_LOCAL_SERVER = TelegramLimits(uploadMb = 100, downloadMb = 100)
 
         private const val BYTES_PER_MB = 1024L * 1024
     }

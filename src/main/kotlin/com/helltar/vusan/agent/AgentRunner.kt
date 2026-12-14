@@ -56,7 +56,7 @@ class AgentRunner(
     // the ceiling all conversations share; each turn is an LLM call plus tools. no default, so serving one
     // turn at a time is never discovered under load.
     maxConcurrentTurns: Int,
-    // how long one person may keep a group to themselves; shared with the adapter, which reports the chat's
+    // how long one person may keep a group to themselves; shared with `telegram/`, which reports the chat's
     // other lines
     private val floor: ChatFloor = ChatFloor(),
     // the files of the group log's messages, which a group turn's tools take as `message:<number>`

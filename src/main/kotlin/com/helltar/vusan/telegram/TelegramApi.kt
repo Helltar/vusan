@@ -2,7 +2,7 @@ package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.telegram.delivery.isTelegramUnavailable
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.io.IOException
 import java.util.concurrent.CompletableFuture
@@ -101,7 +101,7 @@ internal suspend fun TelegramClient.downloadFileById(fileId: String): TelegramFi
 private fun readLocalFile(path: Path): ByteArray {
     val size = path.fileSize()
 
-    if (size > PlatformLimits.TELEGRAM_LOCAL_SERVER.downloadBytes) throw LocalFileTooBigException(path.toString(), size)
+    if (size > TelegramLimits.TELEGRAM_LOCAL_SERVER.downloadBytes) throw LocalFileTooBigException(path.toString(), size)
 
     return path.readBytes()
 }

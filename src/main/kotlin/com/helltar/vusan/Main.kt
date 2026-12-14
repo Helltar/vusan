@@ -247,7 +247,7 @@ suspend fun main() = coroutineScope {
 
         val toolCatalogFactory =
             ToolCatalogFactory(
-                http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.platformLimits, groupLog), config,
+                http, publicHttp, TelegramToolSets(telegramClient, delivery, chatProfiles, widgets, stickerCatalog, config.telegramLimits, groupLog), config,
                 conversation, memory, tasks, leaveAlone, vision, groupLog, diaryRepository,
                 contextWindowPolicy.liveToolResultMaxChars, codexAuth, selfImage,
             )
@@ -279,7 +279,7 @@ suspend fun main() = coroutineScope {
                 null
             }
 
-        // shared by the runner, which counts the answers, and the adapter, which reports the chat's other
+        // shared by the runner, which counts the answers, and `telegram/`, which reports the chat's other
         // lines
         val floor = ChatFloor(exempt = config.accessPolicy::isOwner)
 
@@ -432,7 +432,7 @@ private fun logStartup(
     log.info { "Owner: id=[${config.accessPolicy.owner}] allowed=[${config.accessPolicy.allowed.size}] banned=[${config.accessPolicy.banned.size}]" }
 
     log.info {
-        val limits = "upload=[${config.platformLimits.uploadMb} MB] download=[${config.platformLimits.downloadMb} MB]"
+        val limits = "upload=[${config.telegramLimits.uploadMb} MB] download=[${config.telegramLimits.downloadMb} MB]"
         config.telegramBotApiUrl?.let { "Bot API: local server url=[$it] $limits" }
             ?: "Bot API: telegram's own (TELEGRAM_BOT_API_URL not set) $limits"
     }

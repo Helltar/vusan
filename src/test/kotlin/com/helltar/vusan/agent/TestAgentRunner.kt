@@ -46,7 +46,7 @@ internal fun withAgentRunner(
         ToolCatalogFactory(
             http = http,
             publicHttp = http,
-            platformTools = { _, _ -> emptyList() },
+            botApiTools = { _, _ -> emptyList() },
             config = config,
             conversation = conversation,
             memory = MemoryRepository(),

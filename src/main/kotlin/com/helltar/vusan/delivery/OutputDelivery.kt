@@ -29,7 +29,7 @@ interface OutputDelivery {
 }
 
 /**
- * One finished turn, addressed. [recipient] is the person, not a private destination: the adapter works out
+ * One finished turn, addressed. [recipient] is the person, not a private destination: `telegram/` works out
  * which chat that is, if any, and routes an item there only when the turn asked. A private chat that refuses
  * the item is reported, not announced: what to say about it, and where, is the caller's.
  */

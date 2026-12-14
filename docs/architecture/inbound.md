@@ -82,7 +82,7 @@ turn starts from. Next: [running a turn](turn.md).
    (`telegram/inbound/RichMessageText.kt`), both as its own input and when one is quoted in a reply, capped on the way
    in by `TelegramBotRunner.MAX_RICH_MESSAGE_CHARS` — well under the 32768 characters Telegram allows a rich message
    against plain text's 4096, and a different constant from the outbound cap `MessageTools` enforces; replied-message
-   context is wrapped in `<reply_context>`/`<user_message>` — the adapter reads the update, and `agent/TurnInput.kt`
+   context is wrapped in `<reply_context>`/`<user_message>` — `telegram/` reads the update, and `agent/TurnInput.kt`
    writes those blocks, as it writes every block the request arrives in; current or replied photo, video, and document input becomes
    `AttachedFile`. A reply carries that context whoever wrote the message it answers, the bot's own included, and an
    `author` line says whose it is (`you` for the bot's own). The history that would otherwise carry it belongs to one

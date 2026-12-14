@@ -4,7 +4,7 @@ import com.helltar.vusan.grouplog.GroupLogRepository
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.request.ChatKind
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.telegram.ChatProfiles
 import com.helltar.vusan.telegram.WidgetRegistry
@@ -14,8 +14,8 @@ import com.helltar.vusan.telegram.tools.chat.ForumTopicTools
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.telegram.tools.sticker.StickerTools
 import com.helltar.vusan.telegram.tools.widget.WidgetTools
-import com.helltar.vusan.tools.PlatformToolSet
-import com.helltar.vusan.tools.PlatformToolSets
+import com.helltar.vusan.tools.BotApiToolSet
+import com.helltar.vusan.tools.BotApiToolSets
 import com.helltar.vusan.tools.ToolGroup
 import org.telegram.telegrambots.meta.generics.TelegramClient
 
@@ -33,26 +33,26 @@ class TelegramToolSets(
     private val profiles: ChatProfiles,
     private val widgets: WidgetRegistry,
     private val stickers: StickerCatalog? = null,
-    private val limits: PlatformLimits = PlatformLimits.TELEGRAM,
+    private val limits: TelegramLimits = TelegramLimits.TELEGRAM,
     // where a message's forum topic is read for its link
     private val groupLog: GroupLogRepository? = null,
-) : PlatformToolSets {
+) : BotApiToolSets {
 
-    override fun of(context: RequestContext, outbox: BotOutbox): List<PlatformToolSet> {
+    override fun of(context: RequestContext, outbox: BotOutbox): List<BotApiToolSet> {
         val chat = context.chat.capabilities
 
         return buildList {
             // whatever the chat accepts: `send=false` fetches a file for another tool, and a send into a chat
             // refusing documents is answered before anything is fetched
-            add(PlatformToolSet(ChatFileTools(client, outbox, limits)))
-            if (chat.stickersAndAnimations) stickers?.let { add(PlatformToolSet(StickerTools(it, context, outbox))) }
-            if (!context.chat.isPrivate) add(PlatformToolSet(ChatPhotoTools(client, context, outbox), ToolGroup.CHAT_PHOTO))
-            if (context.chat.kind.linksMessages) add(PlatformToolSet(MessageLinkTools(context, groupLog)))
-            if (chat.chatInfo) add(PlatformToolSet(ChatSettingsTools(client, profiles, context), ToolGroup.CHAT_SETTINGS))
-            if (chat.topics) add(PlatformToolSet(ForumTopicTools(client, delivery, context), ToolGroup.FORUM_TOPICS))
+            add(BotApiToolSet(ChatFileTools(client, outbox, limits)))
+            if (chat.stickersAndAnimations) stickers?.let { add(BotApiToolSet(StickerTools(it, context, outbox))) }
+            if (!context.chat.isPrivate) add(BotApiToolSet(ChatPhotoTools(client, context, outbox), ToolGroup.CHAT_PHOTO))
+            if (context.chat.kind.linksMessages) add(BotApiToolSet(MessageLinkTools(context, groupLog)))
+            if (chat.chatInfo) add(BotApiToolSet(ChatSettingsTools(client, profiles, context), ToolGroup.CHAT_SETTINGS))
+            if (chat.topics) add(BotApiToolSet(ForumTopicTools(client, delivery, context), ToolGroup.FORUM_TOPICS))
             // from a group the tools refuse until the turn has switched to the person's private chat
             if (chat.photos && context.chat.kind != ChatKind.CHANNEL)
-                add(PlatformToolSet(WidgetTools(client, widgets, context, outbox), ToolGroup.WIDGETS))
+                add(BotApiToolSet(WidgetTools(client, widgets, context, outbox), ToolGroup.WIDGETS))
         }
     }
 }

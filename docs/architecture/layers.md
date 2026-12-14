@@ -38,7 +38,7 @@ the runner never names a tool set.
   `AgentRequest`, the progress indicator, the delivery and its fallback — so a turn started by a message and one started
   by a button follow the same path; `telegram/tools/` holds the tools only Telegram can implement — resending by
   `file_id`, the sticker catalog, and a group's settings and forum topics where the bot is an admin — which reach the
-  catalog through the shared `PlatformToolSets` port, each set visible or behind a `ToolGroup`, rather than being
+  catalog through the shared `BotApiToolSets` port, each set visible or behind a `ToolGroup`, rather than being
   registered centrally; `telegram/inbound/` normalizes an update into agent input; `telegram/delivery/`
   sends agent results back, including HTML-formatting, opt-in rich-message, reply-anchor, media/document, media-group,
   and private-message fallbacks; `telegram/callback/` owns the inline-button flows — `CallbackRouter` validates a
@@ -95,7 +95,7 @@ the runner never names a tool set.
   and at its root what every tool shares within a turn: `TurnShelf` keeps what the turn's calls made under the labels
   later calls take it by, `TurnToolBudget` the room left for results, `TurnNarrator` what a tool may say mid-turn.
   `ToolCatalogFactory` owns clients and builds a per-request `ToolCatalog` from required tools, optional tools whose
-  env/config is present, and the tools `telegram/` adds through the `PlatformToolSets` port — a tool that needs the
+  env/config is present, and the tools `telegram/` adds through the `BotApiToolSets` port — a tool that needs the
   Bot API client lives there, so the factory never holds the client. The catalog splits what is registered
   from what the request carries: a set registered under a `ToolGroup` is in the catalog from the first step, but its
   schemas are withheld until the model calls `loadTools` (`tools/catalog/`), which the `<tool_groups>` menu in the

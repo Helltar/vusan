@@ -6,7 +6,7 @@ import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.ChatCapabilities
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.telegram.telegrambots.meta.api.methods.GetFile
@@ -42,7 +42,7 @@ class ChatFileToolsTest {
     private fun tools(
         outbox: BotOutbox,
         telegram: TelegramClient = FakeTelegramFiles().proxy,
-        limits: PlatformLimits = PlatformLimits.TELEGRAM,
+        limits: TelegramLimits = TelegramLimits.TELEGRAM,
     ) = ChatFileTools(telegram, outbox, limits)
 
     @Test
@@ -67,7 +67,7 @@ class ChatFileToolsTest {
         val payload = ByteArray(2048) { 7 }
         val local = createTempDirectory().resolve("videos").createDirectories().resolve("file_3.mp4").apply { writeBytes(payload) }
         val outbox = BotOutbox()
-        val tools = tools(outbox, FakeTelegramFiles(path = local.toString(), served = false).proxy, PlatformLimits.TELEGRAM_LOCAL_SERVER)
+        val tools = tools(outbox, FakeTelegramFiles(path = local.toString(), served = false).proxy, TelegramLimits.TELEGRAM_LOCAL_SERVER)
 
         tools.sendChatFile(fileId = "BAACAgIAAxkBAAE")
 
@@ -79,9 +79,9 @@ class ChatFileToolsTest {
     @Test
     fun `refuses a local file past the bot's own limit before reading it`() = runBlocking {
         val local = createTempFile(suffix = ".mp4")
-        RandomAccessFile(local.toFile(), "rw").use { it.setLength(PlatformLimits.TELEGRAM_LOCAL_SERVER.downloadBytes + 1) }
+        RandomAccessFile(local.toFile(), "rw").use { it.setLength(TelegramLimits.TELEGRAM_LOCAL_SERVER.downloadBytes + 1) }
         val outbox = BotOutbox()
-        val tools = tools(outbox, FakeTelegramFiles(path = local.toString(), served = false).proxy, PlatformLimits.TELEGRAM_LOCAL_SERVER)
+        val tools = tools(outbox, FakeTelegramFiles(path = local.toString(), served = false).proxy, TelegramLimits.TELEGRAM_LOCAL_SERVER)
 
         val reply = tools.sendChatFile(fileId = "BAACAgIAAxkBAAE")
 

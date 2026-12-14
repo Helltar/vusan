@@ -17,7 +17,7 @@ import com.helltar.vusan.telegram.tools.chat.ForumTopicTools
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.telegram.tools.sticker.StickerTools
 import com.helltar.vusan.telegram.tools.widget.WidgetTools
-import com.helltar.vusan.tools.PlatformToolSet
+import com.helltar.vusan.tools.BotApiToolSet
 import com.helltar.vusan.tools.ToolGroup
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import java.lang.reflect.Proxy
@@ -141,7 +141,7 @@ class TelegramToolSetsTest {
     }
 
     // widgets have tests of their own, so the lists here leave them out
-    private fun toolSetsFor(capabilities: ChatCapabilities): List<PlatformToolSet> =
+    private fun toolSetsFor(capabilities: ChatCapabilities): List<BotApiToolSet> =
         TelegramToolSets(client, delivery, profiles, widgets, catalog)
             .of(requestContext(capabilities = capabilities), BotOutbox())
             .filterNot { it.set is WidgetTools }

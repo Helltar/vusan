@@ -3,7 +3,7 @@ package com.helltar.vusan.tools.vision
 import com.helltar.vusan.tools.Activity
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.asFileSize
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
@@ -19,7 +19,7 @@ class VisionTools(
     private val videoClient: VideoVisionClient,
     private val attachedFile: AttachedFile?,
     // the most the chat serves a bot: a bigger video cannot be fetched at all
-    private val maxVideoBytes: Long = PlatformLimits.TELEGRAM.downloadBytes,
+    private val maxVideoBytes: Long = TelegramLimits.TELEGRAM.downloadBytes,
 ) : ToolSet {
 
     @Tool(VisionToolDescriptions.DESCRIBE_IMAGE, readOnly = true, copiedToSandbox = true)

@@ -82,7 +82,7 @@ class ToolCatalogFactory(
     http: HttpClient,
     publicHttp: HttpClient,
     // the tools that need the Bot API client, built per turn
-    private val platformTools: PlatformToolSets,
+    private val botApiTools: BotApiToolSets,
     private val config: AppConfig,
     private val conversation: ConversationRepository,
     private val memory: MemoryRepository,
@@ -121,7 +121,7 @@ class ToolCatalogFactory(
             GroupLogReader(log, remembered, chatReadBudgetChars)
         }
 
-    private val fileDownloadClient = FileDownloadClient(publicHttp, config.platformLimits.uploadBytes)
+    private val fileDownloadClient = FileDownloadClient(publicHttp, config.telegramLimits.uploadBytes)
     private val pageReader = PageReader(fileDownloadClient)
     private val imageDownloadClient = ImageDownloadClient(fileDownloadClient)
     private val elevenLabsTts = config.elevenLabsTts
@@ -130,7 +130,7 @@ class ToolCatalogFactory(
     private val imageVisionClient = vision?.let { ImageVisionClient(it.client, it.model, it.options) }
     private val telegramChannelClient = TelegramChannelClient(fileDownloadClient)
     private val ytDlpRunner = YtDlpRunner(config.ytDlpCookiesFile)
-    private val ytDlpClient = YtDlpClient(ytDlpRunner, config.platformLimits.uploadMb)
+    private val ytDlpClient = YtDlpClient(ytDlpRunner, config.telegramLimits.uploadMb)
     private val youTubeTranscript = YouTubeTranscriptTools(YouTubeTranscriptClient(ytDlpRunner))
 
     private val telegramChannel =
@@ -282,7 +282,7 @@ class ToolCatalogFactory(
                     // reset by either set is seen by the other.
                     val sandbox = client.sandboxOf(person)
                     shelf.connectSandbox(sandbox)
-                    tools(SandboxTools(sandbox, outbox, shelf, config.platformLimits.uploadBytes))
+                    tools(SandboxTools(sandbox, outbox, shelf, config.telegramLimits.uploadBytes))
                     tools(ToolGroup.SANDBOX_MANAGEMENT, SandboxManagementTools(sandbox))
                     // publishing is the same server's: without a pages role it answers `not_implemented`,
                     // which the model is told instead of the tool going missing.
@@ -305,7 +305,7 @@ class ToolCatalogFactory(
             diary?.let { tools(DiaryTools(it, context, chatReadBudgetChars)) }
 
             if (imageVisionClient != null && videoVisionClient != null) {
-                tools(VisionTools(imageVisionClient, videoVisionClient, context.attachedFile, config.platformLimits.downloadBytes))
+                tools(VisionTools(imageVisionClient, videoVisionClient, context.attachedFile, config.telegramLimits.downloadBytes))
             }
 
             whisper?.let { tools(SpeechTools(it, context.attachedFile, videoSampler)) }
@@ -327,7 +327,7 @@ class ToolCatalogFactory(
 
             videoClient?.let { tools(ToolGroup.VIDEOS, VideoGenTools(it, outbox, context.attachedFiles, selfImage)) }
 
-            platformTools.of(context, outbox).forEach { (set, group) ->
+            botApiTools.of(context, outbox).forEach { (set, group) ->
                 if (group == null) tools(set) else tools(group, set)
             }
         }

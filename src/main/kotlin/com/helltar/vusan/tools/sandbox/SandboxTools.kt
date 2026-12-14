@@ -13,7 +13,7 @@ import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFileKind
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.request.attachedFileKindOf
 import com.helltar.vusan.request.isAnimationFile
 import com.helltar.vusan.tools.requireToolText
@@ -41,7 +41,7 @@ class SandboxTools(
     // of work
     private val shelf: TurnShelf,
     // the most the chat takes in one message, which a call's files are held to as well
-    private val maxUploadBytes: Long = PlatformLimits.TELEGRAM.uploadBytes,
+    private val maxUploadBytes: Long = TelegramLimits.TELEGRAM.uploadBytes,
 ) : ToolSet {
 
     @Tool(SandboxToolDescriptions.RUN_COMMAND)

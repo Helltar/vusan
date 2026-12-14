@@ -17,7 +17,7 @@ import org.telegram.telegrambots.meta.generics.TelegramClient
 /**
  * What the group log keeps of a message's file: enough to fetch it again by its `file_id` and hand it to a tool
  * as the same kind of file a fresh message would make. Written into the log as short JSON, which nothing outside
- * this adapter reads.
+ * `telegram/` reads.
  */
 @Serializable
 internal data class LoggedMedia(

@@ -7,7 +7,7 @@ import com.helltar.vusan.config.llm.ServiceTier
 import com.helltar.vusan.llm.ReasoningEffort
 import com.helltar.vusan.llm.openai.OpenAiEndpoint
 import com.helltar.vusan.request.AccessPolicy
-import com.helltar.vusan.request.PlatformLimits
+import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.llm.codex.CODEX_VERSION
 import com.helltar.vusan.llm.codex.defaultCodexAuthFile
@@ -57,8 +57,8 @@ data class AppConfig(
 ) {
 
     /** What a file may weigh either way, which a local Bot API server raises. */
-    val platformLimits: PlatformLimits
-        get() = if (telegramBotApiUrl != null) PlatformLimits.TELEGRAM_LOCAL_SERVER else PlatformLimits.TELEGRAM
+    val telegramLimits: TelegramLimits
+        get() = if (telegramBotApiUrl != null) TelegramLimits.TELEGRAM_LOCAL_SERVER else TelegramLimits.TELEGRAM
 
     init {
         require(agentMaxModelCalls >= MIN_MODEL_CALLS) { "AGENT_MAX_MODEL_CALLS must be at least $MIN_MODEL_CALLS" }

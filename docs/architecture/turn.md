@@ -9,7 +9,7 @@ finished turn leaves behind. Before it: [receiving a message](inbound.md); after
    itself, and every message after it is turned away in silence — no reply, no reaction — until anybody else writes
    there or an hour passes without an answer. A turn is counted when it is admitted, so a turn that ends without a
    line of its own in the chat — turned away, silent, failed or stopped — gives its count back, and the next message
-   carries the last answer instead. The adapter reports every person's line to the floor from the polling loop, ahead
+   carries the last answer instead. `telegram/` reports every person's line to the floor from the polling loop, ahead
    of the allowlist (`TelegramBotRunner.reportToFloor`, shared accounts and bots excepted), and asks it at the
    acceptance gate, before a message is claimed and before anything is transcribed, downloaded or classified for it
    (`TelegramBotRunner.isFloorClosed`); private chats and the `OWNER_ID` are never limited, and `handleQueued` — a

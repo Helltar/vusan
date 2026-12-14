@@ -9,10 +9,10 @@ import com.helltar.vusan.request.RequestContext
  * set captures that turn's context and outbox) and gates them on what the chat allows, the same gate that
  * decides what it could deliver.
  */
-fun interface PlatformToolSets {
+fun interface BotApiToolSets {
 
-    fun of(context: RequestContext, outbox: BotOutbox): List<PlatformToolSet>
+    fun of(context: RequestContext, outbox: BotOutbox): List<BotApiToolSet>
 }
 
 /** One of those tool sets, and the group it is behind; `null` offers it in every request. */
-data class PlatformToolSet(val set: ToolSet, val group: ToolGroup? = null)
+data class BotApiToolSet(val set: ToolSet, val group: ToolGroup? = null)
