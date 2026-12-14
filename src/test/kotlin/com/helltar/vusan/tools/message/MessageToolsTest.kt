@@ -1,5 +1,6 @@
 package com.helltar.vusan.tools.message
 
+import com.helltar.vusan.outbox.hasQueuedOutput
 import com.helltar.vusan.agent.TurnNarrator
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.BotOutbox

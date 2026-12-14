@@ -12,7 +12,6 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -137,8 +136,6 @@ class CodexSearchClient(
                     "Search the web to answer the question, and answer only from what the pages say. " +
                     "Reply in the language of the question, concisely, with the dates, numbers and names the pages give. " +
                     "Say plainly when the pages do not answer it."
-
-        val json = Json { ignoreUnknownKeys = true }
 
         // the hosted tool marks every link it returns, in the text and in the citations
         val tracking = Regex("""([?&])utm_source=openai(&?)""")

@@ -60,7 +60,7 @@ Before it: [running a turn](turn.md).
       text. Its transcript row is written the moment the words are in the chat — `TurnStatus` reports them and
       `AgentTurns` hands them to `TelegramDelivery.recordPostedMidTurn` — not by delivery: stamped at the end, the row
       would sit after messages written while the work ran, and a turn queued behind this one reads the transcript
-      before that delivery is over. One announcement per turn (`BotOutbox.hasDelivered`): a second would
+      before that delivery is over. One announcement per turn (`BotOutbox.hasAnnounced`): a second would
       rewrite what the user has already read. A turn with no live status — a scheduled run — queues the words with the
       rest of the reply instead.
     - **A result worth reading early** — `sendMessageNow` (`MessageTools`) posts a message of its own through

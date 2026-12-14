@@ -48,23 +48,10 @@ class BotOutbox(val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICT
     val pending: List<OutboxItem>
         get() = items.toList()
 
-    /** Whether the turn already put something in the chat itself. */
-    @get:Synchronized
-    val hasDelivered: Boolean
-        get() = items.any { it.delivered }
-
     /** Whether the plan was announced; a second announcement would rewrite what the user read. */
     @get:Synchronized
     val hasAnnounced: Boolean
         get() = items.any { it.delivered && it.announcement }
-
-    /**
-     * Whether anything is waiting to be sent. An announcement does not count: a turn that made one and queued
-     * nothing else still owes everything it promised.
-     */
-    @get:Synchronized
-    val hasQueuedOutput: Boolean
-        get() = items.any { !it.delivered && !it.announcement }
 
     /** Whether the turn has an answer at all, queued or already in the chat. */
     @get:Synchronized

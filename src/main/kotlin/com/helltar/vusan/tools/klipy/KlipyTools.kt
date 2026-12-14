@@ -9,7 +9,6 @@ import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
-import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.tools.files.FileDownloadClient
 import com.helltar.vusan.tools.files.FileDownloadResult
 import com.helltar.vusan.tools.keepOnShelf
@@ -153,11 +152,3 @@ class KlipyTools(
         const val MAX_MEME_BYTES = PlatformLimits.PHOTO_MB * 1024L * 1024
     }
 }
-
-/** Whether a chat takes what an item of this kind is sent as. */
-internal fun KlipyKind.deliverableIn(chat: ChatCapabilities): Boolean =
-    when (this) {
-        KlipyKind.GIF -> chat.stickersAndAnimations
-        KlipyKind.MEME -> chat.photos
-        KlipyKind.CLIP -> chat.videos
-    }

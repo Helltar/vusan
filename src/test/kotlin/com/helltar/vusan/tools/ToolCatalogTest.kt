@@ -65,8 +65,6 @@ class ToolCatalogTest {
     @Test
     fun `loading a group offers its tools and widens the revision`() {
         val catalog = catalog()
-        val before = catalog.revision
-
         val result = catalog.load(listOf(" Gifs "))
 
         assertEquals(listOf(ToolGroup.GIFS), result.groups)
@@ -74,20 +72,18 @@ class ToolCatalogTest {
         assertTrue(result.unknown.isEmpty())
         assertContains(catalog.visibleNames(), "drawTestPicture")
         assertFalse("speakTestText" in catalog.visibleNames())
-        assertTrue(catalog.revision > before)
     }
 
-    // the run re-sends its tool list on a new revision, so a repeat must not look like a widening
     @Test
     fun `loading the same group twice reports it without widening again`() {
         val catalog = catalog()
         catalog.load(listOf("gifs"))
-        val revision = catalog.revision
+        val before = catalog.visibleDefinitions()
 
         val result = catalog.load(listOf("gifs"))
 
         assertEquals(listOf("drawTestPicture"), result.toolNames)
-        assertEquals(revision, catalog.revision)
+        assertEquals(before, catalog.visibleDefinitions())
     }
 
     // the tool array is part of the cached prefix, so it may not depend on load order

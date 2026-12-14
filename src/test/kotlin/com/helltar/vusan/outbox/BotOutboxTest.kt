@@ -93,7 +93,6 @@ class BotOutboxTest {
 
         outbox.recordDelivered("I will build the game")
 
-        assertTrue(outbox.hasDelivered)
         assertTrue(outbox.hasAnnounced)
         assertTrue(outbox.enqueueText("here it is"))
 

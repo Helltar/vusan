@@ -78,10 +78,6 @@ class ToolCatalog internal constructor(
 
     private val byName: Map<String, ToolFunction> = tools.associateBy { it.name }
 
-    /** Bumped whenever [load] widens the visible set, so a run knows to re-send its tool list. */
-    var revision: Int = 0
-        private set
-
     /** The tool a call names, loaded or not, or `null` when nothing answers to it. */
     fun find(name: String): ToolFunction? = byName[name]
 
@@ -111,7 +107,7 @@ class ToolCatalog internal constructor(
         val requested = names.mapNotNull { it.trim().lowercase().takeIf(String::isNotEmpty) }.distinct()
         val groups = requested.mapNotNull { byGroupName[it] }
 
-        if (loaded.addAll(groups)) revision++
+        loaded.addAll(groups)
         if (groups.isNotEmpty()) onLoad(groups)
 
         return ToolLoadResult(
