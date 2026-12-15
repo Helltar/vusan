@@ -82,7 +82,7 @@ class SandboxOverviewTest {
             <b>Your sandbox</b>
 
             💤 Stopped, the next command starts it
-            📦 Files are kept until 2026-10-13 (days left: 10). Every use moves that date
+            📦 Files are kept until 2026-10-13 (days left: 10)
             📸 Snapshots: 1 of 5
               • 2026-09-13 · 50.0 MB · before &lt;the&gt; upgrade
             🌐 Site: https://k7m2q9xwtp.example.test

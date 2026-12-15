@@ -171,7 +171,7 @@ internal object RussianMessages : Messages {
         }
 
     override fun sandboxFilesKept(until: String, daysLeft: Long): String =
-        "📦 Файлы хранятся до $until (осталось дней: $daysLeft). Каждое использование отодвигает эту дату"
+        "📦 Файлы хранятся до $until (осталось дней: $daysLeft)"
 
     override fun sandboxFilesReleased(on: String): String =
         "📦 Файлы удалены $on, потому что песочницей не пользовались. Следующая команда начнёт с пустой"

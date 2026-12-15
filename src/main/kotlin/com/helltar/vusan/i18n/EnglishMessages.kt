@@ -171,7 +171,7 @@ internal object EnglishMessages : Messages {
         }
 
     override fun sandboxFilesKept(until: String, daysLeft: Long): String =
-        "📦 Files are kept until $until (days left: $daysLeft). Every use moves that date"
+        "📦 Files are kept until $until (days left: $daysLeft)"
 
     override fun sandboxFilesReleased(on: String): String =
         "📦 The files were deleted on $on after the sandbox went unused. The next command starts an empty one"
