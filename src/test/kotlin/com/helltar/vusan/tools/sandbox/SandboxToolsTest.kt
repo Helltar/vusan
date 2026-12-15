@@ -49,7 +49,7 @@ private val TURN_START: Instant = Instant.parse("2026-10-10T09:30:00Z")
 private val TURN_DIRECTORY = "turns/" + DateTimeFormatter.ofPattern("yyMMdd-HHmmss").format(TURN_START.atZone(ZoneId.systemDefault()))
 
 private fun directoryListing(names: List<String>): String =
-    names.joinToString(",", prefix = """{"path":"/home/sandbox/turns","entries":[""", postfix = "]}") { name ->
+    names.joinToString(",", prefix = """{"path":"/home/sandbox/turns","entries":[""", postfix = """],"truncated":false}""") { name ->
         """{"path":"/home/sandbox/turns/$name","name":"$name","type":"directory","size":0,""" +
             """"modifiedAt":"2026-09-13T12:00:00Z","mode":493}"""
     }
@@ -106,7 +106,7 @@ class SandboxToolsTest {
                     respond("", HttpStatusCode.NoContent)
                 }
 
-                path.endsWith("/execs") && request.method == HttpMethod.Post -> json(info)
+                path.endsWith("/execs") && request.method == HttpMethod.Post -> json(started(info))
                 path.endsWith("/execs") -> json(execs)
                 // the page carries the exec, so reading a command needs nothing else
                 path.endsWith("/output") ->

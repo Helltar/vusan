@@ -15,7 +15,7 @@ logback = "1.6.8"
 cron-utils = "9.2.1"
 shadow = "9.6.1"
 detekt = "2.0.0-alpha.7"
-regolith = "0.8.1"
+regolith = "0.9.0"
 
 [libraries]
 detekt-ktlint-wrapper = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version.ref = "detekt" }

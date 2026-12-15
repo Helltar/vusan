@@ -113,7 +113,7 @@ class SandboxClientTest {
             when {
                 request.url.encodedPath.endsWith("/output") ->
                     json(outputPage("""[{"kind":"stdout","text":"hello","end":6}]""", nextOffset = 6, complete = true, exec = FINISHED))
-                request.url.encodedPath.endsWith("/execs") && request.method == HttpMethod.Post -> json(RUNNING)
+                request.url.encodedPath.endsWith("/execs") && request.method == HttpMethod.Post -> json(started(RUNNING))
                 request.url.encodedPath == "/v1/sandboxes" -> json(sandboxInfo("telegram:42"))
                 else -> error("Unexpected request ${request.method.value} ${request.url.encodedPath}")
             }
@@ -218,7 +218,7 @@ class SandboxClientTest {
         fun client(engine: MockEngine) = SandboxClient(Http.createClient(engine), "http://sandbox", "test-token")
 
         val current = assertNotNull(client(MockEngine { json(serverInfo()) }).serverOrNull())
-        assertEquals("0.8.1", current.version)
+        assertEquals("0.9.0", current.version)
         assertTrue(current.compatible)
         assertTrue(current.publishing)
 

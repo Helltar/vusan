@@ -30,8 +30,8 @@ internal fun snapshotInfo(id: String, createdAt: String = "2026-09-13T12:10:00Z"
     """{"id":"$id","createdAt":"$createdAt","bytes":52428800,"homeMb":4096""" + (note?.let { ""","note":"$it"""" } ?: "") + "}"
 
 /** `GET /v1/info`, the limits a client reads instead of keeping a copy. */
-internal fun serverInfo(protocol: Int = 5, publishing: Boolean = true, maxSnapshots: Int = 5): String =
-    """{"version":"0.8.1","protocol":$protocol,"defaults":{"image":"ghcr.io/example/sandbox:1.0",""" +
+internal fun serverInfo(protocol: Int = 6, publishing: Boolean = true, maxSnapshots: Int = 5): String =
+    """{"version":"0.9.0","protocol":$protocol,"defaults":{"image":"ghcr.io/example/sandbox:1.0",""" +
         """"resources":{"cpus":1.0,"memoryMb":1024,"homeMb":4096},"network":{"mode":"public","allow":[]},""" +
         """"lifecycle":{"idleStopSeconds":900,"maxSessionSeconds":86400,"retainDays":30},"execTimeoutSeconds":120,"siteDays":30},""" +
         """"limits":{"images":["ghcr.io/example/sandbox:1.0"],"maxCpus":2.0,"maxMemoryMb":4096,"maxHomeMb":16384,""" +
@@ -49,3 +49,6 @@ internal fun problemDocument(code: String, status: Int, title: String, detail: S
 /** One page of output as the server sends it, with its exec. */
 internal fun outputPage(frames: String, nextOffset: Long, complete: Boolean, exec: String): String =
     """{"frames":$frames,"nextOffset":$nextOffset,"complete":$complete,"exec":$exec}"""
+
+/** The answer to a start that waits for nothing: the exec, and a first page with no output yet. */
+internal fun started(exec: String): String = outputPage("[]", nextOffset = 0, complete = false, exec = exec)

@@ -132,7 +132,7 @@ class SandboxClient(
         override suspend fun directories(path: String): List<String> =
             call {
                 try {
-                    sandbox().files.list(path)
+                    sandbox().files.list(path).entries
                 } catch (e: RegolithException) {
                     if (e.code == ErrorCodes.NOT_FOUND) emptyList() else throw e
                 }
