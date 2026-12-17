@@ -190,12 +190,12 @@ at startup in place of a model preflight. `OpenAiImageClient` takes an `ImageAut
 generation call differs only by URL and credentials, but the edit call genuinely forks — the Platform endpoint
 takes a multipart upload while the Codex one takes JSON with the source inlined as a data URL and infers the
 output size from it. The fork extends to what each request may carry: only the Platform one sends the `low`
-moderation setting, jpeg output, and high `input_fidelity` on the models that accept it, because the Codex
-backend's request has none of those fields. Both routes answer a refusal the same way: an error body naming
-OpenAI's content filter becomes an `ImageModerationBlocked`, so the tool tells the model to rewrite the
-description or give up instead of handing it a failed HTTP call to interpret. An edit takes every image the
-turn carries, which is what makes an album one picture; the first source is the one both routes hold closest
-to the original, so a picture of the bot itself puts its reference photo there.
+moderation setting and jpeg output, because the Codex backend's request has neither field. Both routes
+answer a refusal the same way: an error body naming OpenAI's content filter becomes an `ImageModerationBlocked`,
+so the tool tells the model to rewrite the description or give up instead of handing it a failed HTTP call to
+interpret. An edit takes every image the turn carries, which is what makes an album one picture; the first
+source is the one both routes hold closest to the original, so a picture of the bot itself puts its reference
+photo there.
 
 The client implements `tools/imagegen/ImageClient`: `ImageGenTools` hands it an `ImageFraming` that it turns
 into a size the configured model takes, and reads off it how many sources one edit takes, so an album beyond
@@ -207,7 +207,7 @@ plan follows.
 
 ## Animated GIFs
 
-Animated GIFs are the Platform's alone, on a model from `gpt-image-2.6` on (`ImageProviderConfig.drawsGifs`):
+Animated GIFs are the Platform's alone (`ImageProviderConfig.drawsGifs`):
 `AnimationTools` sits behind the `drawn_gifs` group and calls `ImageClient.animate`, which sends a description
 to the generation endpoint and pictures to the edit one, leaving the frame size to the service because the
 frames share one sheet's pixel budget. It collects its sources the way an edit does (`collectEditSources`),

@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 
 class OpenAiImageClientTest {
 
-    private val config = ImageProviderConfig.OpenAi(apiKey = "sk-test", model = "gpt-image-1.5", quality = "medium")
+    private val config = ImageProviderConfig.OpenAi(apiKey = "sk-test", model = "gpt-image-2.6-flare", quality = "medium")
 
     private fun source(filename: String, contentType: String, bytes: ByteArray = byteArrayOf(5, 6, 7)) =
         SourceImage(bytes, filename, contentType)
@@ -44,12 +44,12 @@ class OpenAiImageClientTest {
                     val body = assertIs<TextContent>(request.body)
                     val payload = Json.parseToJsonElement(body.text).jsonObject
 
-                    assertEquals("gpt-image-1.5", payload["model"]?.jsonPrimitive?.content)
+                    assertEquals("gpt-image-2.6-flare", payload["model"]?.jsonPrimitive?.content)
                     assertEquals("a red panda astronaut", payload["prompt"]?.jsonPrimitive?.content)
                     assertEquals("1536x1024", payload["size"]?.jsonPrimitive?.content)
                     assertEquals("medium", payload["quality"]?.jsonPrimitive?.content)
                     assertEquals("low", payload["moderation"]?.jsonPrimitive?.content)
-                    // gpt-image-1 rejects response_format, so it is never sent.
+                    // the images come back as base64 unasked, so response_format is never sent
                     assertFalse(payload.containsKey("response_format"))
 
                     respond(
@@ -154,15 +154,11 @@ class OpenAiImageClientTest {
     }
 
     @Test
-    fun `edit asks for high input fidelity only on the models that take it`() = runBlocking {
-        val onePointFive = editFormText(config)
+    fun `edit asks for low moderation and sends no input fidelity, which the models reject`() = runBlocking {
+        val form = editFormText(config)
 
-        assertContains(onePointFive, """name="input_fidelity"""")
-        assertContains(onePointFive, "high")
-        assertContains(onePointFive, """name="moderation"""")
-
-        // gpt-image-2 and later always edit at high fidelity and reject the parameter
-        assertFalse(editFormText(config.copy(model = "gpt-image-2.5-flare")).contains("input_fidelity"))
+        assertContains(form, """name="moderation"""")
+        assertFalse(form.contains("input_fidelity"))
     }
 
     @Test

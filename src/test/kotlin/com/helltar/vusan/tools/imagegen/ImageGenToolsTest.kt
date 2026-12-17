@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 
 class ImageGenToolsTest {
 
-    private val config = ImageProviderConfig.OpenAi(apiKey = "sk-test", model = "gpt-image-1.5", quality = "medium")
+    private val config = ImageProviderConfig.OpenAi(apiKey = "sk-test", model = "gpt-image-2.6-flare", quality = "medium")
     private val imageBytes = byteArrayOf(4, 2, 0)
 
     // records the `size` of the last request, to assert orientation mapping.
@@ -420,14 +420,14 @@ class ImageGenToolsTest {
     }
 
     @Test
-    fun `the 16-by-9 framings need a flexible-size model`() = runBlocking {
-        val legacy = SizeProbe()
-        tools(BotOutbox(), legacy).generateImage("x", orientation = "banner")
-        assertEquals("1536x1024", legacy.size)
+    fun `the 16-by-9 framings ask for 16-by-9 sizes`() = runBlocking {
+        val banner = SizeProbe()
+        tools(BotOutbox(), banner).generateImage("x", orientation = "banner")
+        assertEquals("2048x1152", banner.size)
 
-        val flexible = SizeProbe()
-        tools(BotOutbox(), flexible, config.copy(model = "gpt-image-2.5-flare")).generateImage("x", orientation = "story")
-        assertEquals("1152x2048", flexible.size)
+        val story = SizeProbe()
+        tools(BotOutbox(), story).generateImage("x", orientation = "story")
+        assertEquals("1152x2048", story.size)
     }
 
     // what the tools hand a provider, whichever it is: how many sources and which framing

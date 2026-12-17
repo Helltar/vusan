@@ -16,15 +16,8 @@ class ImageProviderConfigTest {
     }
 
     @Test
-    fun `gifs are drawn by the platform on a model from gpt-image-2_6 on`() {
-        fun openAi(model: String) = ImageProviderConfig.OpenAi(apiKey = "sk-test", model = model)
-
-        assertTrue(openAi("gpt-image-2.6-flare").drawsGifs)
-        assertTrue(openAi("gpt-image-2.6-sunburst").drawsGifs)
-        assertTrue(openAi("gpt-image-3").drawsGifs)
-
-        listOf("gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "gpt-image-2", "gpt-image-2-2026-04-21", "gpt-image-2.5-flare")
-            .forEach { assertFalse(openAi(it).drawsGifs, it) }
+    fun `gifs are drawn by the platform and never by the plan`() {
+        assertTrue(ImageProviderConfig.OpenAi(apiKey = "sk-test").drawsGifs)
 
         // the plan's backend refuses gif output whatever the model
         assertFalse(ImageProviderConfig.Codex().drawsGifs)

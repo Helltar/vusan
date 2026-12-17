@@ -82,7 +82,7 @@ class OpenAiImageClient(
                         OpenAiImageRequest(
                             model = model,
                             prompt = framedForCodex(prompt, framing),
-                            size = if (auth is ImageAuth.Codex) CODEX_SIZE else framing.toSize(model),
+                            size = if (auth is ImageAuth.Codex) CODEX_SIZE else framing.toSize(),
                             quality = quality,
                             moderation = platformOnly(MODERATION),
                             outputFormat = platformOnly(OUTPUT_FORMAT),
@@ -103,7 +103,7 @@ class OpenAiImageClient(
         val response =
             imageRequest {
                 when (auth) {
-                    is ImageAuth.ApiKey -> editViaPlatform(prompt, images, framing.toSize(model), stillOutput())
+                    is ImageAuth.ApiKey -> editViaPlatform(prompt, images, framing.toSize(), stillOutput())
                     is ImageAuth.Codex -> editViaCodex(framedForCodex(prompt, framing), images)
                 }
             }
@@ -162,9 +162,6 @@ class OpenAiImageClient(
                 append("quality", quality)
                 append("moderation", MODERATION)
                 output.forEach { (key, value) -> append(key, value) }
-
-                if (supportsInputFidelity(model))
-                    append("input_fidelity", "high")
 
                 // the repeated `image[]` key makes several sources one edit
                 images.forEach { image ->
@@ -257,28 +254,18 @@ private fun gifOutput(animation: ImageAnimation): List<Pair<String, String>> =
     )
 
 /**
- * `input_fidelity` holds a face or logo still through an edit, so the bot keeps its reference face. Only the
- * gpt-image-1 family takes it: gpt-image-2 and later always edit at high fidelity and reject the parameter.
+ * The framing as a size: the models take any `WIDTHxHEIGHT` up to 3840px with edges in multiples of 16, which
+ * makes 16:9 possible. An edit always holds a face or logo at high fidelity, with no parameter for it.
  */
-private fun supportsInputFidelity(model: String): Boolean = model.startsWith("gpt-image-1")
-
-/**
- * The framing as a size the model accepts. `gpt-image-2` and later take any `WIDTHxHEIGHT` within bounds,
- * which makes 16:9 possible; the gpt-image-1 family takes three fixed sizes, so it falls back to the nearest
- * one.
- */
-private fun ImageFraming.toSize(model: String): String {
-    val flexible = supportsFlexibleSizes(model)
-
-    return when (this) {
+private fun ImageFraming.toSize(): String =
+    when (this) {
         ImageFraming.SQUARE -> "1024x1024"
         ImageFraming.PORTRAIT -> "1024x1536"
         ImageFraming.LANDSCAPE -> "1536x1024"
-        ImageFraming.STORY -> if (flexible) "1152x2048" else "1024x1536"
-        ImageFraming.BANNER -> if (flexible) "2048x1152" else "1536x1024"
+        ImageFraming.STORY -> "1152x2048"
+        ImageFraming.BANNER -> "2048x1152"
         ImageFraming.AUTO -> "auto"
     }
-}
 
 /** The framing in words, for a backend that reads the shape off the prompt; `null` leaves it to the source. */
 private fun ImageFraming.formatLine(): String? =
@@ -290,12 +277,6 @@ private fun ImageFraming.formatLine(): String? =
         ImageFraming.BANNER -> "Output format: landscape image, 16:9 aspect ratio."
         ImageFraming.AUTO -> null
     }
-
-/**
- * Whether the model takes any `WIDTHxHEIGHT` (up to 3840px, edges multiples of 16, gpt-image-2 and later)
- * rather than gpt-image-1's `1024x1024`, `1536x1024`, `1024x1536` and `auto`.
- */
-private fun supportsFlexibleSizes(model: String): Boolean = !model.startsWith("gpt-image-1")
 
 // both routes use the same models, so a refusal is OpenAI's error envelope. `code` is the documented signal;
 // the safety wording is the fallback for a backend forwarding only the message, which is all the codex route
