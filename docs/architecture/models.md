@@ -47,16 +47,16 @@ least effort listed, asking the model once where nothing is.
 ## Anthropic (`anthropic`)
 
 `AnthropicProvider` sends the configured `output_config.effort` and the model's whole output ceiling as
-`max_tokens`. A Claude model from before 4.6, which takes neither adaptive thinking nor an effort, stops
-startup; one the model list calls deprecated, or gives a retirement date, only warns.
+`max_tokens`. Only the current Claude models are served, and the preflight stops startup on any other: the
+model list must offer adaptive thinking and efforts, and a free token count must take a tool offered
+mid-conversation. A model the list calls deprecated, or gives a retirement date, only warns.
 
+- **Tools** — the groups' tools are declared `defer_loading` and a loaded group is offered by a
+  `tool_addition` reference, so the tool list never changes.
 - **Thinking** — `thinking: adaptive` with `block_binding: drop_block` under its beta header. A thinking block
-  is bound to the tools and messages before it, and on a Claude model from before tool offers (Opus and
-  Sonnet 4.6, Opus 4.7, Sonnet 5) `loadTools` widens the tool list mid-turn, so an account the API holds to
-  that check gets the stale block dropped rather than a 400. Every later model gets the groups' tools
-  declared `defer_loading` and a loaded group offered by a `tool_addition` reference, and the list never
-  changes. Thinking is never kept past its turn, so a drop, listed in the reply's `input_transformations`
-  and logged as a warning, should only follow a turn folded to fit the window.
+  is bound to the system prompt, tools and messages before it, and a turn folded to fit the window rewrites
+  them, which Fable 5.2 would answer with a 400. Thinking is never kept past its turn, so a drop, listed in
+  the reply's `input_transformations` and logged as a warning, should only follow such a fold.
 - **Breakpoints** — up to four: the request-level one the API places on the last block, which every
   iteration of the loop reads back, and hour-long ones on the system block and on the end of each stable
   part of the replayed history, which the next turn — whose current message is replayed from storage in a

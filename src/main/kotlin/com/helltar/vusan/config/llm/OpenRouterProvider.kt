@@ -66,7 +66,7 @@ internal fun openRouterRuntime(config: LlmProviderConfig.OpenRouter, http: HttpC
             // other vendors take `additional_tools` too, but openrouter folds the item into the tool list,
             // costing the cache what a widened list does (gemini, grok, deepseek on 2026-10-24), so they list
             // offered tools up front
-            offersToolsMidConversation = if (claude) claudeOffersToolsMidConversation(id) else id.startsWith(OPENAI_PREFIX),
+            offersToolsMidConversation = claude || id.startsWith(OPENAI_PREFIX),
             // grok, served only by xai there, reads back only what a request repeats: measured 2026-10-27 on
             // grok-4.7, a rebuilt turn read xai's own 1152-token prefix, an appended one the whole last
             // request. the other vendors measured cache the longest prefix or have differing upstreams
@@ -135,7 +135,7 @@ internal suspend fun openRouterPreflight(http: HttpClient, config: LlmProviderCo
             .toSet()
 
     check(!claude || efforts.isNotEmpty()) {
-        "${config.envPrefix}_MODEL=[$model] does not take an effort; Vusan needs a Claude model from 4.6 on"
+        "${config.envPrefix}_MODEL=[$model] does not take an effort; Vusan needs a current Claude model"
     }
 
     config.reasoningEffort?.let { configured ->

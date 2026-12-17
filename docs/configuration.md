@@ -59,7 +59,7 @@ LLM_API_KEY=sk-proj-qwerty
 | Provider            | Example model              | What it is                                                                               |
 |---------------------|----------------------------|------------------------------------------------------------------------------------------|
 | `openai`            | `gpt-6.2-sol`              | OpenAI's API, a current model that reasons and sees images.                              |
-| `anthropic`         | `claude-opus-5-5`          | Anthropic's API, Claude 4.6 or newer.                                                    |
+| `anthropic`         | `claude-opus-5-5`          | Anthropic's API, a current Claude model.                                                 |
 | `openrouter`        | `moonshotai/kimi-k3.1-pro` | Many vendors' models behind one [OpenRouter](providers.md#openrouter) key.               |
 | `google`            | `gemini-4-neon`            | [Google's](providers.md#google) Gemini API on an AI Studio key.                          |
 | `deepseek`          | `deepseek-flash`           | [DeepSeek's](providers.md#deepseek) API.                                                 |

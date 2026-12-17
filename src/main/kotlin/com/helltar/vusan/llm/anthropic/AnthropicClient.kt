@@ -13,24 +13,23 @@ val ANTHROPIC_EFFORTS: Set<ReasoningEffort> =
     setOf(ReasoningEffort.LOW, ReasoningEffort.MEDIUM, ReasoningEffort.HIGH, ReasoningEffort.XHIGH, ReasoningEffort.MAX)
 
 /**
- * The Anthropic Messages API. What a request carries was measured live on Haiku 5.5, Opus 5.5 and Fable 5.1
- * (2026-10-08):
+ * The Anthropic Messages API, for the current Claude models: every one thinks adaptively and takes tools offered
+ * mid-conversation, and the preflight refuses one that does not. What a request carries was measured live:
  *
  * - `max_tokens` is the model's whole output ceiling: the field is required, thinking spends part of it, and
  *   billing counts what is generated. Every call is streamed and folded into one message, as the SDKs do at
  *   this size: a stream's socket timeout trips on a stall, while an idle connection through a long think is
  *   dropped at the API's edge.
- * - `thinking: adaptive` for every model taking an effort (that generation stopped thinking without it on
- *   Opus 4.7 and 4.8), with `block_binding: drop_block` under its beta: a thinking block is bound to the
- *   system prompt, tools and earlier messages, and `loadTools` widens the tool list mid-turn on models
- *   without mid-conversation tools, so an account held to that check gets the stale block dropped instead of
- *   a 400. A drop is listed in the reply's `input_transformations`, which is logged.
+ * - `thinking: adaptive` with `block_binding: drop_block` under its beta: a thinking block is bound to the
+ *   system prompt, tools and earlier messages, and a turn folded to fit the window rewrites them, which Fable
+ *   5.2 answers with a 400 unless told to drop the block. Thinking is never kept past its turn and a turn
+ *   only appends, so a drop anywhere else is a bug: it is listed in the reply's `input_transformations`,
+ *   which is logged.
  * - `usage.input_tokens` is only what the cache neither read nor wrote; the reply's [TokenUsage.inputTokens]
  *   adds the three, the whole prompt as every other client reports it.
- * - Where [LlmModel.offersToolsMidConversation], a deferred tool is declared with `defer_loading` from the
- *   first request and offered by a `tool_addition` reference, so the tool list never changes. Measured
- *   2026-10-24 via OpenRouter: works on Opus 4.8, 5, 5.5, Sonnet 5.5, Haiku 5.5, Fable 5 and 5.1; a 400 on
- *   Opus 4.6, 4.7, Sonnet 4.6 and 5; the prefix before the offer was read back whole.
+ * - A deferred tool is declared with `defer_loading` from the first request and offered by a `tool_addition`
+ *   reference, so the tool list never changes and the prefix before the offer is read back whole (measured
+ *   2026-12-17 on Sonnet, Haiku and Opus 5.5).
  * - A request that may call no tool keeps them defined with `tool_choice: none`: tool blocks in the messages
  *   are a 400 without them.
  * - Up to four cache breakpoints when caching is asked: the request-level one on the last block, read back by
@@ -68,7 +67,7 @@ class AnthropicClient(
 
         // mid-conversation tools travel under a beta of their own, sent only when needed
         val betas =
-            if (model.offersToolsMidConversation && request.tools.any { it.deferred }) "$THINKING_BINDING_CONTROLS_BETA,$MID_CONVERSATION_TOOLS_BETA"
+            if (request.tools.any { it.deferred }) "$THINKING_BINDING_CONTROLS_BETA,$MID_CONVERSATION_TOOLS_BETA"
             else THINKING_BINDING_CONTROLS_BETA
 
         http.postEventStream(label, reasoningSource, messagesRequest(model, request), headers + ("anthropic-beta" to betas), folder::accept)
@@ -85,8 +84,7 @@ class AnthropicClient(
         require(effort == null || effort in ANTHROPIC_EFFORTS) { "Anthropic takes no effort of ${effort?.requestValue}" }
 
         val system = request.messages.filterIsInstance<Message.System>()
-        val offersLater = model.offersToolsMidConversation
-        val tools = if (offersLater) request.tools else request.toolsListedUpFront()
+        val tools = request.tools
 
         return buildJsonObject {
             put("model", model.id)
@@ -107,7 +105,7 @@ class AnthropicClient(
                 }
             }
 
-            put("messages", conversationMessages(request, offersLater))
+            put("messages", conversationMessages(request))
 
             if (tools.isNotEmpty()) {
                 putJsonArray("tools") {
@@ -150,7 +148,7 @@ class AnthropicClient(
      * at the system prompt's lifetime: measured 2026-10-24 (Haiku 5.5 via OpenRouter, a 3.2k-token history),
      * the next turn read 7636 tokens instead of 4428 and wrote 555 instead of 3763.
      */
-    private fun conversationMessages(request: ChatRequest, offersLater: Boolean): JsonArray {
+    private fun conversationMessages(request: ChatRequest): JsonArray {
         val rendered = mutableListOf<JsonObject>()
         // what the stable prefixes end on, by the request's own message count
         val renderedBefore = IntArray(request.messages.size + 1)
@@ -162,7 +160,7 @@ class AnthropicClient(
             when (message) {
                 is Message.System -> Unit
 
-                is Message.ToolsOffered -> if (offersLater) waiting += toolOffer(message)
+                is Message.ToolsOffered -> waiting += toolOffer(message)
 
                 is Message.Assistant -> {
                     rendered += waiting

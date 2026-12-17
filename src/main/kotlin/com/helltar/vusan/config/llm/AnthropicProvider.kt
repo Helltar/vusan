@@ -1,5 +1,6 @@
 package com.helltar.vusan.config.llm
 
+import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.ReasoningEffort
 import com.helltar.vusan.llm.RequestOptions
@@ -9,26 +10,37 @@ import com.helltar.vusan.llm.anthropic.AnthropicClient
 import com.helltar.vusan.llm.llmHttpClient
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
+import io.ktor.client.plugins.*
 import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 private const val ANTHROPIC_MODELS_URL = "${AnthropicClient.DEFAULT_BASE_URL}/v1/models"
+private const val ANTHROPIC_COUNT_TOKENS_URL = "${AnthropicClient.DEFAULT_BASE_URL}/v1/messages/count_tokens"
 private const val ANTHROPIC_MODELS_PAGE = "https://platform.claude.com/docs/en/about-claude/models/overview"
 
 private val log = KotlinLogging.logger("ModelPreflight")
 
-// what every claude model since opus 4.7 lists, confirmed by the model list at startup
+private const val PROBE_ERROR_CHARS = 300
+
+// what every current claude model lists, confirmed by the model list at startup
 private const val ANTHROPIC_CONTEXT_WINDOW = 1_000_000L
 internal const val ANTHROPIC_MAX_OUTPUT = 128_000
 
 /**
- * Anthropic's Messages API on a model with adaptive thinking and efforts: every Claude from 4.6 on. Its
- * efforts come from the model list at startup.
+ * Anthropic's Messages API on a current Claude model: adaptive thinking, efforts and tools offered
+ * mid-conversation, which the preflight checks. Its efforts come from the model list at startup.
  */
 internal fun anthropicRuntime(config: LlmProviderConfig.Anthropic, http: HttpClient?): LlmRuntime {
     val effort = config.reasoningEffort
@@ -45,7 +57,7 @@ internal fun anthropicRuntime(config: LlmProviderConfig.Anthropic, http: HttpCli
             maxOutputTokens = config.maxOutputTokens ?: ANTHROPIC_MAX_OUTPUT,
             seesImages = config.seesImages ?: true,
             efforts = config.efforts,
-            offersToolsMidConversation = claudeOffersToolsMidConversation(config.model),
+            offersToolsMidConversation = true,
         )
 
     return LlmRuntime(
@@ -58,8 +70,8 @@ internal fun anthropicRuntime(config: LlmProviderConfig.Anthropic, http: HttpCli
 
 /**
  * Anthropic's model list states the window, output ceiling, adaptive thinking, efforts and vision, replacing
- * the runtime's assumptions. A model without adaptive thinking, or a configured effort the list does not
- * offer, stops startup instead of failing every turn.
+ * the runtime's assumptions. A model without adaptive thinking, one that takes no tool offered
+ * mid-conversation, or a configured effort the list does not offer, stops startup instead of failing turns.
  */
 internal suspend fun anthropicPreflight(http: HttpClient, config: LlmProviderConfig.Anthropic): LlmProviderConfig.Anthropic {
     val facts =
@@ -78,8 +90,10 @@ internal suspend fun anthropicPreflight(http: HttpClient, config: LlmProviderCon
     val efforts = effort?.let { listed -> ReasoningEffort.entries.filter { (listed[it.requestValue] as? JsonObject)?.supported == true }.toSet() }
 
     check(adaptive != false && effort?.supported != false) {
-        "${config.envPrefix}_MODEL=[${config.model}] does not think adaptively or take an effort; Vusan needs a Claude model from 4.6 on"
+        "${config.envPrefix}_MODEL=[${config.model}] does not think adaptively or take an effort; Vusan needs a current Claude model"
     }
+
+    checkToolOffers(http, config)
 
     config.reasoningEffort?.let { configured ->
         val offered = (effort?.get(configured.requestValue) as? JsonObject)?.supported
@@ -116,22 +130,67 @@ internal fun claudeRetirementNotice(facts: JsonObject): String? {
 private val JsonObject.supported: Boolean?
     get() = (this["supported"] as? JsonPrimitive)?.booleanOrNull
 
-// the claude models from before mid-conversation tool offers: each answers a `tool_addition` with a 400
-// naming the feature (via OpenRouter, 2026-10-24); every later model takes it
-private val CLAUDE_WITHOUT_TOOL_OFFERS = setOf("claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7", "claude-sonnet-5")
-private val CLAUDE_SNAPSHOT_DATE = Regex("""-\d{8}$""")
-
 /**
- * Whether [model] takes tools offered mid-conversation, under Anthropic's id or a gateway's
- * (`anthropic/claude-opus-4.7:nitro`); a dated snapshot counts as its model.
+ * The model list names no mid-conversation tool change, so the model is asked to count a request that offers
+ * one, which costs nothing: a model that cannot take it answers 400 (Opus 4.7 and Sonnet 5, measured
+ * 2026-12-17), and every turn that loads a tool group would fail the same way.
  */
-internal fun claudeOffersToolsMidConversation(model: String): Boolean {
-    val id =
-        model.trim().lowercase()
-            .removePrefix("anthropic/")
-            .substringBefore(':')
-            .replace('.', '-')
-            .replace(CLAUDE_SNAPSHOT_DATE, "")
+private suspend fun checkToolOffers(http: HttpClient, config: LlmProviderConfig.Anthropic) {
+    val response =
+        runCatching {
+            http.post(ANTHROPIC_COUNT_TOKENS_URL) {
+                header("x-api-key", config.apiKey)
+                header("anthropic-version", AnthropicClient.API_VERSION)
+                header("anthropic-beta", AnthropicClient.MID_CONVERSATION_TOOLS_BETA)
+                contentType(ContentType.Application.Json)
+                setBody(toolOfferProbe(config.model.trim()).toString())
+                expectSuccess = false
+            }
+        }.getOrElse { e ->
+            e.rethrowIfCancellation()
+            log.warn { "Anthropic: could not check tool offers for model=[${config.model}] (${e.message}); assuming it takes them" }
+            return
+        }
 
-    return id !in CLAUDE_WITHOUT_TOOL_OFFERS
+    check(response.status != HttpStatusCode.BadRequest) {
+        "${config.envPrefix}_MODEL=[${config.model}] takes no tool offered mid-conversation (${response.bodyAsText().take(PROBE_ERROR_CHARS)}); " +
+                "Vusan needs a current Claude model, see $ANTHROPIC_MODELS_PAGE"
+    }
+
+    if (!response.status.isSuccess()) {
+        log.warn { "Anthropic: the tool offer check answered HTTP ${response.status.value} for model=[${config.model}]; assuming it takes them" }
+    }
 }
+
+private fun toolOfferProbe(model: String): JsonObject =
+    buildJsonObject {
+        put("model", model)
+        putJsonArray("tools") {
+            listOf("ping" to false, "pong" to true).forEach { (name, deferred) ->
+                add(
+                    buildJsonObject {
+                        put("name", name)
+                        put("description", "Unused.")
+                        putJsonObject("input_schema") { put("type", "object") }
+                        if (deferred) put("defer_loading", true)
+                    },
+                )
+            }
+        }
+        putJsonArray("messages") {
+            add(buildJsonObject { put("role", "user"); put("content", "hi") })
+            add(
+                buildJsonObject {
+                    put("role", "system")
+                    putJsonArray("content") {
+                        add(
+                            buildJsonObject {
+                                put("type", "tool_addition")
+                                putJsonObject("tool") { put("type", "tool_reference"); put("name", "pong") }
+                            },
+                        )
+                    }
+                },
+            )
+        }
+    }

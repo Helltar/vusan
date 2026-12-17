@@ -34,7 +34,6 @@ private val TOOL =
 
 private val DRAW = TOOL.copy(name = "draw", deferred = true)
 private val SING = TOOL.copy(name = "sing", deferred = true)
-private val OFFERING_MODEL = MODEL.copy(offersToolsMidConversation = true)
 
 private const val REPLY =
     """{"id":"msg-1","type":"message","role":"assistant","model":"claude-opus-5-5",
@@ -215,8 +214,8 @@ class AnthropicClientTest {
     }
 
     @Test
-    fun `a deferred tool is declared up front and offered by reference where the model takes it`() = runBlocking {
-        client().complete(OFFERING_MODEL, request(*basic, Message.ToolsOffered(listOf("draw")), tools = listOf(TOOL, DRAW, SING)))
+    fun `a deferred tool is declared up front and offered by reference`() = runBlocking {
+        client().complete(MODEL, request(*basic, Message.ToolsOffered(listOf("draw")), tools = listOf(TOOL, DRAW, SING)))
 
         val body = sent.single()
         val tools = body.getValue("tools").jsonArray.map { it.jsonObject }
@@ -237,22 +236,10 @@ class AnthropicClientTest {
     // in front of it
     @Test
     fun `an offer a user message came after moves behind that message`() = runBlocking {
-        client().complete(OFFERING_MODEL, request(*basic, Message.ToolsOffered(listOf("draw")), Message.User("deliver your answer"), tools = listOf(TOOL, DRAW)))
+        client().complete(MODEL, request(*basic, Message.ToolsOffered(listOf("draw")), Message.User("deliver your answer"), tools = listOf(TOOL, DRAW)))
 
         val roles = sent.single().getValue("messages").jsonArray.map { it.jsonObject.getValue("role").jsonPrimitive.content }
         assertEquals(listOf("user", "user", "system"), roles)
-    }
-
-    @Test
-    fun `a model that takes no offer gets the offered tool listed and no beta for it`() = runBlocking {
-        client().complete(MODEL, request(*basic, Message.ToolsOffered(listOf("draw")), tools = listOf(TOOL, DRAW, SING)))
-
-        val body = sent.single()
-        val tools = body.getValue("tools").jsonArray.map { it.jsonObject }
-        assertEquals(listOf("lookUp", "draw"), tools.map { it.getValue("name").jsonPrimitive.content })
-        assertFalse(tools.any { "defer_loading" in it })
-        assertEquals(listOf("user"), body.getValue("messages").jsonArray.map { it.jsonObject.getValue("role").jsonPrimitive.content })
-        assertEquals("thinking-binding-controls-2026-08-01", sentHeaders?.get("anthropic-beta"))
     }
 
     @Test

@@ -23,6 +23,10 @@ private const val ANTHROPIC_MODEL =
                        "image_input":{"supported":true},
                        "thinking":{"supported":true,"types":{"enabled":{"supported":false},"adaptive":{"supported":true},"disabled":{"supported":false}}}}}"""
 
+// what count_tokens answered for claude-opus-4-7 on 2026-12-17
+private const val OFFER_REFUSED =
+    """{"type":"error","error":{"type":"invalid_request_error","message":"tool_addition/tool_removal requires a model that supports mid-conversation system content; this model does not"}}"""
+
 private const val ANTHROPIC_OLD_MODEL =
     """{"type":"model","id":"claude-haiku-4-5-20251001","display_name":"Claude Haiku 4.5","max_input_tokens":200000,"max_tokens":64000,
        "capabilities":{"effort":{"supported":false},"thinking":{"supported":true,"types":{"enabled":{"supported":true},"adaptive":{"supported":false},"disabled":{"supported":true}}}}}"""
@@ -95,6 +99,9 @@ class ModelPreflightTest {
     private var authorization: Headers? = null
 
     private val timeout = 120.seconds
+
+    // anthropic is asked twice: the model list, then a token count that offers a tool mid-conversation
+    private val anthropicAsked = mutableListOf<String>()
     private val askedUrls = mutableListOf<String>()
     private val xaiAsked = mutableListOf<String>()
 
@@ -104,6 +111,22 @@ class ModelPreflightTest {
                 asked = request.url.toString()
                 authorization = request.headers
                 respond(body, status, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+            },
+        )
+
+    private fun anthropicHttp(model: String = ANTHROPIC_MODEL, offerStatus: HttpStatusCode = HttpStatusCode.OK) =
+        Http.createClient(
+            MockEngine { request ->
+                val url = request.url.toString()
+                anthropicAsked += url
+                authorization = request.headers
+                val json = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+
+                if (url.endsWith("/count_tokens")) {
+                    respond(if (offerStatus.isSuccess()) """{"input_tokens":521}""" else OFFER_REFUSED, offerStatus, json)
+                } else {
+                    respond(model, HttpStatusCode.OK, json)
+                }
             },
         )
 
@@ -138,9 +161,9 @@ class ModelPreflightTest {
     fun `anthropic's model list fills in the window, the ceiling and what the model takes`() = runBlocking {
         val config = LlmProviderConfig.Anthropic(apiKey = "key", model = "claude-opus-5-5", reasoningEffort = ReasoningEffort.XHIGH, requestTimeout = timeout)
 
-        val checked = assertIs<LlmProviderConfig.Anthropic>(config.preflighted(http(HttpStatusCode.OK, ANTHROPIC_MODEL), codexAuth = null))
+        val checked = assertIs<LlmProviderConfig.Anthropic>(config.preflighted(anthropicHttp(), codexAuth = null))
 
-        assertEquals("https://api.anthropic.com/v1/models/claude-opus-5-5", asked)
+        assertEquals(listOf("https://api.anthropic.com/v1/models/claude-opus-5-5", "https://api.anthropic.com/v1/messages/count_tokens"), anthropicAsked)
         assertEquals("key", authorization?.get("x-api-key"))
         assertEquals(1_000_000, checked.contextWindowTokens)
         assertEquals(128_000, checked.maxOutputTokens)
@@ -152,7 +175,7 @@ class ModelPreflightTest {
     fun `a configured window is kept over the vendor's`() = runBlocking {
         val config = LlmProviderConfig.Anthropic(apiKey = "key", model = "claude-opus-5-5", requestTimeout = timeout, contextWindowTokens = 100_000)
 
-        val checked = assertIs<LlmProviderConfig.Anthropic>(config.preflighted(http(HttpStatusCode.OK, ANTHROPIC_MODEL), codexAuth = null))
+        val checked = assertIs<LlmProviderConfig.Anthropic>(config.preflighted(anthropicHttp(), codexAuth = null))
 
         assertEquals(100_000, checked.contextWindowTokens)
     }
@@ -161,9 +184,28 @@ class ModelPreflightTest {
     fun `a claude model without adaptive thinking stops the startup`() = runBlocking {
         val config = LlmProviderConfig.Anthropic(apiKey = "key", model = "claude-haiku-4-5-20251001", requestTimeout = timeout)
 
-        val failure = assertFailsWith<IllegalStateException> { config.preflighted(http(HttpStatusCode.OK, ANTHROPIC_OLD_MODEL), codexAuth = null) }
+        val failure = assertFailsWith<IllegalStateException> { config.preflighted(anthropicHttp(ANTHROPIC_OLD_MODEL), codexAuth = null) }
 
         assertContains(failure.message.orEmpty(), "LLM_MODEL=[claude-haiku-4-5-20251001]")
+    }
+
+    @Test
+    fun `a claude model that takes no tool offered mid-conversation stops the startup`() = runBlocking {
+        val config = LlmProviderConfig.Anthropic(apiKey = "key", model = "claude-opus-4-7", requestTimeout = timeout)
+
+        val failure = assertFailsWith<IllegalStateException> { config.preflighted(anthropicHttp(offerStatus = HttpStatusCode.BadRequest), codexAuth = null) }
+
+        assertContains(failure.message.orEmpty(), "LLM_MODEL=[claude-opus-4-7] takes no tool offered mid-conversation")
+        assertContains(failure.message.orEmpty(), "requires a model that supports mid-conversation system content")
+    }
+
+    @Test
+    fun `a tool offer check that cannot be answered leaves the model alone`() = runBlocking {
+        val config = LlmProviderConfig.Anthropic(apiKey = "key", model = "claude-opus-5-5", requestTimeout = timeout)
+
+        val checked = assertIs<LlmProviderConfig.Anthropic>(config.preflighted(anthropicHttp(offerStatus = HttpStatusCode.ServiceUnavailable), codexAuth = null))
+
+        assertEquals(1_000_000, checked.contextWindowTokens)
     }
 
     private fun compatible(model: String, effort: ReasoningEffort? = null, window: Long? = null) =
@@ -289,10 +331,10 @@ class ModelPreflightTest {
     }
 
     @Test
-    fun `a claude model before 4_6 stops the startup on openrouter`() = runBlocking {
+    fun `a claude model without efforts stops the startup on openrouter`() = runBlocking {
         val failure = assertFailsWith<IllegalStateException> { openRouter("anthropic/claude-haiku-4.5").checked() }
 
-        assertContains(failure.message.orEmpty(), "from 4.6 on")
+        assertContains(failure.message.orEmpty(), "a current Claude model")
     }
 
     @Test
