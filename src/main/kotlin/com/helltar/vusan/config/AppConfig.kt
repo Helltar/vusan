@@ -481,15 +481,8 @@ internal fun parseIdSetEnv(env: String, raw: String?): Set<Long> =
 internal fun parseIdEnv(env: String, raw: String?): Long? =
     raw?.trim()?.takeIf(String::isNotEmpty)?.let { parseTelegramId(env, it) }
 
-// earlier releases took `telegram:<id>` too; such an entry is named with what to write instead, not read.
 private fun parseTelegramId(env: String, entry: String): Long =
-    entry.toLongOrNull()
-        ?: entry.removePrefix(LEGACY_ID_PREFIX).takeIf { entry.startsWith(LEGACY_ID_PREFIX) }?.toLongOrNull()?.let {
-            error("$env contains [$entry]: write the telegram id alone, [$it]")
-        }
-        ?: error("$env contains [$entry], which is not a numeric telegram id")
-
-private const val LEGACY_ID_PREFIX = "telegram:"
+    entry.toLongOrNull() ?: error("$env contains [$entry], which is not a numeric telegram id")
 
 private fun isServerUrl(raw: String): Boolean =
     runCatching { URI(raw) }.getOrNull()

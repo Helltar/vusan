@@ -71,13 +71,11 @@ class AppConfigTest {
         assertEquals(setOf(5L), parseIdSetEnv("ALLOWED_IDS", "5,,  ,5"))
     }
 
-    // earlier releases wrote ids as `telegram:<id>`; such an entry stops startup with the plain id to write
     @Test
-    fun `an id with the old platform prefix names the plain id to write instead`() {
+    fun `an id that is not a number stops the startup, naming the variable`() {
         val failure = assertFailsWith<IllegalStateException> { parseIdSetEnv("ALLOWED_IDS", "telegram:99") }
 
-        assertContains(failure.message.orEmpty(), "ALLOWED_IDS")
-        assertContains(failure.message.orEmpty(), "[99]")
+        assertContains(failure.message.orEmpty(), "ALLOWED_IDS contains [telegram:99]")
     }
 
     @Test
