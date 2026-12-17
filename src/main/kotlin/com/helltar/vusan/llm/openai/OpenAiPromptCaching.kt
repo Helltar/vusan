@@ -27,8 +27,7 @@ import kotlinx.serialization.json.put
  *
  * A prompt that never repeats (the history recap, a look at a picture) gets explicit mode with nothing
  * marked, documented as no caching; implicit mode would write the whole prompt at 1.25× for a read nobody
- * makes. Older models know neither field and keep their own automatic caching; a body with no developer block
- * is left to the platform's default, implicit.
+ * makes. A body with no developer block is left to the platform's default, implicit.
  *
  * A gateway ([viaGateway]) forwards the fields to whichever upstream serves, so it gets only what all of them
  * take, as on OpenRouter 2026-10-23 (gpt-5.6-luna): the breakpoint without a mode, since OpenRouter refuses
