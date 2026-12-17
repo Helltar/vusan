@@ -435,4 +435,17 @@ class ModelPreflightTest {
 
         assertContains(failure.message.orEmpty(), "LLM_MODEL=[grok-nope]")
     }
+
+    @Test
+    fun `a claude model's end is named only when the list sets one`() {
+        val active = Json.parseToJsonElement(ANTHROPIC_MODEL).jsonObject
+        val scheduled = Json.parseToJsonElement("""{"lifecycle":"active","retires_at":"2027-06-01T00:00:00Z"}""").jsonObject
+        val deprecated = Json.parseToJsonElement("""{"lifecycle":"deprecated","retires_at":"2027-01-22T00:00:00Z"}""").jsonObject
+        val unscheduled = Json.parseToJsonElement("""{"lifecycle":"active","retires_at":null}""").jsonObject
+
+        assertNull(claudeRetirementNotice(active))
+        assertNull(claudeRetirementNotice(unscheduled))
+        assertEquals("retires at 2027-06-01T00:00:00Z", claudeRetirementNotice(scheduled))
+        assertEquals("is deprecated, retiring at 2027-01-22T00:00:00Z", claudeRetirementNotice(deprecated))
+    }
 }

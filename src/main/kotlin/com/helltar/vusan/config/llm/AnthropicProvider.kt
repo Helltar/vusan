@@ -7,16 +7,20 @@ import com.helltar.vusan.llm.RetryingLlmClient
 import com.helltar.vusan.llm.anthropic.ANTHROPIC_EFFORTS
 import com.helltar.vusan.llm.anthropic.AnthropicClient
 import com.helltar.vusan.llm.llmHttpClient
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
 import io.ktor.client.request.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 private const val ANTHROPIC_MODELS_URL = "${AnthropicClient.DEFAULT_BASE_URL}/v1/models"
 private const val ANTHROPIC_MODELS_PAGE = "https://platform.claude.com/docs/en/about-claude/models/overview"
+
+private val log = KotlinLogging.logger("ModelPreflight")
 
 // what every claude model since opus 4.7 lists, confirmed by the model list at startup
 private const val ANTHROPIC_CONTEXT_WINDOW = 1_000_000L
@@ -64,6 +68,8 @@ internal suspend fun anthropicPreflight(http: HttpClient, config: LlmProviderCon
             header("anthropic-version", AnthropicClient.API_VERSION)
         } ?: return config
 
+    claudeRetirementNotice(facts)?.let { notice -> log.warn { "Anthropic: model=[${config.model}] $notice; pick its successor at $ANTHROPIC_MODELS_PAGE" } }
+
     val capabilities = facts["capabilities"] as? JsonObject
     val thinking = ((capabilities?.get("thinking") as? JsonObject)?.get("types") as? JsonObject)
     val effort = capabilities?.get("effort") as? JsonObject
@@ -90,6 +96,21 @@ internal suspend fun anthropicPreflight(http: HttpClient, config: LlmProviderCon
         seesImages = (capabilities?.get("image_input") as? JsonObject)?.supported,
         efforts = efforts,
     )
+}
+
+/**
+ * What the model list says about the model's end, or `null` while it is active with no retirement set: a
+ * deprecated model still answers, so this warns at startup instead of failing.
+ */
+internal fun claudeRetirementNotice(facts: JsonObject): String? {
+    val lifecycle = (facts["lifecycle"] as? JsonPrimitive)?.contentOrNull
+    val retiresAt = (facts["retires_at"] as? JsonPrimitive)?.contentOrNull
+
+    return when {
+        lifecycle != null && lifecycle != "active" -> "is $lifecycle" + (retiresAt?.let { ", retiring at $it" } ?: "")
+        retiresAt != null -> "retires at $retiresAt"
+        else -> null
+    }
 }
 
 private val JsonObject.supported: Boolean?

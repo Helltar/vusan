@@ -48,7 +48,7 @@ least effort listed, asking the model once where nothing is.
 
 `AnthropicProvider` sends the configured `output_config.effort` and the model's whole output ceiling as
 `max_tokens`. A Claude model from before 4.6, which takes neither adaptive thinking nor an effort, stops
-startup.
+startup; one the model list calls deprecated, or gives a retirement date, only warns.
 
 - **Thinking** — `thinking: adaptive` with `block_binding: drop_block` under its beta header. A thinking block
   is bound to the tools and messages before it, and on a Claude model from before tool offers (Opus and
