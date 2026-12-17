@@ -45,7 +45,8 @@ private const val REPLY =
          {"type":"server_tool_use","id":"srv-1","name":"web_search","input":{}}
        ],
        "stop_reason":"tool_use","stop_sequence":null,
-       "usage":{"input_tokens":4,"output_tokens":52,"cache_read_input_tokens":5000,"cache_creation_input_tokens":200}}"""
+       "usage":{"input_tokens":4,"output_tokens":52,"cache_read_input_tokens":5000,"cache_creation_input_tokens":200,
+                "cache_creation":{"ephemeral_5m_input_tokens":20,"ephemeral_1h_input_tokens":180}}}"""
 
 class AnthropicClientTest {
 
@@ -130,10 +131,11 @@ class AnthropicClientTest {
         assertEquals("sig-1", thinking.raw.getValue("signature").jsonPrimitive.content)
         assertEquals(3, reply.message.parts.size, "the server tool block is skipped")
 
-        assertEquals(4, reply.usage?.inputTokens)
+        assertEquals(5204, reply.usage?.inputTokens, "the whole prompt: uncached, read and written")
         assertEquals(52, reply.usage?.outputTokens)
         assertEquals(5000, reply.usage?.cacheReadTokens)
         assertEquals(200, reply.usage?.cacheWriteTokens)
+        assertEquals(180, reply.usage?.cacheWriteLongTokens)
     }
 
     // a tool loop sends the reply back: thinking verbatim, the call as tool_use, the results in one user

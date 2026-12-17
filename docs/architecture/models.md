@@ -55,14 +55,18 @@ startup.
   Sonnet 4.6, Opus 4.7, Sonnet 5) `loadTools` widens the tool list mid-turn, so an account the API holds to
   that check gets the stale block dropped rather than a 400. Every later model gets the groups' tools
   declared `defer_loading` and a loaded group offered by a `tool_addition` reference, and the list never
-  changes.
+  changes. Thinking is never kept past its turn, so a drop, listed in the reply's `input_transformations`
+  and logged as a warning, should only follow a turn folded to fit the window.
 - **Breakpoints** — up to four: the request-level one the API places on the last block, which every
   iteration of the loop reads back, and hour-long ones on the system block and on the end of each stable
   part of the replayed history, which the next turn — whose current message is replayed from storage in a
   shorter shape — still reads, and which outlive the quiet stretches between a chat's messages.
 - **System messages** — every one is moved into the top-level system field, wherever it sat; the only one
-  sent inside the conversation is a tool offer, since OpenRouter hands a system message there to Claude as
-  the assistant's own words.
+  sent inside the conversation is a tool offer. Claude models disagree on a system text there: one reads
+  it as its own earlier reply, another ignores it, a third obeys it.
+- **Usage** — the API's `input_tokens` leaves out what the cache read and wrote, so the client adds the
+  three into `inputTokens`, the whole prompt as every other client reports it, and takes the hour-long
+  part of the writes as `cacheWriteLongTokens`.
 - **Streaming** — every call is streamed and folded back into one message (`llm/anthropic/AnthropicStream`),
   as the vendor's SDKs do at a ceiling this size, so a stall trips the socket timeout where a connection
   idling through a long think would be dropped at the API's edge.

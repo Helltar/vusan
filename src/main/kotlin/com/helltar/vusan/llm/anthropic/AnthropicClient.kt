@@ -24,7 +24,9 @@ val ANTHROPIC_EFFORTS: Set<ReasoningEffort> =
  *   Opus 4.7 and 4.8), with `block_binding: drop_block` under its beta: a thinking block is bound to the
  *   system prompt, tools and earlier messages, and `loadTools` widens the tool list mid-turn on models
  *   without mid-conversation tools, so an account held to that check gets the stale block dropped instead of
- *   a 400.
+ *   a 400. A drop is listed in the reply's `input_transformations`, which is logged.
+ * - `usage.input_tokens` is only what the cache neither read nor wrote; the reply's [TokenUsage.inputTokens]
+ *   adds the three, the whole prompt as every other client reports it.
  * - Where [LlmModel.offersToolsMidConversation], a deferred tool is declared with `defer_loading` from the
  *   first request and offered by a `tool_addition` reference, so the tool list never changes. Measured
  *   2026-10-24 via OpenRouter: works on Opus 4.8, 5, 5.5, Sonnet 5.5, Haiku 5.5, Fable 5 and 5.1; a 400 on
@@ -328,23 +330,43 @@ class AnthropicClient(
                 ?.let { listOfNotNull(it.string("category"), it.string("explanation")).joinToString(": ") }
                 ?.takeIf { it.isNotEmpty() }
 
-        val usage = response["usage"] as? JsonObject
+        logInputTransformations(response)
 
         return Reply(
             message = message,
             stopReason = stopReason,
-            usage =
-                usage?.let {
-                    TokenUsage(
-                        inputTokens = it.int("input_tokens"),
-                        outputTokens = it.int("output_tokens"),
-                        cacheReadTokens = it.int("cache_read_input_tokens"),
-                        cacheWriteTokens = it.int("cache_creation_input_tokens"),
-                    )
-                },
+            usage = (response["usage"] as? JsonObject)?.let(::tokenUsage),
             model = response.string("model"),
             refusal = refusal,
         )
+    }
+
+    // `input_tokens` counts only what neither read nor wrote the cache (natively and through OpenRouter, measured
+    // 2026-12-17), while every other client reports the whole prompt there, so the three are added up
+    private fun tokenUsage(usage: JsonObject): TokenUsage {
+        val uncached = usage.int("input_tokens")
+        val read = usage.int("cache_read_input_tokens")
+        val written = usage.int("cache_creation_input_tokens")
+
+        return TokenUsage(
+            inputTokens = if (uncached == null && read == null && written == null) null else (uncached ?: 0) + (read ?: 0) + (written ?: 0),
+            outputTokens = usage.int("output_tokens"),
+            cacheReadTokens = read,
+            cacheWriteTokens = written,
+            cacheWriteLongTokens = (usage["cache_creation"] as? JsonObject)?.int("ephemeral_1h_input_tokens"),
+        )
+    }
+
+    // every request sends drop_block, which hides a thinking block the history edited under it; the turn only
+    // appends, so a drop here means something rewrote the turn (a fold) and the cache after it was lost too
+    private fun logInputTransformations(response: JsonObject) {
+        val entries = (response["input_transformations"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+
+        if (entries.isEmpty()) return
+
+        val described = entries.joinToString { "${it.string("type")}:${it.string("reason")}@${it.string("path")}" }
+
+        log.warn { "$label: the api changed the input of model=[${response.string("model")}]: [$described]" }
     }
 
     companion object {
