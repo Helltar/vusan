@@ -248,8 +248,8 @@ minutes.
 
 - **`openai`** — OpenAI's image API, billed per image. `gpt-image-2.6-flare` is the fast one;
   `gpt-image-2.6-sunburst` costs the same and takes about twice as long, for more detail and faces and
-  products that hold steadier through an edit. Quality goes from `low` to `max`, or `auto`. It also draws
-  animated GIFs (`animateImage`). Only the current `gpt-image-2.6` models are supported.
+  products that hold steadier through an edit. Quality goes from `low` to `max`, or `auto`. The
+  `gpt-image-2.5` pair works too; only the 2.6 models also draw animated GIFs (`animateImage`).
 - **`codex`** — the ChatGPT subscription signed in through `CODEX_HOME`, with no key, counted against
   the chat's usage limit. The subscription draws with its own model at its own quality, so it takes no
   `IMAGE_MODEL` or `IMAGE_QUALITY` (startup warns when either is set), and it draws no GIFs.

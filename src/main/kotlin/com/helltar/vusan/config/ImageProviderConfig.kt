@@ -25,7 +25,8 @@ sealed interface ImageProviderConfig {
 
         override val name: String = "openai"
 
-        override val drawsGifs: Boolean = true
+        override val drawsGifs: Boolean
+            get() = !NO_GIF_MODELS.matches(model)
 
         init {
             require(apiKey.isNotBlank()) { "OPENAI_IMAGE_API_KEY must not be blank" }
@@ -37,6 +38,9 @@ sealed interface ImageProviderConfig {
             const val DEFAULT_QUALITY = "medium"
 
             val QUALITIES = setOf("low", "medium", "high", "xhigh", "max", "auto")
+
+            // gpt-image-2.5 answers a gif request with a 400 (2026-11-05); 2.6 draws them
+            private val NO_GIF_MODELS = Regex("""gpt-image-2\.5(-.+)?""")
         }
     }
 

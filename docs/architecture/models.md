@@ -207,7 +207,7 @@ plan follows.
 
 ## Animated GIFs
 
-Animated GIFs are the Platform's alone (`ImageProviderConfig.drawsGifs`):
+Animated GIFs are the Platform's alone, on a `gpt-image-2.6` model (`ImageProviderConfig.drawsGifs`):
 `AnimationTools` sits behind the `drawn_gifs` group and calls `ImageClient.animate`, which sends a description
 to the generation endpoint and pictures to the edit one, leaving the frame size to the service because the
 frames share one sheet's pixel budget. It collects its sources the way an edit does (`collectEditSources`),
