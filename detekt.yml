@@ -196,6 +196,9 @@ ktlint:
     active: false
   MultiLineIfElse:
     active: false
+  # a short lambda with two statements, such as a buildJsonObject, reads better on one line
+  NoSemicolons:
+    active: false
   NoWildcardImports:
     active: false
   ParameterListWrapping:
