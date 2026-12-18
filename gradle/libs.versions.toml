@@ -14,7 +14,7 @@ kotlin-logging = "8.0.7"
 logback = "1.6.8"
 cron-utils = "9.2.1"
 shadow = "9.6.1"
-detekt = "2.0.0-alpha.7"
+detekt = "2.0.0-alpha.8"
 regolith = "0.9.0"
 
 [libraries]
