@@ -454,7 +454,7 @@ class Initiative(
         // the chat model answers this, reasoning included, and nothing waits on it
         val MIND_TIMEOUT = 90.seconds
 
-        const val MAX_REACTIONS_PER_DAY = 15
+        const val MAX_REACTIONS_PER_DAY = 10
 
         // a look carries a few pictures, not an album: each is a few hundred tokens of every look's request
         const val MAX_PHOTOS = 3

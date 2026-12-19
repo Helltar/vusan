@@ -147,8 +147,8 @@ member of the chat, not a notification.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
   a look; the group's title, description and what it was asked to remember about the group, but
   nobody's personal memory. A video, a voice message or a link is only its label.
-- **How often** — at most five lines a day per chat, at least ninety minutes apart, three stickers
-  at least forty-five minutes apart, and fifteen reactions; no looks from one to eight in the morning.
+- **How often** — at most two lines a day per chat, at least ninety minutes apart, three stickers
+  at least forty-five minutes apart, and ten reactions; no looks from one to eight in the morning.
   In a conversation, a sticker is never sent within ten minutes of its last one in that chat.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
 - **Removal from a group** — initiative stops when Vusan loses posting access and becomes available
