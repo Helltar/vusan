@@ -58,6 +58,8 @@ the runner never names a tool set.
   - `TurnInput` — what the turn was asked, as data (a message, a pressed choice, a widget press, a scheduled fire),
     which `telegram/` and the scheduler fill in and from which the runner writes both the prompt's request blocks
     and the history entry.
+  - `PreparedTurn` — what the runner read and built for one turn before asking the model, and `TurnRecord`, what the
+    run left behind for history, the kept request and the log.
   - `TurnPrompt` — the blocks the model is shown for this turn ([the prompt](prompt.md)); `TurnSurroundings` reads
     what the chat around it adds (the group's diary, what the group was just saying, the sticker shortlist).
   - `TurnHistory` — what the finished turn leaves behind; `FailureReplies` — the canned reply a failed turn earns

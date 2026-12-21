@@ -8,7 +8,6 @@ import com.helltar.vusan.conversation.*
 import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.llm.Message
-import com.helltar.vusan.llm.TokenUsage
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
@@ -18,7 +17,6 @@ import com.helltar.vusan.config.ConversationConfig
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
-import com.helltar.vusan.outbox.OutboxItem
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.RequestContext
@@ -186,120 +184,13 @@ class AgentRunner(
         lastAnswerOfStretch: Boolean = false,
     ): AgentResult {
         val context = request.context
-        val prompt = request.input.prompt(context.attachedFiles, agentFactory.sandbox)
-        val historyEntry = request.input.historyEntry(context.attachedFiles, agentFactory.sandbox)
-        val userMemory = if (context.sender.isPerson) memory.load(context.user.memoryOwner) else emptyList()
-        val chatMemory = if (context.chat.isPrivate) emptyList() else memory.load(context.chatRef.memoryOwner)
-
-        // what a continued request must have been sent with, since each of its messages carries its own
-        // turn's
-        val memoryFingerprint = (userMemory to chatMemory).hashCode()
-
-        // read before building, so a log erased during this turn keeps its request from being kept, and a
-        // history cleared during it keeps the turn from writing back what it was built from
-        val erasuresSeen = sentConversations?.erasuresOf(context.chatRef) ?: 0
-        val historyRevision = conversation.revisionForTurn(context.scope)
-
-        val outbox = BotOutbox(context.chat.capabilities)
-        if (request.replyPrivately) outbox.useDirectMessages()
-
-        val toolBudget = TurnToolBudget(agentFactory.liveToolResultMaxTokens)
-        val loggedFile: (suspend (Int) -> AttachedFile)? =
-            groupLogFiles?.takeUnless { context.chat.isPrivate }?.let { files -> { id -> files.file(context.chatRef, id) } }
-        val shelf = TurnShelf(context.attachedFiles, loggedFile = loggedFile)
-        val toolCatalog = toolCatalogFactory.buildCatalog(context, outbox, toolBudget, shelf, narrator, request.toolGroups)
-
-        val currentTurn =
-            currentTurnPrompt(
-                userInput = prompt,
-                context = context,
-                // the turn is stored after the run, so this still points at the previous exchange.
-                previousExchangeAt = conversation.lastInteractionAt(context.scope),
-                lastAnswerOfStretch = lastAnswerOfStretch,
-                userMemory = userMemory,
-                chatMemory = chatMemory,
-                leftAloneUntil = surroundings.leftAloneUntil(context),
-                diary = surroundings.diaryFor(context),
-                recentChat = surroundings.recentChatFor(context),
-                stickerCatalog = surroundings.stickerCatalogFor(context),
-                toolGroups = toolCatalog.menu(),
-                fallbackModel = fallbackModelInUse(),
-            )
-
-        val preparation = agentFactory.prepare(toolCatalog, currentTurn)
-
-        val conversationPlan = planner.planForPrompt(context.scope, preparation.tokenBudget.conversationTokens)
-
-        val continued =
-            sentConversations?.continuation(
-                scope = context.scope,
-                systemPrompt = preparation.systemPrompt,
-                newestStoredInteractionId = conversationPlan.newestInteractionId,
-                memoryFingerprint = memoryFingerprint,
-                storedHistoryTokens = conversationPlan.estimatedTokens,
-                historyBudget = preparation.tokenBudget.conversationTokens,
-                rawRetentionCutoff = rawRetentionCutoff(),
-            )
-
-        // the labels of the continued request are in it, so this turn's numbering carries on
-        continued?.let { shelf.numberFrom(it.nextCall) }
-
-        val historyTokens = continued?.historyTokens ?: conversationPlan.estimatedTokens
-        val plannedInputTokens = preparation.tokenBudget.fixedPromptTokens + historyTokens
-
-        log.info {
-            "prompt history loaded: user=${context.sender.id} chat=${context.chat.id} " +
-                    "cacheKey=[${agentFactory.conversationCacheKey(context.scope) ?: "none"}] " +
-                    "storedInteractions=${conversationPlan.stats.storedInteractions} storedMessages=${conversationPlan.stats.storedMessages} " +
-                    "storedChars=${conversationPlan.stats.storedChars} unsummarized=${conversationPlan.stats.unsummarizedInteractions} " +
-                    "includedInteractions=${conversationPlan.includedInteractions} turns=${conversationPlan.prompt.turns.size} " +
-                    "summaryChars=${conversationPlan.prompt.summary?.length ?: 0} exactToolInteractions=${conversationPlan.exactToolInteractions} " +
-                    "continued=${continued?.let { "[${it.messages.size} messages]" } ?: "[no]"} " +
-                    "userMemory=${userMemory.size} chatMemory=${chatMemory.size} " +
-                    "promptChars=${prompt.length} historyChars=${historyEntry.length} " +
-                    "attachedFiles=${context.attachedFiles.size}"
-        }
-
-        log.info {
-            "prompt context plan: user=${context.sender.id} chat=${context.chat.id} " +
-                    "contextTokens=${preparation.tokenBudget.contextWindowTokens} " +
-                    "fixedTokens=${preparation.tokenBudget.fixedPromptTokens} " +
-                    "historyBudget=${preparation.tokenBudget.conversationTokens} " +
-                    "conversationTokens=$historyTokens " +
-                    "responseReserve=${preparation.tokenBudget.responseReserveTokens} " +
-                    "agentReserve=${preparation.tokenBudget.agentReserveTokens} " +
-                    "safetyReserve=${preparation.tokenBudget.safetyReserveTokens} " +
-                    "plannedInputTokens=$plannedInputTokens " +
-                    "contextPercent=${preparation.tokenBudget.contextPercentFor(historyTokens)}"
-        }
-
-        val toolEvents = mutableListOf<ToolEvent>()
-        val tokenUsages = mutableListOf<TokenUsage>()
-
-        fun recordToolEvent(event: ToolEvent) {
-            toolEvents += event
-        }
-        // what the turn's last request held, once the run returned
-        var sent: List<Message> = emptyList()
+        val turn = prepare(request, narrator, lastAnswerOfStretch)
+        val outbox = turn.outbox
+        val record = TurnRecord()
 
         val answer =
             try {
-                runAgentWithConversation(
-                    scope = context.scope,
-                    currentTurn = currentTurn,
-                    conversation = conversationPlan.prompt,
-                    continued = continued?.messages,
-                    preparation = preparation,
-                    outbox = outbox,
-                    toolBudget = toolBudget,
-                    toolEvents = toolEvents,
-                    recordToolEvent = ::recordToolEvent,
-                    tokenUsages = tokenUsages,
-                    onToolStarting = onToolStarting,
-                    mayStaySilent = context.ambient,
-                    shelf = shelf,
-                    sent = { sent = it },
-                )
+                runWithOverflowRetry(turn, record, onToolStarting)
             } catch (e: Throwable) {
                 e.rethrowIfCancellation()
                 // logs the cause either way; the reply is used only when nothing was delivered.
@@ -323,7 +214,7 @@ class AgentRunner(
             }
 
         log.info {
-            "token usage: chat=${context.chat.id} user=${context.sender.id} ${tokenUsageLogSummary(tokenUsages)}"
+            "token usage: chat=${context.chat.id} user=${context.sender.id} ${tokenUsageLogSummary(record.tokenUsages)}"
         }
 
         val outputs = outbox.pending
@@ -343,32 +234,168 @@ class AgentRunner(
 
         val assistantText = assistantTextForHistory(outputs, comment)
 
-        val turns =
-            buildTurns(
-                userEntry = historyEntry,
-                toolEvents = toolEvents,
-                assistantText = assistantText,
-            )
-
         log.info {
             "agent reply: chat=${context.chat.id} user=${context.sender.id} " +
                     "outputs=[${outputsLogSummary(outputs)}] " +
                     "text=[${assistantText?.collapseWhitespaceAndCap(LOG_REPLY_MAX_CHARS).orEmpty()}]"
         }
 
-        if (turns.isNotEmpty()) {
-            val stored = conversation.appendInteraction(context.scope, turns, readAtRevision = historyRevision)
-            if (stored != null) planner.recapLater(context.scope, preparation.tokenBudget.conversationTokens)
+        store(turn, record, assistantText)
 
-            // a run that threw left nothing to continue, and its stored history is not in the kept request
-            sentConversations?.let { kept ->
-                if (stored != null && sent.isNotEmpty()) {
-                    val oldestTurnAt = continued?.oldestTurnAt ?: conversationPlan.oldestIncludedAt ?: Instant.now()
-                    kept.remember(context.scope, SentConversations.Sent(sent, stored, shelf.nextNumber, memoryFingerprint, oldestTurnAt), erasuresSeen)
-                } else {
-                    kept.forget(context.scope)
-                }
-            }
+        return AgentResult(outputs, comment, outbox.redirectToPrivate)
+    }
+
+    // everything the turn is built from, read while it holds the conversation
+    private suspend fun prepare(request: AgentRequest, narrator: TurnNarrator?, lastAnswerOfStretch: Boolean): PreparedTurn {
+        val context = request.context
+        val prompt = request.input.prompt(context.attachedFiles, agentFactory.sandbox)
+        val userMemory = if (context.sender.isPerson) memory.load(context.user.memoryOwner) else emptyList()
+        val chatMemory = if (context.chat.isPrivate) emptyList() else memory.load(context.chatRef.memoryOwner)
+        val memoryFingerprint = (userMemory to chatMemory).hashCode()
+
+        // both before anything that shows the history or the log to the model
+        val erasuresSeen = sentConversations?.erasuresOf(context.chatRef) ?: 0
+        val historyRevision = conversation.revisionForTurn(context.scope)
+
+        val outbox = BotOutbox(context.chat.capabilities)
+        if (request.replyPrivately) outbox.useDirectMessages()
+
+        val toolBudget = TurnToolBudget(agentFactory.liveToolResultMaxTokens)
+        val shelf = TurnShelf(context.attachedFiles, loggedFile = loggedFilesOf(context))
+        val toolCatalog = toolCatalogFactory.buildCatalog(context, outbox, toolBudget, shelf, narrator, request.toolGroups)
+
+        val currentTurn =
+            currentTurnPrompt(
+                userInput = prompt,
+                context = context,
+                // the turn is stored after the run, so this still points at the previous exchange.
+                previousExchangeAt = conversation.lastInteractionAt(context.scope),
+                lastAnswerOfStretch = lastAnswerOfStretch,
+                userMemory = userMemory,
+                chatMemory = chatMemory,
+                leftAloneUntil = surroundings.leftAloneUntil(context),
+                diary = surroundings.diaryFor(context),
+                recentChat = surroundings.recentChatFor(context),
+                stickerCatalog = surroundings.stickerCatalogFor(context),
+                toolGroups = toolCatalog.menu(),
+                fallbackModel = fallbackModelInUse(),
+            )
+
+        val preparation = agentFactory.prepare(toolCatalog, currentTurn)
+        val plan = planner.planForPrompt(context.scope, preparation.tokenBudget.conversationTokens)
+
+        val continued =
+            sentConversations?.continuation(
+                scope = context.scope,
+                systemPrompt = preparation.systemPrompt,
+                newestStoredInteractionId = plan.newestInteractionId,
+                memoryFingerprint = memoryFingerprint,
+                storedHistoryTokens = plan.estimatedTokens,
+                historyBudget = preparation.tokenBudget.conversationTokens,
+                rawRetentionCutoff = rawRetentionCutoff(),
+            )
+
+        // the labels of the continued request are in it, so this turn's numbering carries on
+        continued?.let { shelf.numberFrom(it.nextCall) }
+
+        val turn =
+            PreparedTurn(
+                context = context,
+                historyEntry = request.input.historyEntry(context.attachedFiles, agentFactory.sandbox),
+                currentTurn = currentTurn,
+                preparation = preparation,
+                plan = plan,
+                continued = continued,
+                outbox = outbox,
+                toolBudget = toolBudget,
+                shelf = shelf,
+                memoryFingerprint = memoryFingerprint,
+                erasuresSeen = erasuresSeen,
+                historyRevision = historyRevision,
+            )
+
+        log.info {
+            "prompt history loaded: " +
+                    turn.historySummary(agentFactory.conversationCacheKey(context.scope), prompt.length, userMemory.size, chatMemory.size)
+        }
+
+        log.info { "prompt context plan: ${turn.contextPlanSummary()}" }
+
+        return turn
+    }
+
+    private fun loggedFilesOf(context: RequestContext): (suspend (Int) -> AttachedFile)? =
+        groupLogFiles?.takeUnless { context.chat.isPrivate }?.let { files -> { id -> files.file(context.chatRef, id) } }
+
+    // a request the window refused goes once more with the recap alone, but never after a tool ran or something
+    // was queued, which would do both twice
+    private suspend fun runWithOverflowRetry(
+        turn: PreparedTurn,
+        record: TurnRecord,
+        onToolStarting: (activity: ToolActivity?) -> Unit,
+    ): String {
+        val conversation = turn.plan.prompt
+
+        return try {
+            run(turn, conversation, turn.continued?.messages, record, onToolStarting)
+        } catch (e: Throwable) {
+            e.rethrowIfCancellation()
+
+            val emergencyConversation =
+                PromptConversation(
+                    summary = conversation.summary?.limitTo(EMERGENCY_SUMMARY_MAX_CHARS),
+                    turns = emptyList(),
+                )
+
+            val safeToRetry =
+                e.isContextOverflow() &&
+                        (turn.continued != null || conversation != emergencyConversation) &&
+                        record.toolEvents.isEmpty() &&
+                        turn.outbox.pending.isEmpty()
+
+            if (!safeToRetry) throw e
+
+            log.warn { "context limit exceeded for ${turn.context.scope}; retrying once with recap only" }
+            run(turn, emergencyConversation, continued = null, record, onToolStarting)
+        }
+    }
+
+    private suspend fun run(
+        turn: PreparedTurn,
+        conversation: PromptConversation,
+        continued: List<Message>?,
+        record: TurnRecord,
+        onToolStarting: (activity: ToolActivity?) -> Unit,
+    ): String {
+        val agentTurn =
+            agentFactory.build(
+                scope = turn.context.scope,
+                conversation = conversation,
+                continued = continued,
+                preparation = turn.preparation,
+                outbox = turn.outbox,
+                toolBudget = turn.toolBudget,
+                toolEvents = { record.toolEvents += it },
+                tokenUsage = { record.tokenUsages += it },
+                onToolStarting = onToolStarting,
+                mayStaySilent = turn.context.ambient,
+                shelf = turn.shelf,
+            )
+
+        return agentTurn.run(turn.currentTurn).also { record.sent = agentTurn.sent }
+    }
+
+    // the exchange into history, its request kept for the next turn where the provider needs that, and what is
+    // past retention out
+    private suspend fun store(turn: PreparedTurn, record: TurnRecord, assistantText: String?) {
+        val context = turn.context
+        val turns = buildTurns(turn.historyEntry, record.toolEvents, assistantText)
+
+        if (turns.isNotEmpty()) {
+            val stored = conversation.appendInteraction(context.scope, turns, readAtRevision = turn.historyRevision)
+            if (stored != null) planner.recapLater(context.scope, turn.preparation.tokenBudget.conversationTokens)
+
+            keepSentRequest(turn, record, stored)
         }
 
         val pruned =
@@ -381,66 +408,22 @@ class AgentRunner(
         if (pruned > 0) {
             log.info { "history raw retention pruned: user=${context.sender.id} interactions=$pruned" }
         }
-
-        return AgentResult(outputs, comment, outbox.redirectToPrivate)
     }
 
-    private suspend fun runAgentWithConversation(
-        scope: ConversationScope,
-        currentTurn: String,
-        conversation: PromptConversation,
-        continued: List<Message>?,
-        preparation: AgentPromptPreparation,
-        outbox: BotOutbox,
-        toolBudget: TurnToolBudget,
-        toolEvents: MutableList<ToolEvent>,
-        recordToolEvent: (ToolEvent) -> Unit,
-        tokenUsages: MutableList<TokenUsage>,
-        onToolStarting: (activity: ToolActivity?) -> Unit,
-        mayStaySilent: Boolean,
-        shelf: TurnShelf,
-        sent: (List<Message>) -> Unit,
-    ): String {
-        suspend fun run(prompt: PromptConversation, continued: List<Message>?): String {
-            val turn =
-                agentFactory.build(
-                    scope = scope,
-                    conversation = prompt,
-                    continued = continued,
-                    preparation = preparation,
-                    outbox = outbox,
-                    toolBudget = toolBudget,
-                    toolEvents = recordToolEvent,
-                    tokenUsage = tokenUsages::add,
-                    onToolStarting = onToolStarting,
-                    mayStaySilent = mayStaySilent,
-                    shelf = shelf,
-                )
+    // a run that threw left nothing to continue, and its stored history is not in the kept request
+    private fun keepSentRequest(turn: PreparedTurn, record: TurnRecord, storedInteractionId: String?) {
+        val kept = sentConversations ?: return
+        val scope = turn.context.scope
 
-            return turn.run(currentTurn).also { sent(turn.sent) }
-        }
+        if (storedInteractionId == null || record.sent.isEmpty()) return kept.forget(scope)
 
-        return try {
-            run(conversation, continued)
-        } catch (e: Throwable) {
-            e.rethrowIfCancellation()
+        val oldestTurnAt = turn.continued?.oldestTurnAt ?: turn.plan.oldestIncludedAt ?: Instant.now()
 
-            val emergencyConversation =
-                PromptConversation(
-                    summary = conversation.summary?.limitTo(EMERGENCY_SUMMARY_MAX_CHARS),
-                    turns = emptyList(),
-                )
-            val safeToRetry =
-                e.isContextOverflow() &&
-                        (continued != null || conversation != emergencyConversation) &&
-                        toolEvents.isEmpty() &&
-                        outbox.pending.isEmpty()
-
-            if (!safeToRetry) throw e
-
-            log.warn { "context limit exceeded for $scope; retrying once with recap only" }
-            run(emergencyConversation, continued = null)
-        }
+        kept.remember(
+            scope,
+            SentConversations.Sent(record.sent, storedInteractionId, turn.shelf.nextNumber, turn.memoryFingerprint, oldestTurnAt),
+            turn.erasuresSeen,
+        )
     }
 
     private fun rawRetentionCutoff(): Instant = Instant.now().minus(conversationConfig.retentionDays.toLong(), ChronoUnit.DAYS)
@@ -489,31 +472,3 @@ private val AgentResult.answeredInChat: Boolean
         !failed &&
                 ((!comment.isNullOrBlank() && !commentToPrivate) ||
                         outputs.any { !it.toPrivate && it.output !is BotOutput.Reaction })
-
-private fun tokenUsageLogSummary(usages: List<TokenUsage>): String {
-    fun List<Int?>.sumOrNa(): String =
-        filterNotNull().let { if (it.isEmpty()) "n/a" else it.sum().toString() }
-
-    val inputs = usages.mapNotNull { it.inputTokens }
-    val promptTokens = inputs.lastOrNull()
-
-    return "calls=${usages.size} promptTokens=${promptTokens ?: "n/a"} " +
-            "minPromptTokens=${inputs.minOrNull() ?: "n/a"} maxPromptTokens=${inputs.maxOrNull() ?: "n/a"} " +
-            "inputTokens=${usages.map { it.inputTokens }.sumOrNa()} " +
-            "cacheReadTokens=${usages.map { it.cacheReadTokens }.sumOrNa()} " +
-            "cacheWriteTokens=${usages.map { it.cacheWriteTokens }.sumOrNa()} " +
-            "cacheWriteLongTokens=${usages.map { it.cacheWriteLongTokens }.sumOrNa()} " +
-            "outputTokens=${usages.map { it.outputTokens }.sumOrNa()} " +
-            "runTotal=${usages.map { it.totalTokens }.sumOrNa()}"
-}
-
-private fun outputsLogSummary(outputs: List<OutboxItem>): String =
-    outputs.joinToString(", ") { item ->
-        when (val output = item.output) {
-            is BotOutput.Reaction -> "reaction ${output.emoji}"
-            is BotOutput.PhotoGroup -> "photoGroup(${output.photos.size})"
-            is BotOutput.DocumentGroup -> "documentGroup(${output.documents.size})"
-            is BotOutput.AudioGroup -> "audioGroup(${output.audios.size})"
-            else -> output::class.simpleName ?: "?"
-        }
-    }
