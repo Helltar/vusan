@@ -147,6 +147,15 @@ been tried by then, so `TelegramDelivery` treats the item as not sent: no transc
 comment that was to ride on it as a caption goes out as a message of its own, since the words are the answer and
 the media only what they rode on. A poll has no shape to fall back to and fails the same way.
 
+## A text over the limit
+
+`sendMessage` holds the model to `MAX_TEXT_MESSAGE_CHARS`, but the closing text of a turn and a wrap-up answer are as
+long as the model made them, and Telegram refuses an over-long message whole. `AgentResult.withLongTextsSplit`
+(`telegram/delivery/LongText.kt`) runs ahead of `dispatch`, so the ping, the button and the transcript see ordinary
+items: the text is cut between paragraphs, else lines, else words, never inside a tag or an entity, and a tag open at
+a cut is closed there and opened again in the next message. Past `MAX_TEXT_MESSAGES` messages it goes as one
+`message.html` instead.
+
 ## A send nobody answered
 
 A timeout or a dropped connection with no API error behind it

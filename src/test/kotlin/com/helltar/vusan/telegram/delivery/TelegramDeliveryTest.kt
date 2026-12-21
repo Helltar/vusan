@@ -191,6 +191,25 @@ class TelegramDeliveryTest {
         assertEquals(2, client.calls)
     }
 
+    // the closing text is the model's own, with no tool to hold it to a length
+    @Test
+    fun `a closing text over telegram's limit arrives whole`() = runBlocking {
+        val client = RecordingClient()
+        val paragraph = "The pump runs at ninety percent and the valve holds. ".repeat(20).trim()
+        val comment = List(9) { "$it. $paragraph" }.joinToString("\n\n")
+
+        TelegramDelivery(client.proxy).answer(
+            result = AgentResult(outputs = emptyList(), comment = comment),
+            destination = Destination(testChat(-1)),
+            anchorMessageId = 11,
+            sender = 2L,
+            messages = Messages.of(Language.ENGLISH),
+        )
+
+        assertTrue(client.sentTexts.all { it.length <= 4096 }, "telegram refuses a longer message whole")
+        assertEquals(comment, client.sentTexts.joinToString("\n\n"))
+    }
+
     // telegram may take longer to process an uploaded video than the client waits, and the video lands
     // anyway: neither the document fallback nor the caption may repeat it.
     @Test

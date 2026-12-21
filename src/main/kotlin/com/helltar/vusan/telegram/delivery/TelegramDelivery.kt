@@ -192,7 +192,7 @@ class TelegramDelivery(
         val originTarget = DeliveryTarget(destination, replyToMessageId = anchorMessageId)
 
         dispatch(
-            result = result,
+            result = result.withLongTextsSplit(),
             originTarget = originTarget,
             currentChatTarget = originTarget.withoutReply(),
             senderPrivateChatId = sender,
@@ -208,7 +208,7 @@ class TelegramDelivery(
 
         val outcome =
             dispatch(
-                result = delivery.result,
+                result = delivery.result.withLongTextsSplit(),
                 originTarget = plainTarget.copy(replyToMessageId = attribution?.anchorMessageId),
                 currentChatTarget = plainTarget,
                 senderPrivateChatId = delivery.recipient.id,
