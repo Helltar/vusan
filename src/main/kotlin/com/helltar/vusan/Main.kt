@@ -66,6 +66,8 @@ import com.helltar.vusan.tools.sandbox.SandboxServer
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import okhttp3.OkHttpClient
@@ -74,8 +76,14 @@ import org.telegram.telegrambots.meta.TelegramUrl
 import java.net.URI
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val log = KotlinLogging.logger {}
 
@@ -90,7 +98,39 @@ private val LOCAL_BOT_API_IO_TIMEOUT = 5.minutes
 private const val HTTP_PORT = 80
 private const val HTTPS_PORT = 443
 
-suspend fun main() = coroutineScope {
+// inside the ten seconds docker gives a container between SIGTERM and SIGKILL
+private val SHUTDOWN_WAIT = 8.seconds
+
+suspend fun main() {
+    try {
+        coroutineScope {
+            stopOnSignal(coroutineContext.job)
+            runBot()
+        }
+    } catch (_: CancellationException) {
+        // the stop signal's own cancellation, which [stopOnSignal] reports
+    }
+}
+
+/**
+ * Cancels [running] when the process is told to stop and holds the exit until it wound down: a turn cut off
+ * takes its live status out of the chat and says it did not finish. Without this a deploy left the bubble
+ * and its dead stop button there for good.
+ */
+private fun stopOnSignal(running: Job) {
+    Runtime.getRuntime().addShutdownHook(
+        Thread {
+            runBlocking {
+                val woundDown = withTimeoutOrNull(SHUTDOWN_WAIT) { running.cancelAndJoin() } != null
+
+                if (woundDown) log.info { "Vusan stopped" }
+                else log.warn { "not everything wound down within ${SHUTDOWN_WAIT.inWholeSeconds}s of the stop signal" }
+            }
+        },
+    )
+}
+
+private suspend fun runBot() = coroutineScope {
     log.info { "Starting Vusan ${appVersion()}" }
 
     val config = AppConfig.fromEnv()
@@ -379,12 +419,12 @@ suspend fun main() = coroutineScope {
         try {
             botJob.join()
         } finally {
-            recapJob.cancelAndJoin()
-            initiativeJob?.cancelAndJoin()
-            diaryJob?.cancelAndJoin()
-            maintenanceJob.cancelAndJoin()
-            stickerJob?.cancelAndJoin()
-            schedulerJob.cancelAndJoin()
+            // the signal cancels this coroutine too, and what still runs needs the clients and the database below
+            withContext(NonCancellable) {
+                listOfNotNull(botJob, recapJob, initiativeJob, diaryJob, maintenanceJob, stickerJob, schedulerJob)
+                    .onEach { it.cancel() }
+                    .joinAll()
+            }
         }
     } finally {
         visionClient?.close()
@@ -392,7 +432,7 @@ suspend fun main() = coroutineScope {
         chatClient?.close()
         http?.close()
         publicHttp?.close()
-        Db.disconnect()
+        withContext(NonCancellable) { Db.disconnect() }
     }
 }
 

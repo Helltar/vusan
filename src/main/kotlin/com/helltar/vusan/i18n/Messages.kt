@@ -17,6 +17,10 @@ interface Messages {
     val privateBlockedNotice: String
     val conversationClearedReply: String
     val turnStoppedNotice: String
+
+    /** The bot went down, for an update usually, with this person's answer unfinished. */
+    val turnInterruptedNotice: String
+
     val nothingToStopReply: String
 
     // a button's text is words alone, here and in the task menu: the icon before them is the same in every

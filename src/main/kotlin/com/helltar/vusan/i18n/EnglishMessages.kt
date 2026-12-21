@@ -27,6 +27,8 @@ internal object EnglishMessages : Messages {
 
     override val turnStoppedNotice = "Stopping. Anything already sent stays, history and files are untouched"
 
+    override val turnInterruptedNotice = "I'm restarting, so this one stays unfinished. Ask again in a minute"
+
     override val nothingToStopReply = "Not doing anything right now, nothing to stop"
 
     override val turnStopButton = "Stop"

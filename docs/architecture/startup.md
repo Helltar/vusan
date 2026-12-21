@@ -36,8 +36,17 @@ How `Main.kt` wires the application, what the startup log says, and what ships a
 9. **Running** — `logStartup` writes the summary, then the jobs start: `TelegramBotRunner` (which builds its
    own `MessageGate`, `MessageDispatcher`, `AgentTurns`, `CallbackRouter` and `WidgetQueryHandler`), the
    scheduler, the sticker description worker, `Maintenance`, the `Diary` loop, the `Initiative` one unless
-   `INITIATIVE_ENABLED=false`, and the recap worker. `Main` then blocks on the runner until shutdown, and its
-   `finally` closes the clients and the database.
+   `INITIATIVE_ENABLED=false`, and the recap worker. `Main` then blocks on the runner until it is told to stop.
+
+## Shutdown
+
+A JVM ends on SIGTERM without unwinding a single coroutine, so `Main.stopOnSignal` registers a shutdown hook that
+cancels the whole bot and holds the exit until it wound down, for at most `SHUTDOWN_WAIT` (8 seconds, inside the ten
+Docker waits before it kills). In that time every turn under way takes its live status and stop button out of the
+chat and says it was cut short (`Messages.turnInterruptedNotice`; an ambient turn, which nobody was promised, says
+nothing), the background jobs end, and `Main`'s `finally` closes the clients and the database. A turn cut off is not
+taken up again after the restart ([receiving a message](inbound.md#nothing-lost-on-a-restart)); a scheduled fire
+cut off keeps its slot, so the next start runs it.
 
 ## Public downloads
 

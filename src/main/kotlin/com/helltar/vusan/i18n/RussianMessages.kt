@@ -28,6 +28,8 @@ internal object RussianMessages : Messages {
 
     override val turnStoppedNotice = "Останавливаю. Что уже отправлено, остаётся, история и файлы не тронуты"
 
+    override val turnInterruptedNotice = "Перезапускаюсь, поэтому это остаётся незаконченным. Спроси ещё раз через минуту"
+
     override val nothingToStopReply = "Сейчас ничего не делаю, нечего останавливать"
 
     override val turnStopButton = "Стоп"

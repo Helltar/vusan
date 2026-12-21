@@ -49,7 +49,9 @@ lock, keyed the same way. A person's own messages are in it from the moment they
 takes the waiting ones along instead of letting the next start; a scheduled fire is in it only once it has
 actually started. Each interrupted turn reports itself rather than the command doing it: on cancellation it
 replies with the stopped notice under `NonCancellable`, and the status message closes itself on the way out.
-`/stop` answers only when there was nothing running.
+`/stop` answers only when there was nothing running. A turn cut off by the bot itself going down says so in other
+words ([shutdown](startup.md#shutdown)): `AgentTurns` tells the two apart by whether its own coroutine was
+canceled too.
 
 The button reaches the same `AgentRunner.stop` through `CallbackRouter` and `TurnStopHandler`, and exists
 because in a group the typed command has to be addressed (`/stop@bot`) to be seen at all — it sits on a

@@ -28,6 +28,8 @@ internal object UkrainianMessages : Messages {
 
     override val turnStoppedNotice = "Зупиняю. Те, що вже надіслано, лишається, історія і файли не змінені"
 
+    override val turnInterruptedNotice = "Перезапускаюсь, тож це лишається незакінченим. Спитай ще раз за хвилину"
+
     override val nothingToStopReply = "Зараз нічого не роблю, нема чого зупиняти"
 
     override val turnStopButton = "Стоп"

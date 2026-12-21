@@ -35,6 +35,8 @@ import com.helltar.vusan.tools.ToolGroup
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.telegram.telegrambots.meta.api.objects.User
 import org.telegram.telegrambots.meta.api.objects.chat.Chat
@@ -257,13 +259,18 @@ internal class AgentTurns(
             deliver(result)
         } catch (error: Throwable) {
             // `/stop` cancels this job wherever it is. the live status closes itself, so only the chat notice
-            // is left, under NonCancellable since the coroutine is already leaving.
+            // is left, under NonCancellable since the coroutine is already leaving. a stop reaches the turn
+            // alone, so a canceled caller means the whole bot is going down, which nobody asked for.
             if (error is CancellationException) {
                 val messages = Messages.of(context.language)
+                val stoppedByPerson = currentCoroutineContext().isActive
+
+                // nobody was promised an answer to an untagged message
+                if (!stoppedByPerson && context.ambient) throw error
 
                 withContext(NonCancellable) {
                     runCatching {
-                        reply(messages.turnStoppedNotice)
+                        reply(if (stoppedByPerson) messages.turnStoppedNotice else messages.turnInterruptedNotice)
                     }.onFailure { stopError ->
                         log.warn(stopError) {
                             "failed to report a stopped turn for chat=${context.chat.id} user=${context.sender.id}"

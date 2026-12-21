@@ -29,6 +29,8 @@ internal object SpanishMessages : Messages {
 
     override val turnStoppedNotice = "Paro aquí. Lo que ya envié se queda, el historial y los archivos no cambian"
 
+    override val turnInterruptedNotice = "Me reinicio, así que esto queda a medias. Pídemelo otra vez en un minuto"
+
     override val nothingToStopReply = "Ahora mismo no hago nada, no hay nada que detener"
 
     override val turnStopButton = "Detener"
