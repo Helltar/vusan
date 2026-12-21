@@ -482,10 +482,13 @@ class AgentRunner(
     }
 }
 
-// whether the turn put a line of its own in the chat: a reaction adds none, and a failed run's canned reply
-// is no answer
+// whether the turn put a line of its own in the chat: a reaction adds none, what went to the private chat
+// stands elsewhere, and a failed run's canned reply is no answer
 private val AgentResult.answeredInChat: Boolean
-    get() = !failed && (!comment.isNullOrBlank() || outputs.any { it.output !is BotOutput.Reaction })
+    get() =
+        !failed &&
+                ((!comment.isNullOrBlank() && !commentToPrivate) ||
+                        outputs.any { !it.toPrivate && it.output !is BotOutput.Reaction })
 
 private fun tokenUsageLogSummary(usages: List<TokenUsage>): String {
     fun List<Int?>.sumOrNa(): String =

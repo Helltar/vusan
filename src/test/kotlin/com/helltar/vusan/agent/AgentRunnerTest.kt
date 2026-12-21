@@ -127,6 +127,17 @@ class AgentRunnerTest {
     }
 
     @Test
+    fun `answers that went to the private chat do not use up the group's floor`() {
+        val client = ScriptedLlmClient(*Array(ChatFloor.ANSWERS_PER_STRETCH + 1) { textReply("in private") })
+
+        withAgentRunner(client) { runner, _ ->
+            val results = List(ChatFloor.ANSWERS_PER_STRETCH + 1) { runner.handle(agentRequest(group).copy(replyPrivately = true)) }
+
+            assertTrue(results.all { it.comment == "in private" })
+        }
+    }
+
+    @Test
     fun `a sender who has had the group to themselves for a stretch is left unanswered`() {
         val replies = (1..ChatFloor.ANSWERS_PER_STRETCH).map { textReply("answer $it") }.toTypedArray()
 

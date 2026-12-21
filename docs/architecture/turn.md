@@ -14,7 +14,7 @@ itself, and every message after it is turned away in silence — no reply, no re
 writes there or an hour passes without an answer.
 
 A turn is counted when it is admitted, so a turn that ends without a line of its own in the chat — turned
-away, silent, failed or stopped — gives its count back, and the next message carries the last answer instead.
+away, silent, failed, stopped, or answered in the private chat — gives its count back, and the next message carries the last answer instead.
 
 `telegram/` reports every person's line to the floor from the polling loop, ahead of the allowlist
 (`TelegramBotRunner.reportToFloor`, shared accounts and bots excepted), and asks it at the acceptance gate,
