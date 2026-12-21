@@ -129,6 +129,8 @@ another can take: a result reaches the model as `[#3]`, its kept files as `#3/1`
 parameter that opts in takes such a label, `sandbox:<path>` or, in a group, `message:<number>`. The rules are
 in [tools](tools.md#results-between-tools).
 
+Files on it and in the outbox count against the memory all turns share ([large files](tools.md#large-files)).
+
 ### Folding a long turn
 
 A turn whose own pile of results would no longer fit the window has its oldest result batches folded into a

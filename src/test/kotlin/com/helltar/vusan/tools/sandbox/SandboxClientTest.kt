@@ -1,5 +1,6 @@
 package com.helltar.vusan.tools.sandbox
 
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.infra.Http
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -69,6 +70,32 @@ class SandboxClientTest {
 
         assertContains(error.message.orEmpty(), "is larger than")
         assertEquals(listOf<String?>("4"), bounds)
+    }
+
+    // room for a large file is taken only once one turns out to be large
+    @Test
+    fun `a file past the small bound is asked for again with the whole budget`() = runBlocking {
+        val bounds = mutableListOf<String?>()
+        val http = Http.createClient(MockEngine { request ->
+            if (request.url.encodedPath == "/v1/sandboxes") return@MockEngine json(sandboxInfo("telegram:1"))
+            if (!request.url.encodedPath.endsWith("/files/content")) return@MockEngine respond("", HttpStatusCode.NotFound)
+            bounds += request.url.parameters["maxBytes"]
+
+            if (bounds.size > 1) {
+                respond(byteArrayOf(1, 2, 3), HttpStatusCode.OK)
+            } else {
+                respond(
+                    problemDocument("payload_too_large", 413, "Payload too large", "`/home/sandbox/clip.mp4` is too large"),
+                    HttpStatusCode.PayloadTooLarge,
+                    headersOf(HttpHeaders.ContentType, "application/problem+json"),
+                )
+            }
+        })
+        val client = SandboxClient(http, "http://sandbox", "test-token")
+        val budget = 50 * 1024 * 1024
+
+        assertEquals(3, client.sandboxOf("telegram:1").readFile("clip.mp4", budget).size)
+        assertEquals(listOf<String?>(FileMemory.UNCOUNTED_BYTES.toString(), budget.toString()), bounds)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.telegram.delivery.isTelegramUnavailable
 import com.helltar.vusan.request.TelegramLimits
@@ -90,9 +91,11 @@ internal suspend fun TelegramClient.downloadFileById(fileId: String): TelegramFi
     val localPath = file.filePath?.takeIf { it.startsWith('/') }?.let(::Path)
 
     val bytes =
-        runInterruptible(Dispatchers.IO) {
-            if (localPath != null) readLocalFile(localPath)
-            else downloadFileAsStream(file).use { it.readBytes() }
+        loadingFile(file.fileSize ?: 0L) {
+            runInterruptible(Dispatchers.IO) {
+                if (localPath != null) readLocalFile(localPath)
+                else downloadFileAsStream(file).use { it.readBytes() }
+            }
         }
 
     return TelegramFile(bytes, file.filePath)

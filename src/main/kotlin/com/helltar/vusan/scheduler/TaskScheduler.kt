@@ -1,5 +1,6 @@
 package com.helltar.vusan.scheduler
 
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.agent.AgentRunner
@@ -54,6 +55,8 @@ class TaskScheduler(
     // who asked not to be written to: a follow-up of the bot's own would break that
     private val leaveAlone: LeaveAloneRepository? = null,
     private val chatPosting: ChatPosting,
+    // shared with the turns people start: every turn's files are in one heap
+    private val fileMemory: FileMemory,
     private val clock: () -> Instant = Instant::now,
 ) {
 
@@ -311,7 +314,7 @@ class TaskScheduler(
 
         // `/stop` cancels by conversation, and a fire shares the name with the user's own turns there;
         // without its own job the stop would reach the scheduler's loop and every later task.
-        return runInOwnJob { deliverTurn(task, request) } ?: FireOutcome.Stopped
+        return runInOwnJob { fileMemory.forTurn { deliverTurn(task, request) } } ?: FireOutcome.Stopped
     }
 
     private suspend fun deliverTurn(task: ScheduledTask, request: AgentRequest): FireOutcome {

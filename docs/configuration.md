@@ -503,7 +503,13 @@ model from wandering; the minimum is three.
 Telegram's own Bot API lets a bot send files up to 50 MB and fetch the ones people send up to 20 MB.
 Past that, a video arrives as its preview frame alone, and a download or a YouTube clip is refused.
 A [local Bot API server](https://github.com/tdlib/telegram-bot-api) lifts both; Vusan then moves files
-up to 100 MB either way, the most it holds in memory at once.
+up to 100 MB either way.
+
+Files are held in memory whole until they are sent, so all turns together may hold a third of the Java
+heap in them: a large file past that waits up to a minute for others to finish, then is refused with a
+word to try again. The startup log says how much that is (`File memory:`) and warns where it is less
+than the largest file the chat takes. The heap is a quarter of the container's memory unless
+`JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50` or the like says otherwise.
 
 | Variable               | Default          | Description                                                     |
 |------------------------|------------------|-----------------------------------------------------------------|

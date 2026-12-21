@@ -1,6 +1,7 @@
 package com.helltar.vusan.telegram
 
 import java.time.ZoneId
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.telegram.callback.ForgetMenuHandler
 import com.helltar.vusan.grouplog.ChatErasure
 import kotlin.time.Duration.Companion.nanoseconds
@@ -76,6 +77,7 @@ internal class TelegramBotRunner(
     private val accessPolicy: AccessPolicy,
     private val voiceTranscriber: VoiceTranscriber?,
     private val profile: BotProfile,
+    fileMemory: FileMemory,
     private val stickerCatalog: StickerCatalog? = null,
     private val groupLog: GroupLogRepository? = null,
     private val polls: PollRegistry? = null,
@@ -104,7 +106,7 @@ internal class TelegramBotRunner(
     private val spool = UpdateSpool(SPOOL_RETENTION)
 
     private val turns =
-        AgentTurns(client, agent, delivery, inlineChoices, chatProfiles, voiceTranscriber, fallbackInUse, icons)
+        AgentTurns(client, agent, delivery, inlineChoices, chatProfiles, voiceTranscriber, fileMemory, fallbackInUse, icons)
 
     private val turnStop = TurnStopHandler(client, agent)
     private val ownViews = OwnViewHandler(client, taskMenu, sandboxClient)

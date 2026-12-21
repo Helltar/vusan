@@ -3,6 +3,7 @@ package com.helltar.vusan
 import com.helltar.vusan.agent.AgentFactory
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.agent.ChatFloor
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.llm.ContextWindowPolicy
 import com.helltar.vusan.agent.DEFAULT_PERSONALITY
 import com.helltar.vusan.agent.TurnSurroundings
@@ -342,9 +343,10 @@ private suspend fun runBot() = coroutineScope {
         val inlineChoices = InlineChoiceHandler(telegramClient, conversation::revision)
 
         val chatPosting = ChatPosting()
+        val fileMemory = FileMemory()
         val scheduler =
             TaskScheduler(
-                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, leaveAlone, chatPosting,
+                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, leaveAlone, chatPosting, fileMemory,
             )
 
         val initiative =
@@ -370,7 +372,7 @@ private suspend fun runBot() = coroutineScope {
         val botRunner =
             TelegramBotRunner(
                 telegramClient, config.telegramBotToken, delivery, agentRunner, taskMenu, inlineChoices, scheduler,
-                chatProfiles, config.accessPolicy, voiceTranscriber, botProfile, stickerCatalog,
+                chatProfiles, config.accessPolicy, voiceTranscriber, botProfile, fileMemory, stickerCatalog,
                 groupLog, polls, fallbackInUse, ambient, sandboxClient = sandboxClient, floor = floor,
                 telegramUrl = telegramUrl,
                 icons = interfaceIcons,
@@ -401,7 +403,7 @@ private suspend fun runBot() = coroutineScope {
         StartupSummary(
             config, llm, fallback, vision, ambient?.botNames, toolCatalogFactory.availableToolNames, imagePlan,
             selfImage, sandboxClient?.serverOrNull(), groupLogOn = groupLog != null,
-            contextWindowTokens = contextWindowTokens,
+            contextWindowTokens = contextWindowTokens, fileMemoryBytes = fileMemory.capacityBytes,
         ).log()
 
         val botJob = botRunner.start(this)

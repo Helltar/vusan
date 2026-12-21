@@ -3,6 +3,7 @@ package com.helltar.vusan.scheduler
 import com.helltar.vusan.agent.AgentRunner
 import com.helltar.vusan.agent.GatedLlmClient
 import com.helltar.vusan.agent.withAgentRunner
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.DeliveryOutcome
 import com.helltar.vusan.delivery.Destination
@@ -147,6 +148,7 @@ class TaskSchedulerFireTest {
                 chatProfiles = { ChatProfile.NONE },
                 accessPolicy = accessPolicy,
                 chatPosting = ChatPosting(),
+                fileMemory = FileMemory(),
                 clock = { now },
             )
 

@@ -87,6 +87,20 @@ makes another can take.
   records (the group log, tasks, memory) never reaches a home that can be published.
 - **History** — stores results without their labels, which mean nothing to the next turn.
 
+## Large files
+
+Files are held whole from the load to the end of the delivery, in one heap for every turn, and Telegram's client
+copies one again to upload it. `common/FileMemory.kt` is the account they share, a third of the heap.
+
+- **A load** — goes through `loadingFile(atMost) { … }`, which takes the room before a byte is read, waits a minute
+  for others and then throws `FileMemoryFull`, whose message the model passes on. `FileDownloadClient`, yt-dlp,
+  `downloadFileById` and the sandbox client do this already, so a tool built on them has nothing to add; a new way to
+  read a file does. Up to 4 MB nothing is counted.
+- **A call** — `AgentTurn` counts what a call loads while it runs, and after it only what the shelf and the outbox
+  still hold, each array once.
+- **A turn** — `AgentTurns` and `TaskScheduler` run it inside `FileMemory.forTurn`, delivery included, and what it
+  holds is given back when that ends.
+
 ## Descriptions
 
 The `@Tool` and `@Arg` descriptions are the tool's whole interface: the model sees nothing else.

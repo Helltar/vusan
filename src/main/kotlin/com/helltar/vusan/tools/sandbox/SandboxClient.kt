@@ -1,7 +1,9 @@
 package com.helltar.vusan.tools.sandbox
 
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.tools.ShelfSandbox
 import com.helltar.vusan.common.rethrowIfCancellation
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -108,7 +110,7 @@ class SandboxClient(
 
             return call {
                 try {
-                    sandbox().files.read(path, budget.toLong())
+                    readCounted(path, budget)
                 } catch (e: RegolithException) {
                     // only here, bounded by this call's budget, does the code mean the file does not fit;
                     // elsewhere it is a site too large, which the server explains.
@@ -121,11 +123,25 @@ class SandboxClient(
         override suspend fun read(path: String, maxBytes: Int): ByteArray =
             call {
                 try {
-                    sandbox().files.read(path, maxBytes.toLong())
+                    readCounted(path, maxBytes)
                 } catch (e: RegolithException) {
                     if (e.code == ErrorCodes.PAYLOAD_TOO_LARGE) throw ShelfSandbox.FileTooLarge(path, maxBytes) else throw e
                 }
             }
+
+        // the size is not known ahead, and room for the largest allowed would hold up every small file behind
+        // somebody's video: so the small ones are read as such, and only one refused for its size takes room
+        private suspend fun readCounted(path: String, maxBytes: Int): ByteArray {
+            val files = sandbox().files
+            if (maxBytes <= FileMemory.UNCOUNTED_BYTES) return files.read(path, maxBytes.toLong())
+
+            return try {
+                files.read(path, FileMemory.UNCOUNTED_BYTES)
+            } catch (e: RegolithException) {
+                if (e.code != ErrorCodes.PAYLOAD_TOO_LARGE) throw e
+                loadingFile(maxBytes.toLong()) { files.read(path, maxBytes.toLong()) }
+            }
+        }
 
         override suspend fun write(path: String, bytes: ByteArray) = writeFile(path, bytes)
 

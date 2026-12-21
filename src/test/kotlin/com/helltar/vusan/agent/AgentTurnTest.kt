@@ -1,5 +1,7 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.common.FileMemory
+import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.outbox.hasQueuedOutput
 import com.helltar.vusan.conversation.PromptConversation
 import com.helltar.vusan.llm.ChatRequest
@@ -112,6 +114,26 @@ private class DrawTools : ToolSet {
     fun draw(@Arg("What.") subject: String): String = "drew $subject"
 }
 
+private class HeavyTools(private val outbox: BotOutbox, private val memory: FileMemory) : ToolSet {
+
+    @Tool("Sends a file and keeps it.")
+    suspend fun fetch(@Arg("Which.") name: String): String {
+        val bytes = loadingFile(FILE_BYTES) { ByteArray(FILE_BYTES.toInt()) }
+        keepOnShelf(name, bytes)
+        outbox.enqueue(BotOutput.Document(bytes, name))
+
+        return "fetched"
+    }
+
+    @Tool("Reads a file and lets it go.")
+    suspend fun weigh(@Arg("Which.") name: String): String =
+        "$name weighs ${loadingFile(FILE_BYTES) { ByteArray(FILE_BYTES.toInt()) }.size}, held ${memory.usedBytes}"
+
+    companion object {
+        const val FILE_BYTES = 5L * 1024 * 1024
+    }
+}
+
 class AgentTurnTest {
 
     private val ChatRequest.toolNames: List<String>
@@ -136,8 +158,17 @@ class AgentTurnTest {
         catalog: (BotOutbox) -> ToolCatalog = { outbox -> toolCatalog { tools(ProbeTools(outbox)); tools(ToolGroup.GIFS, DrawTools()) } },
         // for a test that inspects the run after it throws
         run: Run = Run(ScriptedLlmClient(*replies)),
+        fileMemory: FileMemory = FileMemory(),
         block: (Run, String) -> Unit,
-    ) = runBlocking {
+    ) = runBlocking { fileMemory.forTurn { runTurn(run, maxModelCalls, mayStaySilent, catalog, block) } }
+
+    private suspend fun runTurn(
+        run: Run,
+        maxModelCalls: Int,
+        mayStaySilent: Boolean,
+        catalog: (BotOutbox) -> ToolCatalog,
+        block: (Run, String) -> Unit,
+    ) {
         val factory = AgentFactory(run.client, TEST_MODEL, RequestOptions(promptCacheKey = "vusan"), maxModelCalls = maxModelCalls)
         val tools = catalog(run.outbox)
         val preparation = factory.prepare(tools, "the request")
@@ -160,6 +191,23 @@ class AgentTurnTest {
         run.sent = turn.sent
 
         block(run, answer)
+    }
+
+    // the shelf and the outbox hold the same array, and a file only looked at is garbage after its call
+    @Test
+    fun `a turn's files count once each and only while it holds them`() {
+        val memory = FileMemory(capacityBytes = 100L * 1024 * 1024)
+        val fetched = call("fetch", args = arrayOf("name" to "a.bin"))
+        val weighed = call("weigh", args = arrayOf("name" to "b.bin"))
+        val replies = arrayOf(toolCallReply(fetched), toolCallReply(weighed), textReply("done"))
+        val catalog = { outbox: BotOutbox -> toolCatalog { tools(HeavyTools(outbox, memory)) } }
+
+        run(*replies, catalog = catalog, fileMemory = memory) { run, _ ->
+            assertContains(run.events.last().output, "held ${2 * HeavyTools.FILE_BYTES}")
+            assertEquals(HeavyTools.FILE_BYTES, memory.usedBytes, "the turn is over, its delivery is not")
+        }
+
+        assertEquals(0, memory.usedBytes)
     }
 
     @Test

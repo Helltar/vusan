@@ -1,5 +1,7 @@
 package com.helltar.vusan.agent
 
+import com.helltar.vusan.common.FileHold
+import com.helltar.vusan.outbox.files
 import com.helltar.vusan.tools.ToolActivity
 import com.helltar.vusan.common.collapseWhitespaceAndCap
 import com.helltar.vusan.common.limitTo
@@ -25,12 +27,15 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import com.helltar.vusan.llm.estimateTokens
 import com.helltar.vusan.llm.ESTIMATED_BYTES_PER_TOKEN
 import com.helltar.vusan.tools.TurnShelf
 import com.helltar.vusan.tools.TurnToolBudget
 import com.helltar.vusan.tools.report
+import java.util.Collections
+import java.util.IdentityHashMap
 
 data class ToolEvent(
     val toolCallId: String,
@@ -299,7 +304,7 @@ class AgentTurn internal constructor(
                 call.arguments.isEmpty() && tool.requiredParameters.isNotEmpty() ->
                     garbledCallMessage(tool.name, tool.requiredParameters) to true
 
-                else -> runTool(tool.name) { withContext(slot) { tool.call(call.arguments) } }
+                else -> runTool(tool.name) { withContext(slot) { countingFiles { tool.call(call.arguments) } } }
             }
 
         slot.close(output, call.name, copiesText = tool?.copiedToSandbox == true && !isError)
@@ -307,6 +312,22 @@ class AgentTurn internal constructor(
         log.info { "tool call: name=[${call.name}] #${slot.number} error=$isError args=[${call.arguments.toString().collapseWhitespaceAndCap(TOOL_LOG_ARGS_MAX_CHARS).orEmpty()}]" }
 
         return Outcome(output, isError)
+    }
+
+    // what the call loads counts against the memory all turns share, and after it what the shelf and the outbox
+    // still hold; most files are on both
+    private suspend fun countingFiles(call: suspend () -> String): String {
+        val turnFiles = currentCoroutineContext()[FileHold] ?: return call()
+
+        return turnFiles.duringCall(
+            kept = {
+                val held = Collections.newSetFromMap(IdentityHashMap<ByteArray, Boolean>())
+                held += shelf.keptFiles()
+                outbox.pending.forEach { held += it.output.files() }
+                held.sumOf { it.size.toLong() }
+            },
+            block = call,
+        )
     }
 
     private fun record(call: Part.ToolCall, slot: TurnShelf.Call, outcome: Outcome): ToolResult {

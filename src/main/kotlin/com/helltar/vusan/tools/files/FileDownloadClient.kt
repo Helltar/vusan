@@ -1,5 +1,7 @@
 package com.helltar.vusan.tools.files
 
+import com.helltar.vusan.common.FileMemory
+import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.request.TelegramLimits
 import com.helltar.vusan.common.extensionOfMime
 import com.helltar.vusan.common.sanitizeFilename
@@ -131,24 +133,26 @@ class FileDownloadClient(
 
         val channel = response.bodyAsChannel()
         val buffer = ByteArrayOutputStream(declared?.toInt() ?: INITIAL_BUFFER_BYTES)
-        val chunk = ByteArray(READ_CHUNK_BYTES)
 
-        while (true) {
-            val read = channel.readAvailable(chunk)
+        // most answers that state no length are small pages, so room is taken only once one proves large
+        var ended = declared == null && channel.readInto(buffer, FileMemory.UNCOUNTED_BYTES.coerceAtMost(maxBytes))
 
-            if (read < 0) break
-
-            // a missing or lying Content-Length shows up only here, so the cap applies to the stream too
-            if (buffer.size() + read > maxBytes) {
-                channel.cancel()
-                log.info { "download exceeded cap mid-stream host=[${target.host}] max=$maxBytes" }
-                return FileDownloadResult.TooLarge(null)
+        val bytes =
+            if (ended) {
+                buffer.toByteArray()
+            } else {
+                loadingFile(declared ?: maxBytes) {
+                    ended = channel.readInto(buffer, maxBytes)
+                    if (ended) buffer.toByteArray() else ByteArray(0)
+                }
             }
 
-            buffer.write(chunk, 0, read)
+        // a missing or lying Content-Length shows up only here, so the cap applies to the stream too
+        if (!ended) {
+            channel.cancel()
+            log.info { "download exceeded cap mid-stream host=[${target.host}] max=$maxBytes" }
+            return FileDownloadResult.TooLarge(null)
         }
-
-        val bytes = buffer.toByteArray()
 
         require(bytes.isNotEmpty()) { "Downloaded file from ${target.host} is empty" }
 
@@ -165,6 +169,20 @@ class FileDownloadClient(
             contentType?.withoutParameters()?.toString(),
             contentType?.charset()?.name(),
         )
+    }
+
+    // reads on into [buffer] and answers whether the stream ended within [limit]
+    private suspend fun ByteReadChannel.readInto(buffer: ByteArrayOutputStream, limit: Long): Boolean {
+        val chunk = ByteArray(READ_CHUNK_BYTES)
+
+        while (buffer.size() <= limit) {
+            val read = readAvailable(chunk)
+            if (read < 0) return true
+
+            buffer.write(chunk, 0, read)
+        }
+
+        return false
     }
 
     private fun resolveFilename(requested: String, target: Url, response: HttpResponse): String {

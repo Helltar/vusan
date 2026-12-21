@@ -1,5 +1,6 @@
 package com.helltar.vusan.tools.youtube
 
+import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.request.TelegramLimits
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
@@ -198,7 +199,7 @@ class YtDlpClient(
             return DownloadAttempt(YtDlpResult.TooLarge(sizeBytes = sizeBytes))
         }
 
-        val bytes = withContext(Dispatchers.IO) { Files.readAllBytes(outputFile) }
+        val bytes = loadingFile(sizeBytes) { withContext(Dispatchers.IO) { Files.readAllBytes(outputFile) } }
 
         return DownloadAttempt(YtDlpResult.Success(buildPayload(bytes, info)))
     }

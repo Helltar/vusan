@@ -1,5 +1,6 @@
 package com.helltar.vusan
 
+import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.common.workingImageCodecs
 import com.helltar.vusan.config.AppConfig
 import com.helltar.vusan.config.ImageProviderConfig
@@ -32,6 +33,7 @@ internal class StartupSummary(
     private val sandboxServer: SandboxServer?,
     private val groupLogOn: Boolean,
     private val contextWindowTokens: Long,
+    private val fileMemoryBytes: Long,
 ) {
 
     fun log() {
@@ -58,6 +60,11 @@ internal class StartupSummary(
             config.telegramBotApiUrl?.let { "Bot API: local server url=[$it] $limits" }
                 ?: "Bot API: telegram's own (TELEGRAM_BOT_API_URL not set) $limits"
         }
+
+        val fileMemory = "File memory: room=[${fileMemoryBytes.asFileSize()}] heap=[${Runtime.getRuntime().maxMemory().asFileSize()}]"
+
+        if (fileMemoryBytes >= config.telegramLimits.uploadBytes) log.info { fileMemory }
+        else log.warn { "$fileMemory — less than the largest file the chat takes, which will be refused; give the JVM a larger heap" }
     }
 
     private fun logCharacter() {

@@ -40,6 +40,7 @@ class TurnShelf(
 
     private val calls = mutableListOf<Call>()
     private var keptBytes = 0L
+    private val keptFiles = mutableListOf<ByteArray>()
 
     private var firstCall = 1
 
@@ -141,15 +142,21 @@ class TurnShelf(
         }
     }
 
+    /** The files the turn's calls keep here, whole in memory until it ends. */
+    fun keptFiles(): List<ByteArray> = synchronized(calls) { keptFiles.toList() }
+
     // the turn's whole holding across calls
-    private fun reserve(name: String, size: Int): Boolean =
+    private fun reserve(name: String, bytes: ByteArray): Boolean =
         synchronized(calls) {
+            val size = bytes.size
+
             if (keptBytes + size > MAX_KEPT_BYTES) {
                 log.warn { "turn shelf full: kept=[$keptBytes] refused=[$size] name=[$name]" }
                 return false
             }
 
             keptBytes += size
+            keptFiles += bytes
             true
         }
 
@@ -320,7 +327,7 @@ class TurnShelf(
         }
 
         override suspend fun keep(name: String, bytes: ByteArray): String? {
-            if (!reserve(name, bytes.size)) return null
+            if (!reserve(name, bytes)) return null
 
             return synchronized(made) {
                 made += keptFile(name, bytes.size.toLong()) { bytes }

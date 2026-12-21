@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram
 
+import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.agent.AgentRequest
@@ -55,6 +56,8 @@ internal class AgentTurns(
     private val inlineChoices: InlineChoiceHandler,
     private val chatProfiles: ChatProfiles,
     private val voiceTranscriber: VoiceTranscriber?,
+    // shared with the scheduler: every turn's files are in one heap
+    private val fileMemory: FileMemory,
     private val fallbackInUse: () -> FallbackInUse? = { null },
     private val icons: InterfaceIcons = InterfaceIcons(),
 ) {
@@ -232,31 +235,33 @@ internal class AgentTurns(
         }
 
         try {
-            // the setter lets the indicator follow the running tool, the status lets a tool say what the turn
-            // is about to do; delivery then shows its own per-item action.
-            val result =
-                client.withLiveProgress(
-                    request = request,
-                    fallbackInUse = fallbackInUse,
-                    onPosted = { text -> delivery.recordPostedMidTurn(context, text) },
-                    acknowledge = acknowledge,
-                    icons = icons,
-                ) { setActivity, status ->
-                    if (waitForTurn)
-                        agent.handleQueued(request, setActivity, status)
-                    else
-                        agent.handle(request, setActivity, status)
-                }
+            fileMemory.forTurn {
+                // the setter lets the indicator follow the running tool, the status lets a tool say what the turn
+                // is about to do; delivery then shows its own per-item action.
+                val result =
+                    client.withLiveProgress(
+                        request = request,
+                        fallbackInUse = fallbackInUse,
+                        onPosted = { text -> delivery.recordPostedMidTurn(context, text) },
+                        acknowledge = acknowledge,
+                        icons = icons,
+                    ) { setActivity, status ->
+                        if (waitForTurn)
+                            agent.handleQueued(request, setActivity, status)
+                        else
+                            agent.handle(request, setActivity, status)
+                    }
 
-            // a question with buttons ends the turn unanswered, so its subject must outlive it; any other
-            // turn clears the slot.
-            inlineChoices.parkAttachment(
-                chatId = context.chatRef.id,
-                userId = context.user.id,
-                file = context.attachedFile?.takeIf { result.outputs.any { it.output is BotOutput.InlineChoice } },
-            )
+                // a question with buttons ends the turn unanswered, so its subject must outlive it; any other
+                // turn clears the slot.
+                inlineChoices.parkAttachment(
+                    chatId = context.chatRef.id,
+                    userId = context.user.id,
+                    file = context.attachedFile?.takeIf { result.outputs.any { it.output is BotOutput.InlineChoice } },
+                )
 
-            deliver(result)
+                deliver(result)
+            }
         } catch (error: Throwable) {
             // `/stop` cancels this job wherever it is. the live status closes itself, so only the chat notice
             // is left, under NonCancellable since the coroutine is already leaving. a stop reaches the turn

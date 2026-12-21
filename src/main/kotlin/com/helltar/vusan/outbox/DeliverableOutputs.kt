@@ -24,6 +24,22 @@ internal fun ChatCapabilities.allows(output: BotOutput): Boolean = when (output)
     is BotOutput.Text, is BotOutput.RichMessage, is BotOutput.InlineChoice -> true
 }
 
+/** The files this output carries, whole in memory until it is sent. */
+internal fun BotOutput.files(): List<ByteArray> = when (this) {
+    is BotOutput.Photo -> listOf(bytes)
+    is BotOutput.PhotoGroup -> photos.map { it.bytes }
+    is BotOutput.Document -> listOf(bytes)
+    is BotOutput.DocumentGroup -> documents.map { it.bytes }
+    is BotOutput.Audio -> listOf(bytes)
+    is BotOutput.AudioGroup -> audios.map { it.bytes }
+    is BotOutput.Video -> listOf(bytes)
+    is BotOutput.VideoNote -> listOf(bytes)
+    is BotOutput.Voice -> listOf(bytes)
+    is BotOutput.Animation -> listOfNotNull(bytes)
+    is BotOutput.Text, is BotOutput.RichMessage, is BotOutput.InlineChoice, is BotOutput.Quiz, is BotOutput.Poll,
+    is BotOutput.Sticker, is BotOutput.Reaction, is BotOutput.Widget, is BotOutput.SharedWidget -> emptyList()
+}
+
 /** This kind's name in a message to the model, matching `ChatCapabilities.restrictedKinds`. */
 internal fun BotOutput.kindName(): String = when (this) {
     is BotOutput.Photo, is BotOutput.PhotoGroup -> "photos"
