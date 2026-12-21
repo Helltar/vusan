@@ -1,5 +1,6 @@
 package com.helltar.vusan.agent
 
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -63,6 +64,37 @@ class TurnAdmissionTest {
 
         // the place is free again, and a refused turn left nothing counted as waiting behind it
         assertEquals("after", admission.admit { "after" })
+    }
+
+    @Test
+    fun `a turn that got its place leaves the line to the next one`() = runBlocking {
+        val admission = TurnAdmission(maxConcurrent = 1, maxWaiting = 1)
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val secondStarted = CompletableDeferred<Unit>()
+
+        val holder = launch { admission.admit { first.await() } }
+        yield()
+
+        val waited =
+            launch {
+                admission.admit {
+                    secondStarted.complete(Unit)
+                    second.await()
+                }
+            }
+
+        yield()
+        first.complete(Unit)
+        secondStarted.await()
+
+        // one turn runs and nobody waits, so there is room for one more
+        val next = async { admission.admit { "next" } }
+        yield()
+        second.complete(Unit)
+
+        assertEquals("next", next.await())
+        joinAll(holder, waited)
     }
 
     @Test

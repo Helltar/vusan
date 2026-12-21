@@ -42,10 +42,17 @@ internal class TurnAdmission(
             return null
         }
 
+        // waiting ends with the place, not with the turn, or running turns would use up the line's room
         try {
-            return places.withPermit { turn() }
+            places.acquire()
         } finally {
             waiting.decrementAndGet()
+        }
+
+        try {
+            return turn()
+        } finally {
+            places.release()
         }
     }
 
