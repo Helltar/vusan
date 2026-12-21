@@ -104,36 +104,52 @@ internal fun rethrowIfChatUnreachable(error: Throwable) {
 }
 
 // flood control says nothing about the payload either, so degrading only spends another rejected request. the
-// whole send is worth repeating, which [withFloodWaitRetry] does once the error is out.
+// whole send is worth repeating, which [withSendRetry] does once the error is out.
 internal fun rethrowIfRateLimited(error: Throwable) {
     if (error.retryAfterOrNull() != null) throw error
 }
 
 // an unanswered send may have arrived, and every fallback resends in another shape: a video that timed out
-// while telegram processed it would show up twice.
+// while telegram processed it would show up twice. one that never left says nothing about the payload, and
+// [withSendRetry] repeats it whole.
 internal fun rethrowIfUnanswered(error: Throwable) {
-    if (error.isUnanswered()) throw error
+    if (error.isUnanswered() || error.isUnsent()) throw error
 }
 
 // the longest wait a turn stands for. telegram can ask for minutes, which is worse than an unsent message: a
 // silent chat and a turn holding its lock.
 private val MAX_FLOOD_WAIT = 30.seconds
 
-/**
- * Waits out telegram's flood control once, then sends again. The whole [send] is repeated, since each attempt
- * rebuilds the payload from the [com.helltar.vusan.outbox.BotOutput]: byte streams a first attempt consumed
- * are not reusable.
- */
-internal suspend fun withFloodWaitRetry(chatId: Long, send: suspend () -> Unit) {
-    runCatching { send() }
-        .recoverCatching { error ->
-            val wait = error.retryAfterOrNull()?.takeIf { it <= MAX_FLOOD_WAIT } ?: throw error
+// how long a send waits before each new try at a connection that could not be made: a network blip passes
+// within seconds, and by then the answer is written and paid for
+private val RECONNECT_WAITS = listOf(1.seconds, 3.seconds, 10.seconds)
 
-            log.warn { "flood control on chat=$chatId, waiting ${wait.inWholeSeconds}s before one retry" }
-            delay(wait)
-            send()
-        }
-        .getOrThrow()
+/**
+ * Sends again where the failure says nothing about the payload: once after telegram's flood control named a
+ * wait, and after each of [RECONNECT_WAITS] while no connection can be made. The whole [send] is repeated,
+ * since each attempt rebuilds the payload from the [com.helltar.vusan.outbox.BotOutput]: byte streams a first
+ * attempt consumed are not reusable.
+ */
+internal suspend fun withSendRetry(chatId: Long, send: suspend () -> Unit) {
+    val reconnects = RECONNECT_WAITS.iterator()
+    var waitedOutFlood = false
+
+    while (true) {
+        val error = runCatching { send() }.exceptionOrNull() ?: return
+        error.rethrowIfCancellation()
+
+        val floodWait = error.retryAfterOrNull()?.takeIf { it <= MAX_FLOOD_WAIT && !waitedOutFlood }
+
+        val wait =
+            when {
+                floodWait != null -> floodWait.also { waitedOutFlood = true }
+                error.isUnsent() && reconnects.hasNext() -> reconnects.next()
+                else -> throw error
+            }
+
+        log.warn { "sending to chat=$chatId again in ${wait.inWholeSeconds}s: ${if (floodWait != null) "flood control" else "telegram cannot be reached"}" }
+        delay(wait)
+    }
 }
 
 /**
@@ -259,7 +275,7 @@ internal suspend fun sendOrFallback(
  * chat; a chat that is gone refuses the rest as well, so that stops them and reaches the caller.
  */
 internal suspend fun sendFallbackItem(target: Destination, label: String, send: suspend () -> Unit) {
-    runCatching { withFloodWaitRetry(target.chat.id) { send() } }.onFailure { e ->
+    runCatching { withSendRetry(target.chat.id) { send() } }.onFailure { e ->
         e.rethrowIfCancellation()
         rethrowIfChatUnreachable(e)
         log.warn(e) { "Fallback $label failed for chat=${target.chat.id}" }

@@ -1,5 +1,7 @@
 package com.helltar.vusan.telegram.delivery
 
+import java.net.UnknownHostException
+import java.net.ConnectException
 import java.io.Serializable
 import java.net.SocketTimeoutException
 import kotlin.test.Test
@@ -220,6 +222,14 @@ class TelegramErrorsTest {
     fun `reads a timeout as a send nobody answered`() {
         assertTrue(SocketTimeoutException("timeout").isUnanswered())
         assertTrue(TelegramApiException("Unable to execute sendVideo method", SocketTimeoutException("timeout")).isUnanswered())
+    }
+
+    // the request never left, so repeating it cannot show anything twice
+    @Test
+    fun `reads a connection that was never made as unsent rather than unanswered`() {
+        assertFalse(ConnectException("Connection refused").isUnanswered())
+        assertFalse(TelegramApiException("Unable to execute sendmessage method", UnknownHostException("api.telegram.org")).isUnanswered())
+        assertTrue(ConnectException("Connection refused").isTelegramUnavailable())
     }
 
     @Test

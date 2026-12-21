@@ -279,7 +279,7 @@ class TelegramDelivery(
 
     /** A canned line in [destination] under [anchorMessageId], e.g. for a turn a widget press started that failed. */
     suspend fun reply(destination: Destination, anchorMessageId: Int?, text: String) {
-        withFloodWaitRetry(destination.chat.id) {
+        withSendRetry(destination.chat.id) {
             TelegramOutputSender.sendText(client, destination, text, replyParameters(anchorMessageId))
         }
     }
@@ -303,7 +303,7 @@ class TelegramDelivery(
     suspend fun sendForSenderOnly(message: Message, text: String) {
         val receiver = requireNotNull(message.from?.id) { "An ephemeral reply needs a person to receive it" }
 
-        withFloodWaitRetry(message.chatId) {
+        withSendRetry(message.chatId) {
             sendEphemeralWithAnchorFallback(message.ephemeralMessageId?.let(::ephemeralReplyParameters)) { anchor ->
                 sendTextMessage(
                     client = client,
@@ -326,7 +326,7 @@ class TelegramDelivery(
         val target = destination
 
         return runCatching {
-            withFloodWaitRetry(target.chat.id) {
+            withSendRetry(target.chat.id) {
                 TelegramOutputSender.sendText(client, target, text, replyParameters = null)
             }
 
@@ -344,7 +344,7 @@ class TelegramDelivery(
         val chatId = person.id
 
         return runCatching {
-            withFloodWaitRetry(chatId) {
+            withSendRetry(chatId) {
                 TelegramOutputSender.sendText(client, Destination(ChatRef(chatId)), text, replyParameters = null)
             }
 
@@ -537,7 +537,7 @@ class TelegramDelivery(
     // chat refuses the bot altogether, which the scheduler must hear.
     private suspend fun sendTagCarrier(target: DeliveryTarget, tag: PostTag, keyboardLanded: Boolean): Boolean =
         runCatching {
-            withFloodWaitRetry(target.chatId) {
+            withSendRetry(target.chatId) {
                 TelegramOutputSender.sendText(
                     client = client,
                     target = target.chat,
@@ -723,7 +723,7 @@ class TelegramDelivery(
     }
 
     private suspend fun sendText(target: DeliveryTarget, text: String) {
-        withFloodWaitRetry(target.chatId) {
+        withSendRetry(target.chatId) {
             TelegramOutputSender
                 .sendText(
                     client,
@@ -742,7 +742,7 @@ class TelegramDelivery(
         pollRegistry: PollRegistry? = null,
         tagging: Tagging? = null,
     ) {
-        withFloodWaitRetry(target.chatId) {
+        withSendRetry(target.chatId) {
             TelegramOutputSender
                 .send(
                     client,
@@ -789,7 +789,7 @@ class TelegramDelivery(
         const val MAX_BOT_TEXT_CHARS = GroupLogEntry.MAX_TEXT_CHARS
 
         // paces multi-output replies so a batch rarely trips telegram's per-chat rate limit;
-        // `withFloodWaitRetry` handles the ones that do, at the cost of the wait telegram names.
+        // `withSendRetry` handles the ones that do, at the cost of the wait telegram names.
         val INTER_MESSAGE_DELAY = 700.milliseconds
 
         val log = KotlinLogging.logger {}

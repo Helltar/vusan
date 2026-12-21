@@ -5,6 +5,9 @@ import java.io.IOException
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 
 private const val TOO_MANY_REQUESTS = 429
 private const val SERVER_ERRORS = 500
@@ -92,12 +95,18 @@ internal fun Throwable.isStickerSetGone(): Boolean {
 // sent with no answer back (a timeout, a dropped connection, no api error in the chain). telegram may have
 // delivered it, so resending in any shape risks showing it twice.
 internal fun Throwable.isUnanswered(): Boolean =
-    telegramRequestError == null && causes.any { it is IOException }
+    telegramRequestError == null && !isUnsent() && causes.any { it is IOException }
+
+// the connection was never made (no dns, refused, no route), so the request never left and repeating it as it
+// is cannot show anything twice.
+internal fun Throwable.isUnsent(): Boolean =
+    telegramRequestError == null &&
+        causes.any { it is ConnectException || it is UnknownHostException || it is NoRouteToHostException }
 
 // telegram down or overloaded rather than refusing: a 5xx from its gateway, or no answer. worth retrying,
 // unlike a 4xx.
 internal fun Throwable.isTelegramUnavailable(): Boolean =
-    isUnanswered() || telegramRequestError?.errorCode?.let { it >= SERVER_ERRORS } == true
+    isUnanswered() || isUnsent() || telegramRequestError?.errorCode?.let { it >= SERVER_ERRORS } == true
 
 /**
  * How long telegram's flood control says to wait, or `null` when the failure was not a 429. The number is

@@ -8,6 +8,8 @@ import kotlinx.coroutines.runBlocking
 import org.telegram.telegrambots.meta.api.objects.ApiResponse
 import org.telegram.telegrambots.meta.api.objects.ResponseParameters
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 
 class TelegramSendFallbacksTest {
 
@@ -15,7 +17,7 @@ class TelegramSendFallbacksTest {
     fun `waits out flood control and sends again`() = runBlocking {
         var attempts = 0
 
-        withFloodWaitRetry(CHAT_ID) {
+        withSendRetry(CHAT_ID) {
             attempts++
             if (attempts == 1) throw floodError(retryAfter = 1)
         }
@@ -28,7 +30,7 @@ class TelegramSendFallbacksTest {
         var attempts = 0
 
         assertFailsWith<TelegramApiRequestException> {
-            withFloodWaitRetry(CHAT_ID) {
+            withSendRetry(CHAT_ID) {
                 attempts++
                 throw floodError(retryAfter = 1)
             }
@@ -42,9 +44,36 @@ class TelegramSendFallbacksTest {
         var attempts = 0
 
         assertFailsWith<TelegramApiRequestException> {
-            withFloodWaitRetry(CHAT_ID) {
+            withSendRetry(CHAT_ID) {
                 attempts++
                 throw floodError(retryAfter = 600)
+            }
+        }
+
+        assertEquals(1, attempts)
+    }
+
+    @Test
+    fun `sends again once a connection can be made`() = runBlocking {
+        var attempts = 0
+
+        withSendRetry(CHAT_ID) {
+            attempts++
+            if (attempts == 1) throw ConnectException("Connection refused")
+        }
+
+        assertEquals(2, attempts)
+    }
+
+    // it may have arrived, and a repeat would show it twice
+    @Test
+    fun `does not repeat a send nobody answered`() = runBlocking {
+        var attempts = 0
+
+        assertFailsWith<SocketTimeoutException> {
+            withSendRetry(CHAT_ID) {
+                attempts++
+                throw SocketTimeoutException("timeout")
             }
         }
 
@@ -56,7 +85,7 @@ class TelegramSendFallbacksTest {
         var attempts = 0
 
         assertFailsWith<IllegalStateException> {
-            withFloodWaitRetry(CHAT_ID) {
+            withSendRetry(CHAT_ID) {
                 attempts++
                 error("sendPhoto failed")
             }

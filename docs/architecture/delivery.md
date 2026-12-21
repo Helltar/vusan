@@ -156,6 +156,12 @@ items: the text is cut between paragraphs, else lines, else words, never inside 
 a cut is closed there and opened again in the next message. Past `MAX_TEXT_MESSAGES` messages it goes as one
 `message.html` instead.
 
+## A send that never left
+
+No DNS, a refused connection or no route (`TelegramErrors.isUnsent`) means Telegram never saw the request, so
+`withSendRetry` repeats it whole after each of `RECONNECT_WAITS`. The fallbacks rethrow it: a photo turned into a
+document needs the same connection.
+
 ## A send nobody answered
 
 A timeout or a dropped connection with no API error behind it
@@ -218,7 +224,7 @@ follow-up that fire schedules inherits the topic instead of being anchored to Ge
 
 Consecutive sends are paced (`INTER_MESSAGE_DELAY`) to stay under Telegram's per-chat limit, and a send that
 trips the limit anyway waits the number of seconds Telegram names in `parameters.retry_after` and goes again,
-once (`withFloodWaitRetry`, capped at `MAX_FLOOD_WAIT`). The fallbacks rethrow a 429 rather than degrading the
+once (`withSendRetry`, capped at `MAX_FLOOD_WAIT`). The fallbacks rethrow a 429 rather than degrading the
 payload, the same way they do for an unreachable chat: flood control says nothing about the content, so a
 photo turned into a document would only spend a second rejected request. The retry repeats the whole send
 because each attempt rebuilds its payload — the byte streams the first one consumed cannot be sent twice.
