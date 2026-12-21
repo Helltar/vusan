@@ -33,7 +33,7 @@ How `Main.kt` wires the application, what the startup log says, and what ships a
 8. **The agent** — `TelegramDelivery`, `ChatProfiles`, `TelegramToolSets`, `ToolCatalogFactory`,
    `AgentFactory`, the compactor, `AgentRunner`, the task menu and inline-choice handlers, the voice
    transcriber, `TaskScheduler`, and the diary and initiative where the group log is on.
-9. **Running** — `logStartup` writes the summary, then the jobs start: `TelegramBotRunner` (which builds its
+9. **Running** — `StartupSummary` writes the summary, then the jobs start: `TelegramBotRunner` (which builds its
    own `MessageGate`, `MessageDispatcher`, `AgentTurns`, `CallbackRouter` and `WidgetQueryHandler`), the
    scheduler, the sticker description worker, `Maintenance`, the `Diary` loop, the `Initiative` one unless
    `INITIATIVE_ENABLED=false`, and the recap worker. `Main` then blocks on the runner until it is told to stop.
@@ -61,7 +61,7 @@ replace connection-time enforcement with a separate DNS preflight.
 
 What that leaves in the log, in order: a `Starting Vusan <version>` banner (read from the jar manifest, `dev`
 on a classpath run), then whatever the Codex preflight and the optional-tool checks have to say, then one
-summary block from `logStartup` just before the runner starts — the LLM line (provider, model, reasoning
+summary block from `StartupSummary` just before the runner starts — the LLM line (provider, model, reasoning
 effort, service tier), context window, vision, database file, enabled tools. `TelegramBotRunner` closes it
 with the bot's own handle and the allowlist.
 

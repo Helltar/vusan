@@ -6,7 +6,7 @@ The packages form layers: each imports only from the ones below it, and none rea
 through another (`PackageLayersTest` fails on a cycle). From the top:
 
 ```
-Main.kt         the composition root: builds everything and wires telegram/ in
+Main.kt         the composition root: builds everything and wires telegram/ in; StartupSummary.kt logs what it built
 telegram/       Telegram I/O: receiving, delivering, buttons, the tools that need the Bot API client
 scheduler/      fires scheduled tasks as agent turns
 agent/          the turn engine: the queue, the prompt, the loop, what a turn leaves behind

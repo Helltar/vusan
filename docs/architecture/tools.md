@@ -40,7 +40,7 @@ through the `BotApiToolSets` port. It owns the clients only tools use; the ones 
   and puts a set behind a group by returning it as `BotApiToolSet(set, group)`. Nothing under `tools/`
   holds the client; `BotApiBoundaryTest` fails on an import that would.
 - **Optional keys** — a tool whose key may be unset is built only when it is
-  (`config.fooApiKey?.let { … }`), and never fails startup. `Main.logStartup` reports every
+  (`config.fooApiKey?.let { … }`), and never fails startup. `StartupSummary` reports every
   capability on or off in one line of one shape, so a missing key is an info line.
 
 ## A tool method
@@ -111,7 +111,7 @@ A new tool touches, in order (`tools/giphy/` is a small complete example):
 4. **`tools/ToolCatalogFactory.kt`** — register it in `buildCatalog`, visible or under a group; a new
    group gets its summary in `tools/ToolCatalog.kt`. A Bot API tool goes to `TelegramToolSets`
    instead.
-5. **`Main.logStartup`** — its on/off line, when it depends on a key.
+5. **`StartupSummary`** — its on/off line, when it depends on a key.
 6. **Docs** — the capability in the README's Features; setup and implicit dependencies in
    [`configuration.md`](../configuration.md), and a new variable there and in
    [`.env.example`](../../.env.example).

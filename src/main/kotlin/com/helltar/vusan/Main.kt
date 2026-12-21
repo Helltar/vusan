@@ -14,7 +14,6 @@ import com.helltar.vusan.conversation.LlmConversationCompactor
 import com.helltar.vusan.grouplog.ChatErasure
 import com.helltar.vusan.grouplog.GroupLogFiles
 import com.helltar.vusan.grouplog.GroupLogRepository
-import com.helltar.vusan.common.workingImageCodecs
 import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.presence.Diary
@@ -25,7 +24,6 @@ import com.helltar.vusan.presence.LlmDiaryWriter
 import com.helltar.vusan.presence.LlmInitiativeMind
 import com.helltar.vusan.config.*
 import com.helltar.vusan.config.llm.*
-import com.helltar.vusan.config.llm.LlmProviderConfig
 import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.infra.Http
@@ -59,10 +57,8 @@ import com.helltar.vusan.telegram.profilePhotoReference
 import com.helltar.vusan.telegram.tools.TelegramToolSets
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.tools.ToolCatalogFactory
-import com.helltar.vusan.tools.imagegen.SelfImage
 import com.helltar.vusan.tools.imagegen.resolveSelfImage
 import com.helltar.vusan.tools.sandbox.SandboxClient
-import com.helltar.vusan.tools.sandbox.SandboxServer
 import com.helltar.vusan.tools.vision.ImageVisionClient
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
@@ -402,11 +398,11 @@ private suspend fun runBot() = coroutineScope {
                 ),
             )
 
-        logStartup(
+        StartupSummary(
             config, llm, fallback, vision, ambient?.botNames, toolCatalogFactory.availableToolNames, imagePlan,
             selfImage, sandboxClient?.serverOrNull(), groupLogOn = groupLog != null,
             contextWindowTokens = contextWindowTokens,
-        )
+        ).log()
 
         val botJob = botRunner.start(this)
         val schedulerJob = scheduler.launchIn(this)
@@ -452,190 +448,3 @@ private fun LlmRuntime.statedWindow(config: LlmProviderConfig): Long =
         "${config.envPrefix}_CONTEXT_WINDOW_TOKENS is required for ${model.id}: its server's model list states no " +
                 "context window. Set it to the context the server runs the model with"
     }
-
-// one line per capability, in the order an operator reads it. an unconfigured capability is
-// `off (VAR not set)` at info, in the same shape as the ones that are on; warnings are for what is
-// configured and still cannot work.
-private fun logStartup(
-    config: AppConfig,
-    llm: LlmRuntime,
-    fallback: LlmRuntime?,
-    vision: VisionRuntime?,
-    ambientNames: List<String>?,
-    toolNames: List<String>,
-    // the subscription plan behind the pictures, when it serves nothing else
-    imagePlan: String?,
-    // the self-image source, resolved only where something uses it
-    selfImage: SelfImage?,
-    // what the Regolith server said it runs, or null when none is configured or it did not answer
-    sandboxServer: SandboxServer?,
-    groupLogOn: Boolean,
-    contextWindowTokens: Long,
-) {
-    log.info { "Owner: id=[${config.accessPolicy.owner}] allowed=[${config.accessPolicy.allowed.size}] banned=[${config.accessPolicy.banned.size}]" }
-
-    log.info {
-        val limits = "upload=[${config.telegramLimits.uploadMb} MB] download=[${config.telegramLimits.downloadMb} MB]"
-        config.telegramBotApiUrl?.let { "Bot API: local server url=[$it] $limits" }
-            ?: "Bot API: telegram's own (TELEGRAM_BOT_API_URL not set) $limits"
-    }
-
-    when {
-        config.personality != null -> log.info { "Personality: file=[${config.personalityFile}] chars=[${config.personality.length}]" }
-        config.personalityFile != null -> log.warn { "Personality: built-in — PERSONALITY_FILE=[${config.personalityFile}] is blank" }
-        else -> log.info { "Personality: built-in (PERSONALITY_FILE not set)" }
-    }
-
-    when {
-        config.appearance != null -> log.info { "Appearance: file=[${config.appearanceFile}] chars=[${config.appearance.length}]" }
-        config.appearanceFile != null -> log.warn { "Appearance: off — APPEARANCE_FILE=[${config.appearanceFile}] is blank" }
-        else -> log.info { "Appearance: off (APPEARANCE_FILE not set)" }
-    }
-
-    log.info {
-        "LLM: provider=[${llm.providerLabel}] model=[${llm.model.id}]" +
-                llm.reasoningEffort?.let { " reasoningEffort=[$it]" }.orEmpty() +
-                llm.serviceTier?.let { " serviceTier=[$it]" }.orEmpty()
-    }
-
-    log.info {
-        fallback?.let { "LLM fallback: provider=[${it.providerLabel}] model=[${it.model.id}]" }
-            ?: "LLM fallback: off (LLM_FALLBACK_PROVIDER not set)"
-    }
-
-    log.info {
-        "Model context window: tokens=$contextWindowTokens" +
-                " (fallback's, the smaller)".takeIf { contextWindowTokens != llm.model.contextWindowTokens }.orEmpty()
-    }
-
-    if (vision != null) {
-        log.info { "Vision: provider=[${vision.providerLabel}] model=[${vision.model.id}]" }
-    } else {
-        log.warn { "Vision: off — model=[${llm.model.id}] cannot read images; set VISION_MODEL to run vision on a model of its own" }
-    }
-
-    log.info {
-        when {
-            !config.stickersEnabled -> "Stickers: off (STICKERS_ENABLED=false)"
-            vision == null -> "Stickers: off — the catalog describes stickers through vision"
-            else -> "Stickers: on"
-        }
-    }
-
-    log.info {
-        config.image?.let { image ->
-            val drawing =
-                when (image) {
-                    // the plan rewrites whatever is asked to its own model and quality
-                    is ImageProviderConfig.Codex -> " model=[the plan's own]"
-                    is ImageProviderConfig.OpenAi -> " model=[${image.model}] quality=[${image.quality}]"
-                }
-
-            "Images: provider=[${image.name}]" + imagePlan?.let { " plan=[$it]" }.orEmpty() + drawing +
-                    " gifs=[${if (image.drawsGifs) "on" else "off"}]"
-        } ?: "Images: off (IMAGE_PROVIDER not set)"
-    }
-
-    (config.image as? ImageProviderConfig.Codex)?.ignoredEnv?.takeIf { it.isNotEmpty() }?.let { ignored ->
-        log.warn {
-            "Images: ${ignored.joinToString(" and ")} ignored: IMAGE_PROVIDER=[codex] draws with the plan's own " +
-                    "model and quality"
-        }
-    }
-
-    log.info {
-        config.xaiVideo?.let { video ->
-            "Videos: provider=[xai] model=[${video.model}] resolution=[${video.resolution}] voice=[${video.voice ?: "the model's own"}]"
-        } ?: "Videos: off (XAI_API_KEY not set)"
-    }
-
-    log.info {
-        config.elevenLabsTts?.let { tts ->
-            "Voice: provider=[elevenlabs] model=[${tts.model}] voice=[${tts.voiceId}] " +
-                    "roundVideo=[${if (selfImage?.reference != null) "on" else "off — no reference photo"}]"
-        } ?: "Voice: off (ELEVENLABS_API_KEY not set)"
-    }
-
-    // the face a picture of the bot is held to: the operator's file, else the platform avatar
-    val reference = selfImage?.reference
-
-    when {
-        reference != null ->
-            log.info {
-                val source = config.selfImageFile?.let { "file=[$it]" } ?: "avatar=[${reference.filename}]"
-
-                "Self-portrait: $source bytes=[${reference.bytes.size}]"
-            }
-
-        selfImage != null -> log.info { "Self-portrait: appearance only — no reference photo" }
-
-        config.image != null || config.xaiVideo != null ->
-            log.warn { "Self-portrait: off — no reference photo and no APPEARANCE_FILE; a picture or a video of the bot shows a different person every time" }
-
-        else -> log.info { "Self-portrait: off — nothing draws or films it" }
-    }
-
-    // a runtime can carry imageio without its native jpeg codec, and then every picture fails to be measured or
-    // re-encoded without a word
-    val codecs = workingImageCodecs()
-    val codecLine = "Image codecs: " + codecs.entries.joinToString(" ") { (format, works) -> "$format=[${if (works) "on" else "off"}]" }
-
-    if (codecs.values.all { it }) log.info { codecLine } else log.warn { "$codecLine — pictures in those formats are neither measured, compared nor re-encoded" }
-
-    log.info { config.openAiStt?.let { "Voice input: model=[${it.model}]" } ?: "Voice input: off (OPENAI_STT_API_KEY not set)" }
-
-    log.info {
-        config.webSearch?.let { search ->
-            "Web search: provider=[${search.name}]" + ((search as? WebSearchConfig.Codex)?.let { " model=[${it.model}]" }.orEmpty())
-        } ?: "Web search: off (WEB_SEARCH_PROVIDER not set)"
-    }
-
-    log.info {
-        when {
-            config.klipyApiKey != null -> "GIFs: provider=[klipy]"
-            config.giphyApiKey != null -> "GIFs: provider=[giphy]"
-            else -> "GIFs: off (KLIPY_API_KEY and GIPHY_API_KEY not set)"
-        }
-    }
-
-    when {
-        config.regolithUrl == null -> log.info { "Sandbox: off (REGOLITH_URL not set)" }
-
-        sandboxServer == null ->
-            log.warn { "Sandbox: url=[${config.regolithUrl}] — the Regolith server did not answer; the shell tools fail until it does" }
-
-        // the sdk decodes by its own protocol, so a server speaking another one fails mid-turn instead
-        !sandboxServer.compatible ->
-            log.warn {
-                "Sandbox: url=[${config.regolithUrl}] server=[${sandboxServer.version}] — it speaks protocol " +
-                        "${sandboxServer.protocol}, this build reads ${sandboxServer.expectedProtocol}; see docs/sandbox.md for the release to run"
-            }
-
-        else -> log.info {
-            "Sandbox: url=[${config.regolithUrl}] server=[${sandboxServer.version}] publishing=[${if (sandboxServer.publishing) "on" else "off"}]"
-        }
-    }
-
-    log.info { if (groupLogOn) "Group log: on, kept without a limit" else "Group log: off (GROUP_LOG_ENABLED=false)" }
-
-    log.info {
-        config.addressing?.let { "Ambient addressing: model=[${it.judge.model}] names=[${ambientNames.orEmpty().joinToString(", ")}]" }
-            ?: "Ambient addressing: off (ADDRESSING_ENABLED not true)"
-    }
-
-    if (!groupLogOn) {
-        log.warn { "Diary and initiative: off — both read the group log, and GROUP_LOG_ENABLED=false" }
-    } else {
-        log.info { "Diary: on — each group's closed day is written up by the chat model" }
-
-        log.info {
-            config.initiative?.let {
-                "Initiative: interval=[${it.intervalMinutes}m] maxMessagesPerDay=[${it.maxMessagesPerDay}] " +
-                        "quietHours=[${it.quietHours.from}-${it.quietHours.until}]"
-            } ?: "Initiative: off (INITIATIVE_ENABLED=false)"
-        }
-    }
-
-    log.info { "Database: [${config.databasePath}]" }
-    log.info { "Tools enabled (${toolNames.size}): [${toolNames.joinToString(", ")}]" }
-}
