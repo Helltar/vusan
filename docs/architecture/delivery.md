@@ -151,7 +151,7 @@ the media only what they rode on. A poll has no shape to fall back to and fails 
 
 `sendMessage` holds the model to `MAX_TEXT_MESSAGE_CHARS`, but the closing text of a turn and a wrap-up answer are as
 long as the model made them, and Telegram refuses an over-long message whole. `AgentResult.withLongTextsSplit`
-(`telegram/delivery/LongText.kt`) runs ahead of `dispatch`, so the ping, the button and the transcript see ordinary
+(`telegram/delivery/LongText.kt`) runs ahead of it all, so the ping, the button and the transcript see ordinary
 items: the text is cut between paragraphs, else lines, else words, never inside a tag or an entity, and a tag open at
 a cut is closed there and opened again in the next message. Past `MAX_TEXT_MESSAGES` messages it goes as one
 `message.html` instead.
@@ -182,8 +182,8 @@ the scheduler's to send: `OutputDelivery.deliver` and `notifyPrivately` only ans
 ## Whose task a post is
 
 A group task's answer carries its owner's button and, for a reminder, a hidden ping
-([scheduled work](scheduling.md#whose-task-a-fire-is) says when). `TelegramDelivery.dispatch` plans both before
-sending: the ping on the first words that reach the chat, the button on the last item that can carry buttons
+([scheduled work](scheduling.md#whose-task-a-fire-is) says when). `DeliveryPlan` settles both before anything is
+sent: the ping on the first words that reach the chat, the button on the last item that can carry buttons
 (`acceptsReplyMarkup`), and the comment, sent last on its own, takes whatever of the two has not landed by then.
 `TelegramOutputSender.send` takes them as `replyMarkup` and `ping` and keeps the button through every fallback that
 still sends a message. The ping (`HiddenPing`) is different: it goes only on an attempt sent as HTML, and only

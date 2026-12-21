@@ -26,7 +26,6 @@ import com.helltar.vusan.telegram.api
 import com.helltar.vusan.telegram.callback.taskTagKeyboard
 import com.helltar.vusan.telegram.inbound.forumTopicIdOrNull
 import com.helltar.vusan.telegram.inbound.isEphemeral
-import com.helltar.vusan.telegram.inbound.senderIdOrNull
 import com.helltar.vusan.telegram.inbound.language
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.delay
@@ -191,13 +190,13 @@ class TelegramDelivery(
     suspend fun answer(result: AgentResult, destination: Destination, anchorMessageId: Int?, sender: Long?, messages: Messages) {
         val originTarget = DeliveryTarget(destination, replyToMessageId = anchorMessageId)
 
-        dispatch(
+        Dispatch(
             result = result.withLongTextsSplit(),
             originTarget = originTarget,
             currentChatTarget = originTarget.withoutReply(),
             senderPrivateChatId = sender,
             messages = messages,
-        )
+        ).run()
     }
 
     override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome {
@@ -207,7 +206,7 @@ class TelegramDelivery(
         val tag = (attribution?.standalone as? Standalone.Tag)?.let { postTag(attribution, it, messages) }
 
         val outcome =
-            dispatch(
+            Dispatch(
                 result = delivery.result.withLongTextsSplit(),
                 originTarget = plainTarget.copy(replyToMessageId = attribution?.anchorMessageId),
                 currentChatTarget = plainTarget,
@@ -215,7 +214,7 @@ class TelegramDelivery(
                 messages = messages,
                 announcePrivateBlocked = false,
                 tag = tag,
-            )
+            ).run()
 
         // a follow-up that could not answer its message names the person after it, as anyone picking the talk
         // up would; that is what notifies them. nothing sent, nothing to name them under.
@@ -249,13 +248,13 @@ class TelegramDelivery(
     ): DeliveryOutcome {
         val plainTarget = DeliveryTarget(destination)
 
-        return dispatch(
+        return Dispatch(
             result = AgentResult(outputs.map { OutboxItem(it, toPrivate = false) }, comment = null),
             originTarget = plainTarget.copy(replyToMessageId = anchorMessageId),
             currentChatTarget = plainTarget,
             senderPrivateChatId = null,
             messages = Messages.of(Language.DEFAULT),
-        ).asOutcome()
+        ).run().asOutcome()
     }
 
     /**
@@ -357,55 +356,81 @@ class TelegramDelivery(
         }
     }
 
-    private suspend fun dispatch(
-        result: AgentResult,
-        originTarget: DeliveryTarget,
-        currentChatTarget: DeliveryTarget,
-        senderPrivateChatId: Long?,
-        messages: Messages,
+    /**
+     * One answer on its way out, item by item: what became of the ones before decides how the next is sent, so
+     * the state lives as long as the answer and no longer.
+     */
+    private inner class Dispatch(
+        private val result: AgentResult,
+        private val originTarget: DeliveryTarget,
+        private val currentChatTarget: DeliveryTarget,
+        private val senderPrivateChatId: Long?,
+        private val messages: Messages,
         // a turn somebody is waiting on says so where they asked; a scheduled one leaves it to its caller,
         // which knows whether the task goes on.
-        announcePrivateBlocked: Boolean = true,
-        tag: PostTag? = null,
-    ): DispatchOutcome {
-        val comment = result.comment?.takeIf { it.isNotBlank() }
-        var replyUnavailable = false
-        var chatUnreachable = false
-        var privateBlocked = false
-        var sentAnything = false
-        var arrivedInChat = false
-        var keyboardLanded = false
+        private val announcePrivateBlocked: Boolean = true,
+        private val tag: PostTag? = null,
+    ) {
 
-        val captionIndex =
-            comment?.takeIf { it.length <= MAX_CAPTION_CHARS }?.let { singleCaptionIndex(result.outputs, result.commentToPrivate) } ?: -1
-        val commentAlone = comment != null && captionIndex == -1
-        val commentInChat = comment != null && !result.commentToPrivate
-        val chatItems = result.outputs.withIndex().filter { !it.value.delivered && !it.value.toPrivate }
+        private val comment = result.comment?.takeIf { it.isNotBlank() }
+        private val plan = DeliveryPlan.of(result, tagged = tag != null, pings = tag?.ping != null)
 
-        // the first words the chat gets: the comment, alone or as a caption, or else the first text
-        val pingIndex =
-            when {
-                tag?.ping == null -> null
-                commentInChat -> if (commentAlone) COMMENT_INDEX else captionIndex.takeIf { it >= 0 && chatItems.any { item -> item.index == it } }
-                else -> chatItems.firstOrNull { it.value.output is BotOutput.Text }?.index
-            }
-
-        // the last message that can carry a button; a ping with no words to ride on goes on a message of its
-        // own, which then carries the button too
-        val keyboardIndex =
-            when {
-                tag == null || (tag.ping != null && pingIndex == null) -> null
-                commentAlone && commentInChat -> COMMENT_INDEX
-                else -> chatItems.lastOrNull { it.value.output.acceptsReplyMarkup }?.index
-            }
+        private var replyUnavailable = false
+        private var chatUnreachable = false
+        private var privateBlocked = false
+        private var sentAnything = false
+        private var arrivedInChat = false
+        private var keyboardLanded = false
+        private var captionArrived = false
 
         // a one-time task's tag waits for its answer to stand alone; a recurring one shows from the start
-        fun tagShows(): Boolean = tag != null && (!tag.whenUnanchored || replyUnavailable)
+        private val tagShows: Boolean
+            get() = tag != null && (!tag.whenUnanchored || replyUnavailable)
+
+        suspend fun run(): DispatchOutcome {
+            sendOutputs()
+
+            // the comment goes alone when no item could carry it or the carrier never arrived: the words are the
+            // answer, the media only rode on them. last in the chat, it takes whatever of the tag has not landed.
+            if (comment != null && !captionArrived && !chatUnreachable)
+                deliverOne(BotOutput.Text(comment), caption = null, toPrivate = result.commentToPrivate, ping = true, keyboard = true)
+
+            sendMissingTag()
+
+            return DispatchOutcome(replyUnavailable, chatUnreachable, privateBlocked, arrivedInChat)
+        }
+
+        private suspend fun sendOutputs() {
+            for ((index, item) in result.outputs.withIndex()) {
+                // already posted mid-run (an announced plan) and recorded then; sending it again would repeat it.
+                if (item.delivered) continue
+
+                val caption = comment?.takeIf { index == plan.captionIndex }
+
+                val arrived =
+                    deliverOne(
+                        item.output, caption, item.toPrivate, item.replyTo,
+                        ping = index == plan.pingIndex,
+                        keyboard = index == plan.keyboardIndex,
+                    )
+
+                if (caption != null && arrived) captionArrived = true
+
+                // every remaining item would fail the same way.
+                if (chatUnreachable) return
+            }
+        }
+
+        private suspend fun sendMissingTag() {
+            val missing = tag?.takeIf { tagShows && (!keyboardLanded || it.ping?.carried == false) } ?: return
+
+            if (arrivedInChat && !chatUnreachable) chatUnreachable = sendTagCarrier(currentChatTarget, missing, keyboardLanded)
+        }
 
         // one output into the chat or the sender's DM, with a transcript row only for a send that happened;
         // false when nothing arrived, so the caption riding on it is not lost. [ping] and [keyboard] say whether
         // the tag's ping or button is meant to ride on it; the transcript keeps the words as written.
-        suspend fun deliverOne(
+        private suspend fun deliverOne(
             output: BotOutput,
             caption: String?,
             toPrivate: Boolean,
@@ -421,35 +446,31 @@ class TelegramDelivery(
 
             val privateTarget = senderPrivateChatId?.takeIf { toPrivate }?.let { DeliveryTarget(it) }
             val routedToPrivate = privateTarget != null
-            val target = privateTarget ?: if (replyUnavailable) currentChatTarget else originTarget
             // an item answering another message of the chat is anchored there, whatever became of the turn's own
             val chosenAnchor = replyTo?.takeUnless { routedToPrivate }
-            val deliveryTarget =
+
+            val target =
                 when {
+                    privateTarget != null -> privateTarget
                     chosenAnchor != null -> currentChatTarget.copy(replyToMessageId = chosenAnchor)
-                    routedToPrivate || replyUnavailable -> target.withoutReply()
-                    else -> target
+                    replyUnavailable -> currentChatTarget
+                    else -> originTarget
                 }
 
-            indicateAction(deliveryTarget.chat, botActionFor(output))
+            indicateAction(target.chat, botActionFor(output))
 
-            val tagging =
-                tag?.takeUnless { routedToPrivate }?.let {
-                    Tagging(it.ping?.takeIf { ping && !it.carried }, it.keyboard.takeIf { keyboard && !keyboardLanded })
-                }
-            val shown = tagging?.takeIf { tagShows() }
+            val tagging = if (routedToPrivate) null else taggingFor(ping, keyboard)
+            val shown = tagging?.takeIf { tagShows }
             // the origin turned out to be gone, so the item stands alone after all; a message it merely replied
             // to says nothing about the origin
             val shownUnanchored = if (chosenAnchor == null) tagging else shown
 
             // a poll is remembered only where its answers can be read back: the transcript covers groups, and
             // the same guard keeps a redirected reply out.
-            val pollRegistry = polls?.takeIf { !routedToPrivate && deliveryTarget.chatId != senderPrivateChatId }
+            val pollRegistry = polls?.takeIf { !routedToPrivate && target.chatId != senderPrivateChatId }
+
             val outcome =
-                deliverItem(
-                    output, deliveryTarget, caption, routedToPrivate, currentChatTarget, messages, pollRegistry,
-                    shown, shownUnanchored,
-                )
+                deliverItem(output, target, caption, routedToPrivate, currentChatTarget, messages, pollRegistry, shown, shownUnanchored)
 
             // a chosen message that is gone says nothing about the turn's own anchor
             if (outcome == ItemDeliveryOutcome.ReplyMissing && chosenAnchor == null) replyUnavailable = true
@@ -460,11 +481,25 @@ class TelegramDelivery(
             if (outcome in ARRIVED && !routedToPrivate && output !is BotOutput.Reaction) arrivedInChat = true
             if (outcome in ARRIVED && landed?.keyboard != null) keyboardLanded = true
 
+            return settle(outcome, output, caption, target, routedToPrivate)
+        }
+
+        private fun taggingFor(ping: Boolean, keyboard: Boolean): Tagging? =
+            tag?.let { Tagging(it.ping?.takeIf { ping && !it.carried }, it.keyboard.takeIf { keyboard && !keyboardLanded }) }
+
+        // what a send's outcome means for the rest of the answer, and whether the item arrived
+        private suspend fun settle(
+            outcome: ItemDeliveryOutcome,
+            output: BotOutput,
+            caption: String?,
+            target: DeliveryTarget,
+            routedToPrivate: Boolean,
+        ): Boolean =
             when (outcome) {
                 ItemDeliveryOutcome.Ok, ItemDeliveryOutcome.ReplyMissing -> {
                     recordBotMessage(
-                        chatId = deliveryTarget.chatId,
-                        threadId = deliveryTarget.chat.threadId,
+                        chatId = target.chatId,
+                        threadId = target.chat.threadId,
                         routedToPrivate = routedToPrivate,
                         senderPrivateChatId = senderPrivateChatId,
                         text = caption ?: output.groupLogText(),
@@ -472,7 +507,7 @@ class TelegramDelivery(
                         answering = originTarget.replyToMessageId,
                     )
 
-                    return true
+                    true
                 }
 
                 ItemDeliveryOutcome.PrivateBlocked -> {
@@ -480,56 +515,21 @@ class TelegramDelivery(
 
                     privateBlocked = true
 
-                    return false
+                    false
                 }
 
                 ItemDeliveryOutcome.ChatUnreachable -> {
                     chatUnreachable = true
 
-                    return false
+                    false
                 }
 
                 // telegram may have shown it without saying so: the caption is not sent again, and the
                 // transcript does not claim an unconfirmed message
-                ItemDeliveryOutcome.Unanswered -> return true
+                ItemDeliveryOutcome.Unanswered -> true
 
-                ItemDeliveryOutcome.Failed -> return false
+                ItemDeliveryOutcome.Failed -> false
             }
-        }
-
-        var captionArrived = false
-
-        for ((index, item) in result.outputs.withIndex()) {
-            // already posted mid-run (an announced plan) and recorded then; sending it again would repeat it.
-            if (item.delivered) continue
-
-            val caption = comment?.takeIf { index == captionIndex }
-            val itemArrived =
-                deliverOne(
-                    item.output, caption, item.toPrivate, item.replyTo,
-                    ping = index == pingIndex,
-                    keyboard = index == keyboardIndex,
-                )
-
-            if (caption != null && itemArrived) captionArrived = true
-
-            // every remaining item would fail the same way.
-            if (chatUnreachable) break
-        }
-
-        // the comment goes alone when no item could carry it or the carrier never arrived: the words are the
-        // answer, the media only rode on them. last in the chat, it takes whatever of the tag has not landed.
-        if (comment != null && !captionArrived && !chatUnreachable) {
-            deliverOne(BotOutput.Text(comment), caption = null, toPrivate = result.commentToPrivate, ping = true, keyboard = true)
-        }
-
-        val tagMissing = tagShows() && (!keyboardLanded || tag?.ping?.carried == false)
-
-        if (tagMissing && arrivedInChat && !chatUnreachable) {
-            chatUnreachable = sendTagCarrier(currentChatTarget, requireNotNull(tag), keyboardLanded)
-        }
-
-        return DispatchOutcome(replyUnavailable, chatUnreachable, privateBlocked, arrivedInChat)
     }
 
     // whatever of a tag found no place in the answer: an album, a sticker, a question with buttons of its own,
@@ -555,25 +555,6 @@ class TelegramDelivery(
 
             it.isChatUnreachable()
         }
-
-    // an already delivered item can neither carry the caption nor keep the last media output from taking it, and
-    // a caption goes only where the comment goes: words meant for the private chat must not ride on the chat's media.
-    private fun singleCaptionIndex(outputs: List<OutboxItem>, commentToPrivate: Boolean): Int {
-        val pending = outputs.withIndex().filter { !it.value.delivered }
-
-        if (
-            pending.any {
-                it.value.output is BotOutput.Text ||
-                        it.value.output is BotOutput.InlineChoice ||
-                        it.value.output is BotOutput.RichMessage
-            }
-        ) {
-            return -1
-        }
-        val captionables = pending.filter { it.value.output.acceptsCaption && it.value.toPrivate == commentToPrivate }
-
-        return if (captionables.size == 1) captionables.single().index else -1
-    }
 
     private suspend fun deliverItem(
         item: BotOutput,
@@ -779,11 +760,6 @@ class TelegramDelivery(
     private data class Tagging(val ping: HiddenPing?, val keyboard: InlineKeyboardMarkup?)
 
     private companion object {
-        const val MAX_CAPTION_CHARS = 1000
-
-        // stands for the comment sent on its own, which has no index among the outputs
-        const val COMMENT_INDEX = -2
-
         val ARRIVED = setOf(ItemDeliveryOutcome.Ok, ItemDeliveryOutcome.ReplyMissing, ItemDeliveryOutcome.Unanswered)
 
         const val MAX_BOT_TEXT_CHARS = GroupLogEntry.MAX_TEXT_CHARS

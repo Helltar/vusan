@@ -8,7 +8,7 @@ the sticker catalog. Part of the [architecture index](../architecture.md).
 `grouplog/` records what a group says, so a recap or a search can be asked for later, and keeps it for good:
 nothing expires, no chat is capped, and only the owner's `/forget` deletes a row ([commands](commands.md)).
 Ingestion is `TelegramBotRunner.recordGroupLog`, a detached write that runs before the mention filter and
-outside private chats; the bot's own group messages are recorded from `TelegramDelivery.dispatch` after a send
+outside private chats; the bot's own group messages are recorded from `TelegramDelivery.Dispatch` after a send
 succeeds, skipping anything redirected to a DM.
 
 Text is collapsed and capped on write (harder for a forwarded post), a link hidden behind words gets its
