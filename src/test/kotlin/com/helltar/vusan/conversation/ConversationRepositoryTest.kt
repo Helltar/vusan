@@ -180,6 +180,26 @@ class ConversationRepositoryTest {
         assertEquals(1, history.load(GROUP).stats.storedInteractions)
     }
 
+    // an expired conversation with no recap keeps its rows, so it comes up again on every pass
+    @Test
+    fun `the retention pass is not used up by conversations it cannot prune`() = runBlocking {
+        val history = ConversationRepository()
+
+        repeat(3) { history.appendInteraction(testScope(userId = it + 1L, chatId = it + 1L), exchange("kept", "whole")) }
+        history.appendInteraction(DM, exchange("first", "one"))
+        history.storeSummary(DM, 0L, history.load(DM).interactions.single().lastMessageId, "recap")
+
+        val pruned =
+            history.pruneExpired(
+                maxStoredInteractions = 100,
+                rawRetentionCutoff = Instant.now().plusSeconds(1),
+                maxConversations = 2,
+            )
+
+        assertEquals(1, pruned)
+        assertEquals(0, history.load(DM).stats.storedInteractions)
+    }
+
     @Test
     fun `the retention pass leaves conversations inside their retention alone`() = runBlocking {
         val history = ConversationRepository()

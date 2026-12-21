@@ -7,12 +7,14 @@ import com.helltar.vusan.infra.tables.ConversationsTable
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.UserRef
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -190,7 +192,8 @@ class ConversationRepository {
     /**
      * [pruneCompacted]'s retention for conversations nobody returned to. A turn prunes its own conversation
      * on the way out, so this covers people who stopped writing, whose rows would otherwise outlive
-     * retention. At most [maxConversations] per pass; the next pass takes the rest.
+     * retention. At most [maxConversations] per pass; the next pass takes the rest, so only conversations
+     * with expired rows under their recap count: one with nothing to prune would hold its slot forever.
      */
     suspend fun pruneExpired(
         maxStoredInteractions: Int,
@@ -200,11 +203,18 @@ class ConversationRepository {
         val expired =
             dbRead {
                 ConversationMessagesTable
+                    .join(ConversationsTable, JoinType.INNER) {
+                        (ConversationsTable.userId eq ConversationMessagesTable.userId) and
+                                (ConversationsTable.chatId eq ConversationMessagesTable.chatId)
+                    }
                     .select(
                         ConversationMessagesTable.userId,
                         ConversationMessagesTable.chatId,
                     )
-                    .where { ConversationMessagesTable.createdAt less rawRetentionCutoff }
+                    .where {
+                        (ConversationMessagesTable.createdAt less rawRetentionCutoff) and
+                                (ConversationMessagesTable.id lessEq ConversationsTable.summarizedThroughMessageId)
+                    }
                     .withDistinct()
                     .limit(maxConversations)
                     .map {
