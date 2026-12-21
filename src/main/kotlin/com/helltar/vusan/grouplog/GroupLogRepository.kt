@@ -7,7 +7,6 @@ import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
 import com.helltar.vusan.infra.tables.GroupLogTable
 import com.helltar.vusan.request.ChatRef
-import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.QueryBuilder
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -23,7 +22,6 @@ import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lessEq
-import org.jetbrains.exposed.v1.core.like
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.min
@@ -336,8 +334,6 @@ class GroupLogRepository(
     }
 }
 
-private const val ESCAPE_CHAR = '\\'
-
 // mirror the varchar widths in GroupLogTable.
 private const val USERNAME_COLUMN_CHARS = 64
 private const val NAME_COLUMN_CHARS = 200
@@ -351,12 +347,14 @@ private fun inChat(chat: ChatRef): Op<Boolean> =
     GroupLogTable.chatId eq chat.id
 
 private fun filterCondition(filter: LogFilter): Op<Boolean> {
-    var condition =
+    val window =
         inChat(filter.chat) and
                 (GroupLogTable.sentAt greaterEq filter.from) and
                 (GroupLogTable.sentAt lessEq filter.to)
 
-    filter.author?.let { condition = condition and authorCondition(it) }
+    var condition = window
+
+    filter.author?.let { condition = condition and authorCondition(it, window) }
     filter.match?.let { condition = condition and FullTextMatch(it) }
 
     return condition
@@ -377,13 +375,21 @@ private class FullTextMatch(private val query: String) : Op<Boolean>() {
 }
 
 // the model passes whatever the user called the person: a username matches exactly (with or without `@`), a
-// display name by substring, so "olena" finds "Olena Petrenko".
-private fun authorCondition(author: String): Op<Boolean> {
+// display name by substring, so "olena" finds "Olena Petrenko". names are compared here rather than in SQL,
+// since sqlite's `lower` and `like` fold ASCII alone and would miss a cyrillic name even as it is written; the
+// window's distinct names are few
+private fun authorCondition(author: String, window: Op<Boolean>): Op<Boolean> {
     val needle = author.trim().removePrefix("@").lowercase()
-    val contains = LikePattern("%", escapeChar = ESCAPE_CHAR) + LikePattern.ofLiteral(needle, ESCAPE_CHAR) + "%"
 
-    return (GroupLogTable.senderUsername.lowerCase() eq needle) or
-            (GroupLogTable.senderName.lowerCase() like contains)
+    val names =
+        GroupLogTable
+            .select(GroupLogTable.senderName)
+            .where { window and GroupLogTable.senderName.isNotNull() }
+            .withDistinct()
+            .mapNotNull { it[GroupLogTable.senderName] }
+            .filter { needle in it.lowercase() }
+
+    return (GroupLogTable.senderUsername.lowerCase() eq needle) or (GroupLogTable.senderName inList names)
 }
 
 private fun ResultRow.toEntry(): GroupLogEntry =

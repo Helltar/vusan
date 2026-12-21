@@ -83,6 +83,21 @@ class GroupLogRepositoryTest {
         assertTrue(repository.activeChats(now.minusSeconds(30), now).isEmpty())
     }
 
+    // cyrillic letters in no language: sqlite's own `lower` and `like` fold ASCII alone
+    @Test
+    fun `author filter folds the case of a cyrillic display name`() = runBlocking {
+        val repository = GroupLogRepository()
+
+        repository.record(entry(1, "hers", now, username = null, name = "Жбира Фыц"))
+        repository.record(entry(2, "his", now, username = null, name = "Щода"))
+
+        val from = now.minusSeconds(60)
+
+        assertEquals(listOf("hers"), repository.page(LogFilter(CHAT, from, now, author = "Жбира"), 10).map { it.text })
+        assertEquals(listOf("hers"), repository.page(LogFilter(CHAT, from, now, author = "фыц"), 10).map { it.text })
+        assertEquals(1L, repository.count(LogFilter(CHAT, from, now, author = "ЩОДА")))
+    }
+
     @Test
     fun `author activity counts each person's messages and keeps their latest`() = runBlocking {
         val repository = GroupLogRepository()
