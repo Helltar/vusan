@@ -1,6 +1,7 @@
 package com.helltar.vusan.scheduler
 
 import com.helltar.vusan.agent.AgentRunner
+import com.helltar.vusan.agent.GatedLlmClient
 import com.helltar.vusan.agent.withAgentRunner
 import com.helltar.vusan.delivery.ChatPosting
 import com.helltar.vusan.delivery.DeliveryOutcome
@@ -69,6 +70,29 @@ class TaskSchedulerFireTest {
             assertEquals(Destination(scope.chat), delivered.destination)
             assertEquals(scope.user, delivered.recipient)
             assertEquals("here is the digest", delivered.result.comment)
+        }
+    }
+
+    @Test
+    fun `one person's long fire does not hold up another's task`() {
+        val client = GatedLlmClient("the digest")
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+        val other = testScope(userId = 101, chatId = -201)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            tasks.create(newTask)
+            tasks.create(newTask.copy(scope = other, nextFireAt = now.plusMillis(-1)))
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id, other.chat.id))) {
+                withTimeout(5.seconds) {
+                    // both are at the model at once, though neither has been answered
+                    val gates = List(2) { client.awaitCall() }
+                    gates.forEach { it.complete(Unit) }
+                }
+
+                eventually { synchronized(delivery.turns) { delivery.turns.size } == 2 }
+            }
         }
     }
 

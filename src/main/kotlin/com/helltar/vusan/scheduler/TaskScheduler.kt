@@ -22,18 +22,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.tasks.ScheduledTask
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.tasks.attribution
 import com.helltar.vusan.tasks.destination
 import com.helltar.vusan.tasks.formatFire
 import com.helltar.vusan.tasks.toRequestContext
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.sync.withPermit
 
+/**
+ * Fires due tasks as agent turns. Conversations fire side by side, at most [MAX_PARALLEL_FIRES] at once, so one
+ * person's long task never makes another's late; one conversation's tasks go in order, as its turns do.
+ */
 class TaskScheduler(
     private val repo: TasksRepository,
     private val agentRunner: AgentRunner,
@@ -49,6 +58,11 @@ class TaskScheduler(
 ) {
 
     private val postingLock = Mutex()
+
+    private val fires = Semaphore(MAX_PARALLEL_FIRES)
+
+    // conversations with a worker on them; what falls due there meanwhile is found again by a later tick
+    private val firing: MutableSet<ConversationScope> = ConcurrentHashMap.newKeySet()
 
     private sealed interface FireOutcome {
 
@@ -66,7 +80,9 @@ class TaskScheduler(
                         "maxLateness=${MAX_LATENESS.inWholeMinutes}m"
             }
 
-            repeatEvery(POLL_INTERVAL, { log.error(it) { "task scheduler tick failed" } }) { tick(clock()) }
+            supervisorScope {
+                repeatEvery(POLL_INTERVAL, { log.error(it) { "task scheduler tick failed" } }) { tick(clock()) }
+            }
         }
 
     suspend fun chatPostingChanged(chat: ChatRef, canPost: Boolean): List<ScheduledTask> = postingLock.withLock {
@@ -98,16 +114,25 @@ class TaskScheduler(
         }
     }
 
-    private suspend fun tick(now: Instant) {
-        val due = repo.findDue(now)
-        if (due.isEmpty()) return
+    private suspend fun CoroutineScope.tick(now: Instant) {
+        repo.findDue(now)
+            .groupBy { it.scope }
+            .forEach { (conversation, due) ->
+                if (firing.add(conversation)) launch { fireInOrder(conversation, due) }
+            }
+    }
 
-        for (task in due) {
-            runCatching { processOne(task.id, task.scope.chat) }
-                .onFailure {
-                    it.rethrowIfCancellation()
-                    log.error(it) { "failed to process task id=${task.id}" }
-                }
+    private suspend fun fireInOrder(conversation: ConversationScope, due: List<ScheduledTask>) {
+        try {
+            for (task in due) {
+                runCatching { fires.withPermit { processOne(task.id, conversation.chat) } }
+                    .onFailure {
+                        it.rethrowIfCancellation()
+                        log.error(it) { "failed to process task id=${task.id}" }
+                    }
+            }
+        } finally {
+            firing.remove(conversation)
         }
     }
 
@@ -366,9 +391,12 @@ class TaskScheduler(
         val MAX_LATENESS = 60.minutes
 
         // a failed run delivered nothing, so a retry cannot duplicate output. few attempts and a short
-        // backoff (30s, 60s), since a tick runs its due tasks in sequence and a failing one holds up the
-        // rest.
+        // backoff (30s, 60s), since a failing one holds its place and its conversation's other tasks.
         const val MAX_ATTEMPTS = 3
+
+        // everyone's morning digests fall due in the same minute; the rest of `MAX_CONCURRENT_TURNS` stays with
+        // people waiting for an answer
+        const val MAX_PARALLEL_FIRES = 3
         val RETRY_BACKOFF = 30.seconds
     }
 }

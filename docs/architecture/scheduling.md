@@ -44,8 +44,11 @@ task is advanced afterward — or deleted, when the recurrence has no fire left 
 re-fire it on every poll tick. A task that has fired for the last time is removed rather than kept switched
 off: `/tasks` never listed one and nothing else reads one.
 
-A tick reads every due task at once and fires them one after another, which leaves the owner of a task waiting
-behind a long fire time to pause, retime or delete it: each task is read again (`TasksRepository.findDue(id,
+A tick reads every due task at once and hands them to a worker per conversation. Conversations fire side by side, at
+most `MAX_PARALLEL_FIRES` at a time, so one person's long task does not make another's late, and a burst of tasks due
+in the same minute leaves the rest of `MAX_CONCURRENT_TURNS` to people waiting for an answer. One conversation's
+tasks go in order, and a conversation whose worker is still busy is passed over until a later tick. A task can
+therefore wait behind a long fire, which leaves its owner time to pause, retime or delete it: each task is read again (`TasksRepository.findDue(id,
 now)`) at the moment it would fire, by the clock of that moment rather than the tick's — judged late by the
 tick's time, a task behind a long fire would be rescheduled to a slot already past and fire twice — and
 skipped if it is no longer due, and the advance afterward is conditional on the fire time the run started
