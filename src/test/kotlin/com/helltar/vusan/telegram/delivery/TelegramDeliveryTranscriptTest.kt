@@ -112,6 +112,21 @@ class TelegramDeliveryTranscriptTest {
         assertTrue(groupLog.recent(testChat(2), limit = 10, since = Instant.EPOCH).isEmpty())
     }
 
+    @Test
+    fun `only what the bot says on its own is marked unprompted`() = runBlocking {
+        val groupLog = GroupLogRepository()
+        val delivery = TelegramDelivery(acceptingClient, groupLog = groupLog)
+        val message = groupMessage()
+
+        delivery.send(message, AgentResult(outputs = emptyList(), comment = "the ferry leaves at nine"))
+        delivery.deliverUnprompted(message.destination, listOf(BotOutput.Text("morning")), 77)
+
+        assertEquals(
+            listOf("the ferry leaves at nine" to false, "morning" to true),
+            transcript(groupLog).map { it.text to it.unprompted },
+        )
+    }
+
     // a send refused after every fallback never reached the chat, so the transcript must not claim it, and
     // its caption goes out alone
     @Test

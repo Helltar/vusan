@@ -25,8 +25,8 @@ internal fun person(
         text = text,
     )
 
-internal fun bot(text: String, at: Instant, chat: ChatRef = CHAT) =
-    GroupLogEntry(chat = chat, messageId = null, kind = GroupLogEntry.BOT_KIND, sentAt = at, text = text)
+internal fun bot(text: String, at: Instant, chat: ChatRef = CHAT, unprompted: Boolean = false) =
+    GroupLogEntry(chat = chat, messageId = null, kind = GroupLogEntry.BOT_KIND, sentAt = at, text = text, unprompted = unprompted)
 
 /** A photo with no caption, as the log keeps one: no text, no descriptor, and the way back to its file. */
 internal fun photo(messageId: Int, media: String, at: Instant, senderId: Long = 7, chat: ChatRef = CHAT) =

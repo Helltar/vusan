@@ -146,7 +146,8 @@ member of the chat, not a notification.
   sticker from the chat's catalog.
 - **What it sees** — the chat's recent lines, and the newest photos among the new ones, up to three
   a look; the group's title, description and what it was asked to remember about the group, but
-  nobody's personal memory. A video, a voice message or a link is only its label.
+  nobody's personal memory. It also sees what it wrote there unasked over the last three days, so
+  as not to repeat itself. A video, a voice message or a link is only its label.
 - **How often** — at most two lines a day per chat, at least ninety minutes apart, three stickers
   at least forty-five minutes apart, and ten reactions; no looks from one to eight in the morning.
   In a conversation, a sticker is never sent within ten minutes of its last one in that chat.

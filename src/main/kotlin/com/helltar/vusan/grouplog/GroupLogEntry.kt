@@ -8,7 +8,8 @@ import java.time.Instant
  * never stored, only the way to fetch it again.
  *
  * [threadId] is the forum topic it was written in, and [media] the file it carried, as `telegram/` wrote it
- * down to fetch it again: opaque outside it. [originalText], [mediaReading] and [logId] are
+ * down to fetch it again: opaque outside it. [unprompted] marks a line the bot sent on its own rather than as an
+ * answer. [originalText], [mediaReading] and [logId] are
  * filled only on read: the text before the message's first edit, what a tool read out of the file, and the
  * row's own number, which pages a long read.
  */
@@ -26,6 +27,7 @@ data class GroupLogEntry(
     val replyToMessageId: Int? = null,
     val threadId: Int? = null,
     val media: String? = null,
+    val unprompted: Boolean = false,
     val originalText: String? = null,
     val mediaReading: String? = null,
     val logId: Long? = null,

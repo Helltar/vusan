@@ -45,6 +45,10 @@ object GroupLogTable : LongIdTable("group_log") {
     // what a tool read out of that file when someone asked — a transcript, a description — kept whole.
     val mediaReading = text("media_reading").nullable()
 
+    // a line the bot wrote with nobody asking, told apart from its answers so a later look can read back what it
+    // already said. rows from before the column read false.
+    val unprompted = bool("unprompted").default(false)
+
     init {
         index(false, chatId, sentAt)
 

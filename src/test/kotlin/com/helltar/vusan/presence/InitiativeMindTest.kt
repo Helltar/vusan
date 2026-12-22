@@ -127,6 +127,15 @@ class InitiativeMindTest {
     }
 
     @Test
+    fun `the bot's own older lines appear only when there are any`() {
+        val bare = initiativeState(input())
+        val full = initiativeState(input(ownLines = listOf("2026-10-03 12:00: how is the knee, bob?")))
+
+        assertFalse("<your_lines>" in bare)
+        assertTrue("<your_lines>\n2026-10-03 12:00: how is the knee, bob?\n</your_lines>" in full)
+    }
+
+    @Test
     fun `the diary and the quiet people appear only when there are any`() {
         val bare = initiativeState(input())
         val full = initiativeState(input(diary = "2026-10-03: the ferry won", quietLately = listOf("carol — last wrote 5 days ago")))
@@ -205,6 +214,7 @@ class InitiativeMindTest {
     private fun input(
         maySpeak: Boolean = true,
         diary: String? = null,
+        ownLines: List<String> = emptyList(),
         quietLately: List<String> = emptyList(),
         maySticker: Boolean = true,
         stickerCatalog: String? = null,
@@ -218,6 +228,7 @@ class InitiativeMindTest {
             saidToday = 1,
             maySpeak = maySpeak,
             diary = diary,
+            ownLines = ownLines,
             quietLately = quietLately,
             maySticker = maySticker,
             stickerCatalog = stickerCatalog,

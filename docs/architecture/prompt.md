@@ -65,5 +65,5 @@ rendered prompt, so no origin spells a tag of its own.
 The side calls write prompts of their own from the same blocks, and the same rules hold:
 `presence/DiaryWriter.kt` (a day's `<chat_transcript>` and the entries before it),
 `presence/InitiativeMind.kt` (the numbered lines, `<chat_info>`, `<group_memory>`, `<diary>`,
-`<left_alone>`), the recap in `conversation/ConversationCompactor.kt`, and the addressing classifiers
+`<your_lines>`, `<left_alone>`), the recap in `conversation/ConversationCompactor.kt`, and the addressing classifiers
 under `addressing/`.

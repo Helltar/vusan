@@ -225,6 +225,7 @@ class Initiative(
                 chatDescription = profile?.description,
                 groupMemory = groupMemory?.invoke(chat).orEmpty(),
                 diary = diary?.invoke(chat),
+                ownLines = if (maySpeak) ownLines(chat, now, entries) else emptyList(),
                 leftAlone = leftAloneLines(entries, leftAlone),
                 // serves only a line of its own, so a spent day pays for none
                 quietLately = if (maySpeak) quietLately(chat, now, leftAlone.keys) else emptyList(),
@@ -394,6 +395,18 @@ class Initiative(
         }
     }
 
+    // the look's own window forgets a line within hours, and without this the same question or joke comes back the
+    // next day. lines the window still shows are left out
+    private suspend fun ownLines(chat: ChatRef, now: Instant, shown: List<GroupLogEntry>): List<String> {
+        val shownIds = shown.mapTo(HashSet()) { it.logId }
+
+        return groupLog.unpromptedLines(chat, since = now - OWN_LINES_MAX_AGE, limit = MAX_OWN_LINES)
+            .filterNot { it.logId in shownIds }
+            .mapNotNull { entry ->
+                entry.glanceContent()?.let { "${OWN_LINE_TIME.format(ZonedDateTime.ofInstant(entry.sentAt, zone))}: $it" }
+            }
+    }
+
     // people who wrote a noticeable share here and have been gone longer than a weekend. asking after
     // somebody is addressing them, so a person who asked to be left alone is not missed out loud
     private suspend fun quietLately(chat: ChatRef, now: Instant, leftAlone: Set<Long>): List<String> =
@@ -450,6 +463,11 @@ class Initiative(
         // than ninety minutes
         const val CONTEXT_LINES = 60
         val CONTEXT_MAX_AGE = 6.hours
+
+        // a few times the day's lines, so the count never cuts the days short
+        val OWN_LINES_MAX_AGE = 3.days
+        const val MAX_OWN_LINES = 20
+        val OWN_LINE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
         // the chat model answers this, reasoning included, and nothing waits on it
         val MIND_TIMEOUT = 90.seconds

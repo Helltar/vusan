@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 15
+    const val VERSION = 16
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -211,6 +211,9 @@ internal object Schema {
             ),
             15 to listOf(
                 "ALTER TABLE scheduled_tasks ADD COLUMN ping_owner BOOLEAN DEFAULT 1 NOT NULL",
+            ),
+            16 to listOf(
+                "ALTER TABLE group_log ADD COLUMN unprompted BOOLEAN DEFAULT 0 NOT NULL",
             ),
         )
 

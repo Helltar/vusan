@@ -254,6 +254,7 @@ class TelegramDelivery(
             currentChatTarget = plainTarget,
             senderPrivateChatId = null,
             messages = Messages.of(Language.DEFAULT),
+            unprompted = true,
         ).run().asOutcome()
     }
 
@@ -370,6 +371,7 @@ class TelegramDelivery(
         // which knows whether the task goes on.
         private val announcePrivateBlocked: Boolean = true,
         private val tag: PostTag? = null,
+        private val unprompted: Boolean = false,
     ) {
 
         private val comment = result.comment?.takeIf { it.isNotBlank() }
@@ -505,6 +507,7 @@ class TelegramDelivery(
                         text = caption ?: output.groupLogText(),
                         descriptor = output.groupLogDescriptor(),
                         answering = originTarget.replyToMessageId,
+                        unprompted = unprompted,
                     )
 
                     true
@@ -638,6 +641,7 @@ class TelegramDelivery(
         text: String?,
         descriptor: String?,
         answering: Int?,
+        unprompted: Boolean = false,
     ) {
         val repository = groupLog ?: return
 
@@ -657,6 +661,7 @@ class TelegramDelivery(
                     // a document's descriptor is its file name, which the bot chose and nothing else caps
                     descriptor = descriptor?.collapseWhitespaceAndCap(GroupLogEntry.MAX_DESCRIPTOR_CHARS),
                     threadId = threadId,
+                    unprompted = unprompted,
                     // the anchor is how the recent-chat slice knows this exchange is already in that user's
                     // own history.
                     replyToMessageId = answering,

@@ -97,7 +97,9 @@ a whole pause.
 A look that passes sends `InitiativeMind` up to sixty lines of the last six hours, the chat's title and
 description (`ChatProfileLookup`, the cached profile a turn reads too), its group memory as `<group_memory>`
 without the ids a turn needs for `forgetMemory`, defused like a chat line, the diary block, the chat's sticker
-shortlist while a sticker is still open today, how much it has already said today, and — from
+shortlist while a sticker is still open today, its own unprompted lines of the last three days that the sixty
+no longer reach (`GroupLogRepository.unpromptedLines`, only while a line is open), so it does not ask or joke
+the same thing again, how much it has already said today, and — from
 `GroupLogRepository.authorActivity` — the people who used to write here and have not for three days. With them
 go up to three photos, the newest among the numbered lines, fetched through `LoggedFiles` and sent as pictures
 under their line numbers, unless the model answering reads none; a photo too large or one that cannot be

@@ -486,6 +486,32 @@ class InitiativeTest {
     }
 
     @Test
+    fun `a look is told what it wrote unasked over the last days and no longer sees`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        groupLog.record(bot("the harbor is closed", now.minusSeconds(4 * DAY_SECONDS), unprompted = true))
+        groupLog.record(bot("how is the knee, bob?", now.minusSeconds(DAY_SECONDS), unprompted = true))
+        groupLog.record(bot("the ferry leaves at nine", now.minusSeconds(DAY_SECONDS)))
+        groupLog.record(bot("still on the ferry?", now.minusSeconds(3600), unprompted = true))
+        lookWith(initiative(mind))
+
+        val input = mind.inputs.single()
+
+        assertEquals(listOf("2026-10-03 12:00: how is the knee, bob?"), input.ownLines)
+        assertTrue(input.lines.any { it.content == "still on the ferry?" }, input.lines.toString())
+    }
+
+    @Test
+    fun `a look that may not write is not shown its older lines`() = runBlocking {
+        val mind = FakeMind(InitiativeDecision.Silent())
+
+        groupLog.record(bot("how is the knee, bob?", now.minusSeconds(DAY_SECONDS), unprompted = true))
+        lookWith(initiative(mind, maxMessagesPerDay = 0))
+
+        assertEquals(emptyList(), mind.inputs.single().ownLines)
+    }
+
+    @Test
     fun `someone who used to write here and stopped is named`() = runBlocking {
         val mind = FakeMind(InitiativeDecision.Silent())
         val fiveDaysAgo = now.minusSeconds(5 * 24 * 3600)
@@ -706,6 +732,7 @@ class InitiativeTest {
 
         // a pause is at most one and a half intervals
         const val LONGEST_PAUSE_SECONDS = INTERVAL_MINUTES * 90L + 1
+        const val DAY_SECONDS = 24 * 3600L
 
         // a skipped look retries within ten minutes
         const val RETRY_SECONDS = 10 * 60L + 1

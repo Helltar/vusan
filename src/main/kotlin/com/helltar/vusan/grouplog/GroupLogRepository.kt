@@ -66,6 +66,7 @@ class GroupLogRepository(
                 it[sentAt] = entry.sentAt
                 it[threadId] = entry.threadId
                 it[media] = entry.media
+                it[unprompted] = entry.unprompted
             }
         }
     }
@@ -243,6 +244,22 @@ class GroupLogRepository(
             .reversed()
     }
 
+    /** The newest [limit] lines the bot wrote into [chat] on its own since [since], oldest first; stickers have no words. */
+    suspend fun unpromptedLines(chat: ChatRef, since: Instant, limit: Int): List<GroupLogEntry> = dbRead {
+        GroupLogTable
+            .selectAll()
+            .where {
+                inChat(chat) and
+                        (GroupLogTable.sentAt greaterEq since) and
+                        (GroupLogTable.unprompted eq true) and
+                        GroupLogTable.text.isNotNull()
+            }
+            .orderBy(GroupLogTable.sentAt to SortOrder.DESC, GroupLogTable.id to SortOrder.DESC)
+            .limit(limit)
+            .map { it.toEntry() }
+            .reversed()
+    }
+
     /** The chats people wrote in between [from] and [to]; the bot's own lines do not count. */
     suspend fun activeChats(from: Instant, to: Instant): List<ChatRef> = dbRead {
         GroupLogTable
@@ -407,6 +424,7 @@ private fun ResultRow.toEntry(): GroupLogEntry =
         replyToMessageId = this[GroupLogTable.replyToMessageId],
         threadId = this[GroupLogTable.threadId],
         media = this[GroupLogTable.media],
+        unprompted = this[GroupLogTable.unprompted],
         originalText = this[GroupLogTable.originalText],
         mediaReading = this[GroupLogTable.mediaReading],
         logId = this[GroupLogTable.id].value,

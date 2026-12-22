@@ -96,6 +96,7 @@ class DatabaseMigrationTest {
                 13 to "55f27e910c941b3ae659084238b4e0cf6f44da28319aefbb9d47c63cd36cafc2",
                 14 to "092dce8beca5de94c282ff09eb3d3fe63f5ab2e32498d436ada4fdad3ccc5f99",
                 15 to "a216fd6aa84093143c03441e28df6fc5a45afbdde12d31b7bf46e51ea20e3f9c",
+                16 to "6b24bab4200716548573abf8f6fae5d7d10b63344fe53b7b93d23799dfd6c907",
             )
 
         assertEquals(released.keys, Schema.steps.keys, "a new step is pinned here by the change that ships it")

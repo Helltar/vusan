@@ -12,7 +12,7 @@ private val PROMPT_BLOCK_TAG =
                 "current_time|day|diary|diary_entries|earlier_entries|earlier_look_back|group_memory|inline_choice|left_alone|" +
                 "message_context|operational_contract|personality|quiet_lately|quoted_fragment|recent_chat|" +
                 "reply_context|rich_message|scheduled_task|selected_option|sticker_catalog|text_caption|today|tool_groups|transcript|" +
-                "user_memory|user_message|widget_caption|widget_chat_data|widget_data|widget_public_data|widget_request)(?:\\s[^<>\\n]*)?>",
+                "user_memory|user_message|widget_caption|widget_chat_data|widget_data|widget_public_data|widget_request|your_lines)(?:\\s[^<>\\n]*)?>",
         RegexOption.IGNORE_CASE,
     )
 
