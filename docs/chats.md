@@ -139,7 +139,7 @@ Most [looks](configuration.md#initiative) end in nothing, which is the point: it
 member of the chat, not a notification.
 
 - **When it looks** — at a chat someone wrote in during the last fifteen minutes, after a random
-  pause of fifteen to forty-five minutes, with at least three new messages since its last look or
+  pause of twenty minutes to an hour, with at least three new messages since its last look or
   line. Not while it is answering someone there, and not within five minutes of its own last line.
 - **What it may do** — nothing, one reaction, one short message — a joke on what was just said, an
   opinion, a question about someone who has gone quiet, once a day something from its own day — or one
@@ -149,7 +149,7 @@ member of the chat, not a notification.
   nobody's personal memory. It also sees what it wrote there unasked over the last three days, so
   as not to repeat itself. A video, a voice message or a link is only its label.
 - **How often** — at most two lines a day per chat, at least ninety minutes apart, three stickers
-  at least forty-five minutes apart, and ten reactions; no looks from one to eight in the morning.
+  at least forty-five minutes apart, and eight reactions; no looks from one to eight in the morning.
   In a conversation, a sticker is never sent within ten minutes of its last one in that chat.
 - **Telling it to stop** — it reads the chat first and stays out when someone asked it to be quiet.
 - **Removal from a group** — initiative stops when Vusan loses posting access and becomes available

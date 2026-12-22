@@ -83,7 +83,7 @@ Once a minute it takes the chats people wrote in during the last quarter of an h
 gates:
 
 - **Quiet hours** — none from one to eight in the morning.
-- **A pause** — drawn at random between half and one and a half of thirty minutes since the last look. A chat
+- **A pause** — drawn at random between half and one and a half of forty minutes since the last look. A chat
   seen for the first time waits one out too, so a restart is not followed by the bot speaking everywhere.
 - **Something new** — at least three messages from people since that look.
 - **Nobody being answered** — no turn running or waiting in the chat (`AgentRunner.hasTurnUnderWayIn`) and no
@@ -126,7 +126,7 @@ answers and the candidates' lines, names one or none. None, an id nobody offered
 lacks sends nothing and spends nothing. The catalog stays in the look because the shown stickers are what make
 one chosen at all: without it, a look almost never asks for a sticker.
 
-What it writes is bounded per chat per day (two lines, three stickers, ten reactions); its own lines are
+What it writes is bounded per chat per day (two lines, three stickers, eight reactions); its own lines are
 at least ninety minutes apart and its stickers forty-five, so a lively hour cannot take the whole day's count;
 a decision over either bound is dropped. A sticker spends none of the lines: it answers a moment the way a
 reaction does, and its own count and gap keep it from becoming the bot's whole voice. The line goes out

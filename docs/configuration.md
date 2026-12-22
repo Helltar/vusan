@@ -440,7 +440,7 @@ and, now and then, reacts, says a line of its own or answers with one of the cha
 every group in `ALLOWED_IDS`.
 
 - **What is sent** — up to sixty lines from the chat's last six hours go to the chat model, with
-  nobody having asked, every fifteen to forty-five minutes while people write, and with them up to
+  nobody having asked, every twenty minutes to an hour while people write, and with them up to
   three of the newest photos among the lines new since the last look. Nothing is kept of a photo.
   The chat's title and description, its group memory and Vusan's own unprompted lines of the last
   three days go with them; nobody's personal memory does.
