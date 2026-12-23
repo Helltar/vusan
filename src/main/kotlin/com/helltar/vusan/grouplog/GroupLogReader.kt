@@ -68,7 +68,8 @@ class GroupLogReader(
         if (total == 0L) return emptyResult(filter)
 
         val forward = cursor?.newer ?: false
-        val matches = repository.page(filter, rowLimit, cursor, fromOldest = forward)
+        // each match brings its neighbors, so fewer of them fill the budget than of plain lines
+        val matches = repository.page(filter, rowLimit / (1 + CONTEXT_BEFORE + CONTEXT_AFTER), cursor, fromOldest = forward)
 
         val lines =
             matches
@@ -177,7 +178,7 @@ class GroupLogReader(
         val firstDay = LocalDate.ofInstant(filter.from, zone)
         val lastDay = LocalDate.ofInstant(filter.to, zone)
         val snapped = filter.copy(from = firstDay.startOfDay())
-        val closedDays = generateSequence(firstDay) { it.plusDays(1) }.takeWhile { it <= lastDay && it < today }.toList()
+        val lastClosedDay = minOf(lastDay, today.minusDays(1))
 
         // snapping widened the window, so a count over the caller's narrower one would contradict this
         // header.
@@ -189,10 +190,19 @@ class GroupLogReader(
         val todayEntries = todayFilter?.let { repository.page(it, MAX_ROWS) }.orEmpty()
         val todayRendered = renderGroupLog(todayEntries, zone, LOG_LINE_CHARS, todayBudget, detail = detailFor(filter.chat, todayEntries))
 
-        val written = closedDays.takeIf { it.isNotEmpty() }?.let { diaryBetween(filter.chat, diary, it.first(), it.last()) }.orEmpty()
+        val written = if (firstDay <= lastClosedDay) diaryBetween(filter.chat, diary, firstDay, lastClosedDay) else emptyMap()
         val entries = fitEntries(written, budgetChars - todayRendered.text.length)
-        // a day nobody wrote in has nothing to remember
-        val unwritten = closedDays.filter { it !in written && hasMessages(filter.chat, it) }
+        // a day nobody wrote in has nothing to remember. counted from the log's first day: a window may be asked
+        // for from any year, and each day here is a query
+        val firstLogged = repository.firstMessageAt(filter.chat)?.let { LocalDate.ofInstant(it, zone) }
+
+        val unwritten =
+            firstLogged
+                ?.let { first -> generateSequence(maxOf(firstDay, first)) { it.plusDays(1) }.takeWhile { it <= lastClosedDay } }
+                .orEmpty()
+                .filter { it !in written }
+                .toList()
+                .filter { hasMessages(filter.chat, it) }
 
         return buildString {
             append(header(snapped, total))

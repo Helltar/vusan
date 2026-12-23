@@ -26,7 +26,8 @@ is read back from its latest opening or renaming.
 Search runs on `group_log_fts`, an FTS5 index over the text, media label, forward source and pre-edit text,
 kept in step by triggers; `Schema.fullText` creates it on a fresh database, since Exposed cannot declare a
 virtual table. `fullTextQuery` re-quotes the model's words so punctuation never reads as query syntax, keeping
-`*` prefixes, `OR`, `AND`, `NOT` and balanced parentheses where they parse.
+`*` prefixes, `OR`, `AND`, `NOT` and balanced parentheses where they parse, and writes the `AND` that FTS5 does
+not assume between a term and a parenthesis.
 
 Every read goes through a `LogFilter` (chat, window, author, query) and `GroupLogRepository.page`, which walks
 `(sent_at, id)` from either end or from a `LogCursor`, so a long read continues exactly where the last page

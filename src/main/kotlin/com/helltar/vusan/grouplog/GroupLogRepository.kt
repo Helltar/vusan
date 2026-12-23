@@ -83,7 +83,7 @@ class GroupLogRepository(
         return dbTransaction {
             val stored =
                 GroupLogTable
-                    .select(GroupLogTable.text, GroupLogTable.originalText)
+                    .select(GroupLogTable.text, GroupLogTable.originalText, GroupLogTable.media)
                     .where { inChat(entry.chat) and (GroupLogTable.messageId eq editedMessageId) }
                     .firstOrNull() ?: return@dbTransaction false
 
@@ -97,8 +97,9 @@ class GroupLogRepository(
                 it[descriptor] = entry.descriptor.fitColumn(DESCRIPTOR_COLUMN_CHARS)
                 it[originalText] = original
 
-                // an edit may swap the file; one that only changes the words keeps the file and what was read
-                if (entry.media != null) {
+                // an edit may swap the file; one that only changes the words carries the same file again, and what
+                // was read from it stays
+                if (entry.media != null && entry.media != stored[GroupLogTable.media]) {
                     it[media] = entry.media
                     it[mediaReading] = null
                 }
@@ -258,6 +259,13 @@ class GroupLogRepository(
             .limit(limit)
             .map { it.toEntry() }
             .reversed()
+    }
+
+    /** When the oldest message kept of [chat] was sent. */
+    suspend fun firstMessageAt(chat: ChatRef): Instant? = dbRead {
+        val first = GroupLogTable.sentAt.min()
+
+        GroupLogTable.select(first).where { inChat(chat) }.firstOrNull()?.get(first)
     }
 
     /** The chats people wrote in between [from] and [to]; the bot's own lines do not count. */

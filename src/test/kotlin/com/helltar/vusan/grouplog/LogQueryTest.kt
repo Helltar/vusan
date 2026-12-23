@@ -21,6 +21,13 @@ class LogQueryTest {
         assertEquals("""( "cat" OR "kitten" ) NOT "dog"""", fullTextQuery("(cat OR kitten) NOT dog"))
     }
 
+    // FTS5 reads two terms side by side as AND, but a term beside a parenthesis as a syntax error
+    @Test
+    fun `a group beside a term is joined to it`() {
+        assertEquals(""""hotel" AND ( "kyiv" OR "lviv" )""", fullTextQuery("hotel (kyiv OR lviv)"))
+        assertEquals("""( "cat" ) AND ( "dog" ) AND "food"""", fullTextQuery("(cat) (dog) food"))
+    }
+
     @Test
     fun `an operator with nothing to join is dropped`() {
         assertEquals(""""cat"""", fullTextQuery("OR cat AND"))

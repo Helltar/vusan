@@ -20,8 +20,8 @@ data class LogFilter(
     }
 
     companion object {
-        // far enough to hold every row, and short of year 9999: the column stores local time as text, and a
-        // zone east of UTC would carry that into a five-digit year that sorts before every real one
+        // far enough to hold every row, and short of year 10000: the column stores text, and a five-digit year sorts
+        // before every real one
         private val END_OF_LOG: Instant = Instant.parse("9000-01-01T00:00:00Z")
 
         fun wholeChat(chat: ChatRef): LogFilter = LogFilter(chat, Instant.EPOCH, END_OF_LOG)
@@ -69,8 +69,24 @@ internal fun fullTextQuery(query: String): String? {
     val kept = dropDanglingOperators(tokens)
     if (kept.none { it is QueryToken.Term }) return null
 
-    return kept.joinToString(" ") { it.text }
+    return joinedGroups(kept).joinToString(" ") { it.text }
 }
+
+// FTS5 reads terms side by side as `AND`, but not a term beside a parenthesis: there the operator has to be
+// written, or the whole query is a syntax error
+private fun joinedGroups(tokens: List<QueryToken>): List<QueryToken> =
+    tokens.flatMapIndexed { index, token ->
+        val before = tokens.getOrNull(index - 1)
+
+        val besideGroup =
+            when (token) {
+                is QueryToken.Open -> before is QueryToken.Term || before is QueryToken.Close
+                is QueryToken.Term -> before is QueryToken.Close
+                else -> false
+            }
+
+        if (besideGroup) listOf(QueryToken.Operator("AND"), token) else listOf(token)
+    }
 
 private sealed interface QueryToken {
     val text: String

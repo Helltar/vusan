@@ -411,6 +411,10 @@ class GroupLogRepositoryTest {
 
         assertEquals("a red boat", repository.findMessage(CHAT, 1)!!.mediaReading)
 
+        // telegram sends the file along with an edit of its caption
+        repository.recordEdit(entry(1, "newer caption", now.minusSeconds(60)).copy(kind = "photo", media = "old"))
+        assertEquals("a red boat", repository.findMessage(CHAT, 1)!!.mediaReading)
+
         repository.recordEdit(entry(1, "new caption", now.minusSeconds(60)).copy(kind = "photo", media = "new"))
         val swapped = repository.findMessage(CHAT, 1)!!
 
