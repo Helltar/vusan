@@ -362,6 +362,18 @@ sealed interface TurnInput {
             }
         }
 
+        /** A sticker with no words: its emoji, its set and what kind it is. */
+        data class Sticker(val emoji: String?, val setName: String?, val kind: String) : Body {
+
+            override fun text(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
+                buildString {
+                    appendLine("User sent a Telegram sticker instead of text.")
+                    appendLine("Sticker emoji: ${emoji ?: "unknown"}.")
+                    appendLine("Sticker pack: ${setName ?: "unknown"}.")
+                    append("Sticker kind: $kind sticker.")
+                }
+        }
+
         /** A rich message, flattened to markdown. */
         data class RichMessage(val markdown: String) : Body {
 
@@ -381,12 +393,13 @@ sealed interface TurnInput {
 private fun withAttachedFile(attachedFiles: List<AttachedFile>, sandbox: Boolean, input: String): String =
     attachedFiles.firstOrNull()?.let { "${attachedFileContextBlock(it, sandbox)}\n\n$input" } ?: input
 
-// a failed run left no history, so the retry says in the prompt what went wrong; usually a run that spent its
-// whole budget researching and never delivered.
+// what an earlier attempt did with its tools stands in the history; that it delivered nothing is said here, and
+// is usually a run that spent its whole budget researching.
 private const val PRIVATE_DELIVERY_HINT =
     "Everything this task sends goes to its owner's private chat, not to this chat. " +
             "That is already arranged, so send as usual."
 
 private const val RETRY_HINT =
     "An earlier attempt at this task ended without delivering anything. " +
+            "Whatever its tools changed still stands, so look at the conversation before doing it again. " +
             "Get to the result faster this time: gather only what the task needs, then send it."

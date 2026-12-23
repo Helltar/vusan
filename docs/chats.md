@@ -76,8 +76,10 @@ visible so the chat sees why Vusan went quiet.
 ## While it is busy
 
 - **One person, one at a time** — one person's messages in a chat are answered in order, so a
-  follow-up sent mid-answer starts with that answer already known. Up to three wait like that; the
-  next is told to hold on.
+  follow-up sent mid-answer starts with that answer already known. A voice message holds its place
+  while it is transcribed. Up to three wait like that; the next is told to hold on.
+- **An answer that broke off** — a request that failed or was stopped stays in the conversation with
+  what was already done for it, so "try again" works. One refused for its content is not kept.
 - **Many people** — past the limit on requests at once, people wait their turn with the usual typing
   indicator. Only when the queue is several times the limit does Vusan say it is overloaded.
 - **Scheduled tasks** — always wait instead of being refused, since refusing one would skip the run.

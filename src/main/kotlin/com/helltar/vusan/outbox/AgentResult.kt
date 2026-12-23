@@ -11,4 +11,7 @@ data class AgentResult(
     // the run failed without an answer: `comment` is the canned failure reply, and `outputs` may hold what
     // the turn posted before breaking, which delivery records without resending.
     val failed: Boolean = false,
+    // it failed for a reason the same request would meet again: declined for its content, a dead sign-in, a spent
+    // allowance.
+    val failedForGood: Boolean = false,
 )

@@ -26,6 +26,7 @@ internal fun List<Message>.foldedToFit(ceilingTokens: Int, turnStart: Int): List
     if (tokens <= ceilingTokens) return null
 
     val folded = toMutableList()
+    var changed = false
     val latestResults = folded.indexOfLast { it is Message.ToolResults }
 
     for (index in turnStart until folded.size) {
@@ -38,11 +39,12 @@ internal fun List<Message>.foldedToFit(ceilingTokens: Int, turnStart: Int): List
 
         tokens -= estimateTokens(results) + calls?.let(::estimateTokens).orZero()
         folded[index] = results.folded()
+        changed = true
         calls?.let { folded[index - 1] = it.withFoldedArguments() }
         tokens += estimateTokens(folded[index]) + calls?.let { estimateTokens(folded[index - 1]) }.orZero()
     }
 
-    return folded
+    return folded.takeIf { changed }
 }
 
 internal fun Message.ToolResults.isFolded(): Boolean = results.all { it.output.endsWith(FOLDED_RESULT) }

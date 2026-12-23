@@ -81,8 +81,8 @@ class TurnCompactionTest {
     @Test
     fun `a batch already folded is not counted twice`() {
         val once = turn.foldedToFit(ceilingTokens = 300, turnStart) ?: error("nothing folded")
-        val twice = once.foldedToFit(ceilingTokens = 300, turnStart) ?: error("still over the ceiling")
 
-        assertEquals(once, twice)
+        // still over the ceiling, with nothing left to fold
+        assertNull(once.foldedToFit(ceilingTokens = 300, turnStart))
     }
 }

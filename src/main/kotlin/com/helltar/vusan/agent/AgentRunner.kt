@@ -9,8 +9,11 @@ import com.helltar.vusan.memory.MemoryRepository
 import com.helltar.vusan.memory.memoryOwner
 import com.helltar.vusan.llm.Message
 import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.common.isEffectivelyBlank
 import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.rethrowIfCancellation
+import com.helltar.vusan.common.xmlBlock
+import com.helltar.vusan.llm.LlmFailure
 import com.helltar.vusan.llm.isContextOverflow
 import com.helltar.vusan.llm.llmFailure
 import com.helltar.vusan.config.ConversationConfig
@@ -23,7 +26,10 @@ import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.ToolCatalogFactory
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import com.helltar.vusan.conversation.ConversationCompactor
@@ -56,7 +62,7 @@ class AgentRunner(
     maxConcurrentTurns: Int,
     // how long one person may keep a group to themselves; shared with `telegram/`, which reports the chat's
     // other lines
-    private val floor: ChatFloor = ChatFloor(),
+    private val floor: ChatFloor,
     // the files of the group log's messages, which a group turn's tools take as `message:<number>`
     private val groupLogFiles: GroupLogFiles? = null,
 ) {
@@ -72,10 +78,16 @@ class AgentRunner(
     private val conversationLocks = ConversationLocks<ConversationScope>(MAX_QUEUED_TURNS_PER_CONVERSATION)
     private val running = RunningTurns<ConversationScope>()
 
+    /**
+     * Runs [request] once its conversation is free. [listen] is the slow part of reading it, a voice message
+     * transcribed: it runs in the conversation's line, so a stop reaches it and what the person wrote after it
+     * waits behind it. It answers `null` when there turned out to be nothing to run, having said so itself.
+     */
     suspend fun handle(
         request: AgentRequest,
         onToolStarting: (activity: ToolActivity?) -> Unit = {},
         narrator: TurnNarrator? = null,
+        listen: suspend (AgentRequest) -> AgentRequest? = { it },
     ): AgentResult {
         val key = request.context.scope
         val messages = Messages.of(request.context.language)
@@ -116,8 +128,11 @@ class AgentRunner(
             try {
                 running.track(key) {
                     conversationLocks.withLockIfRoom(key) {
+                        // ahead of the place: listening asks no model, and would hold up everyone else's turns
+                        val heard = listen(request) ?: return@withLockIfRoom AgentResult(outputs = emptyList(), comment = null)
+
                         admission.admit {
-                            runAgent(request, onToolStarting, narrator, lastAnswerOfStretch)
+                            runAgent(heard, onToolStarting, narrator, lastAnswerOfStretch)
                                 .also { answered = it.answeredInChat }
                         } ?: refusal(messages.overloadedReply)
                     }
@@ -191,15 +206,21 @@ class AgentRunner(
         val answer =
             try {
                 runWithOverflowRetry(turn, record, onToolStarting)
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) { storeUnfinished(request, turn, record, STOPPED_OUTCOME) }
+                throw e
             } catch (e: Throwable) {
-                e.rethrowIfCancellation()
                 // logs the cause either way; the reply is used only when nothing was delivered.
-                val failureReply = replyForAgentFailure(context, e)
+                val failure = failureOf(context, e)
 
                 // an announced plan is a promise, not an answer, so a turn with nothing else owes the reason
                 // it stopped; otherwise the chat sees "building it now…" followed by silence.
                 if (!outbox.hasAnswered) {
-                    return AgentResult(outputs = outbox.pending, comment = failureReply, failed = true)
+                    // a request declined for its content, or too long for the window, would only spoil every
+                    // later prompt it stood in
+                    if (!failure.requestAtFault) storeUnfinished(request, turn, record, FAILED_OUTCOME)
+
+                    return AgentResult(outputs = outbox.pending, comment = failure.reply, failed = true, failedForGood = failure.lasting)
                 }
 
                 // an answer is already queued or in the chat: keep it instead of the canned failure, and
@@ -219,6 +240,11 @@ class AgentRunner(
 
         val outputs = outbox.pending
         val comment = extractFinalComment(answer, outputs)
+
+        // the prompt asks for no words after a reaction or a sticker; a model that writes them anyway is heard only here
+        if (comment == null && !answer.isEffectivelyBlank() && outputs.none { it.output.carriesWords }) {
+            log.info { "closing text dropped: chat=${context.chat.id} user=${context.sender.id} text=[${answer.collapseWhitespaceAndCap(LOG_REPLY_MAX_CHARS)}]" }
+        }
 
         if (outputs.isEmpty() && comment.isNullOrBlank()) {
             log.info {
@@ -385,11 +411,40 @@ class AgentRunner(
         return agentTurn.run(turn.currentTurn).also { record.sent = agentTurn.sent }
     }
 
+    // a turn that broke off or was stopped before it answered: the words that started it, so "try again" has
+    // something to point at, and what its tools did, so the next attempt does not do it a second time.
+    private suspend fun storeUnfinished(request: AgentRequest, turn: PreparedTurn, record: TurnRecord, outcome: String) {
+        // nobody asks a scheduled fire to try again, and an untagged message may not have been for the bot, so
+        // those leave a trace only of what they changed
+        val asked = request.input !is TurnInput.ScheduledFire && !turn.context.ambient
+        if (!asked && record.toolEvents.isEmpty()) return
+
+        runCatching {
+            store(
+                turn = turn,
+                record = record,
+                // what was queued never left, so it is not something the bot said
+                assistantText = assistantTextForHistory(turn.outbox.pending.filter { it.delivered }, comment = null),
+                userEntry =
+                    turn.historyEntry + "\n\n" +
+                            xmlBlock("turn_outcome", if (record.toolEvents.isEmpty()) outcome else "$outcome $TOOLS_RAN"),
+            )
+        }.onFailure {
+            it.rethrowIfCancellation()
+            log.warn(it) { "failed to record an unfinished turn of ${turn.context.scope}" }
+        }
+    }
+
     // the exchange into history, its request kept for the next turn where the provider needs that, and what is
     // past retention out
-    private suspend fun store(turn: PreparedTurn, record: TurnRecord, assistantText: String?) {
+    private suspend fun store(
+        turn: PreparedTurn,
+        record: TurnRecord,
+        assistantText: String?,
+        userEntry: String = turn.historyEntry,
+    ) {
         val context = turn.context
-        val turns = buildTurns(turn.historyEntry, record.toolEvents, assistantText)
+        val turns = buildTurns(userEntry, record.toolEvents, assistantText)
 
         if (turns.isNotEmpty()) {
             val stored = conversation.appendInteraction(context.scope, turns, readAtRevision = turn.historyRevision)
@@ -431,20 +486,20 @@ class AgentRunner(
     // picks the user-facing reply and logs. provider errors arrive as large JSON, so one capped WARN line; a
     // transient overload (429/503) gets "try again", anything else the generic fallback, with a full trace
     // for unexpected failures since they point at bugs.
-    private fun replyForAgentFailure(context: RequestContext, e: Throwable): String {
+    private fun failureOf(context: RequestContext, e: Throwable): TurnFailure {
         val messages = Messages.of(context.language)
 
         // a refusal is an answer, not an error, so there is no provider error to read
         generateSequence(e) { it.cause }.filterIsInstance<ModelRefusal>().firstOrNull()?.let { refusal ->
             log.warn { "model declined the request for chat=${context.chat.id} user=${context.sender.id}: reason=[${refusal.reason.orEmpty()}]" }
-            return messages.contentPolicyReply
+            return TurnFailure(messages.contentPolicyReply, requestAtFault = true, lasting = true)
         }
 
         val failure = e.llmFailure()
 
         if (failure == null) {
             log.error(e) { "agent.run failed for chat=${context.chat.id} user=${context.sender.id}" }
-            return messages.fallbackErrorReply
+            return TurnFailure(messages.fallbackErrorReply)
         }
 
         // a dead sign-in (an expired or revoked ChatGPT session included) is the operator's to fix, the rest
@@ -454,16 +509,39 @@ class AgentRunner(
                     e.message?.collapseWhitespaceAndCap(PROVIDER_ERROR_LOG_MAX_CHARS)
         }
 
-        return messages.failureReply(failure)
+        val requestAtFault = failure is LlmFailure.ContentRefused || failure is LlmFailure.ContextOverflow
+
+        val lasting =
+            requestAtFault ||
+                    failure is LlmFailure.AllowanceSpent ||
+                    failure is LlmFailure.SignInRequired ||
+                    failure is LlmFailure.ModelNotInPlan
+
+        return TurnFailure(messages.failureReply(failure), requestAtFault, lasting)
     }
+
+    // [requestAtFault] when the words themselves were turned down, [lasting] when another attempt would end the
+    // same way
+    private class TurnFailure(val reply: String, val requestAtFault: Boolean = false, val lasting: Boolean = false)
 
     private companion object {
         val log = KotlinLogging.logger {}
+
+        const val FAILED_OUTCOME =
+            "This turn broke off on an error before it was answered."
+
+        const val STOPPED_OUTCOME =
+            "This turn was stopped before it was answered."
+
+        const val TOOLS_RAN = "The tool calls after it did run, and what they did stands."
 
         // how many turns may wait behind a running one before the next is told to hold on.
         const val MAX_QUEUED_TURNS_PER_CONVERSATION = 3
     }
 }
+
+private val BotOutput.carriesWords: Boolean
+    get() = this is BotOutput.Text || this is BotOutput.RichMessage || this is BotOutput.InlineChoice || this is BotOutput.Voice || this is BotOutput.VideoNote
 
 // whether the turn put a line of its own in the chat: a reaction adds none, what went to the private chat
 // stands elsewhere, and a failed run's canned reply is no answer

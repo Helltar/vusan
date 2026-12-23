@@ -2,6 +2,7 @@ package com.helltar.vusan.agent
 
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
+import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.textReply
 import com.helltar.vusan.request.requestContext
@@ -11,8 +12,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -46,15 +49,87 @@ class AgentRunnerTest {
     }
 
     @Test
-    fun `a model that fails answers with the canned reply and stores nothing`() {
+    fun `a request that broke off stays in history with what became of it, so trying again has something to point at`() {
         val client = ScriptedLlmClient().apply { failWith = IllegalStateException("the provider broke") }
 
         withAgentRunner(client) { runner, conversation ->
             val result = runner.handle(agentRequest(dm))
 
             assertTrue(result.failed)
+            assertFalse(result.failedForGood)
             assertFalse(result.comment.isNullOrBlank())
+
+            val entry = conversation.load(dm.scope).interactions.single().turns.single()
+            assertContains(entry.content, "hello")
+            assertContains(entry.content, "<turn_outcome>")
+        }
+    }
+
+    // replayed, the refused words would have every later turn refused with them
+    @Test
+    fun `a request declined for its content is not stored`() {
+        val client = ScriptedLlmClient().apply { failWith = LlmException("test", 400, "content_policy_violation") }
+
+        withAgentRunner(client) { runner, conversation ->
+            val result = runner.handle(agentRequest(dm))
+
+            assertTrue(result.failed && result.failedForGood)
             assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a stopped turn stays in history as stopped`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, conversation ->
+            coroutineScope {
+                val turn = launch { runner.handle(agentRequest(dm, "build it")) }
+                client.awaitCall()
+                assertTrue(runner.stop(dm.scope))
+                turn.join()
+            }
+
+            val entry = conversation.load(dm.scope).interactions.single().turns.single()
+            assertContains(entry.content, "build it")
+            assertContains(entry.content, "stopped")
+        }
+    }
+
+    // a voice message takes seconds to hear, and what is written meanwhile comes after it
+    @Test
+    fun `a message still being listened to holds the line, and a stop reaches it`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, _ ->
+            coroutineScope {
+                val heard = CompletableDeferred<Unit>()
+
+                val voice =
+                    async(start = CoroutineStart.UNDISPATCHED) {
+                        runner.handle(agentRequest(dm, "")) {
+                            heard.await()
+                            it.copy(input = TurnInput.Said(TurnInput.Body.Text("first")))
+                        }
+                    }
+
+                val text = async(start = CoroutineStart.UNDISPATCHED) { runner.handle(agentRequest(dm, "second")) }
+
+                assertTrue(runner.hasTurnUnderWay(dm.scope))
+                heard.complete(Unit)
+
+                client.awaitCall().complete(Unit)
+                voice.await()
+                client.awaitCall().complete(Unit)
+                text.await()
+
+                assertContains(client.requests.first().messages.last().toString(), "first")
+
+                val unheard = launch(start = CoroutineStart.UNDISPATCHED) { runner.handle(agentRequest(dm, "")) { awaitCancellation() } }
+                assertTrue(runner.stop(dm.scope))
+                unheard.join()
+                assertEquals(2, client.requests.size)
+            }
         }
     }
 
@@ -102,7 +177,9 @@ class AgentRunnerTest {
                 assertTrue(running.isCancelled)
                 assertTrue(waiting.isCancelled)
                 assertFalse(runner.hasTurnUnderWay(dm.scope))
-                assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+
+                // the one that ran is remembered as stopped, and the one that never started is not
+                assertContains(conversation.load(dm.scope).interactions.single().turns.single().content, "first")
             }
         }
     }

@@ -193,3 +193,9 @@ A run that dies with outputs already queued is collected all the same: the queue
 stored instead of being replaced by the canned failure reply, and the turn does not count as failed — so a
 scheduled task keeps what it produced rather than paying for the whole run again on a retry. A failure with an
 empty outbox still answers with the canned reply (`AgentResult.failed`).
+
+A turn that failed or was stopped before it answered is stored too (`AgentRunner.storeUnfinished`): the request
+with a `<turn_outcome>` block saying how it ended, and the tool events that did run, so "try again" has something
+to point at and a retry sees what is already done. An ambient message and a scheduled fire are stored only when a
+tool ran. A request declined for its content or too long for the window is not stored, since replaying it would
+fail every later turn. `AgentResult.failedForGood` marks a failure the same request would meet again.

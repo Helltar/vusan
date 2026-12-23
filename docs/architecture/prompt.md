@@ -46,6 +46,9 @@ rendered prompt, so no origin spells a tag of its own.
 - **A widget press** — `<widget_request>`, with the widget's caption and data.
 - **A scheduled fire** — `<scheduled_task>`, with its recurrence and attempt.
 
+One block appears in history alone: `<turn_outcome>`, which `AgentRunner` adds to a request whose turn failed or
+was stopped before it answered.
+
 ## Quoted text
 
 - **`xmlBlock(tag, content)`** (`common/Strings.kt`) wraps structured text for a model and escapes a
