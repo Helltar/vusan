@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.telegram.InterfaceIcons
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.infra.Db
 import com.helltar.vusan.request.Language
@@ -60,7 +61,7 @@ class TaskTagHandlerTest {
             }
         } as TelegramClient
 
-    private fun handler() = TaskTagHandler(client, repo, TaskMenuHandler(client, repo, maxTasksPerUser = 5))
+    private fun handler() = TaskTagHandler(client, repo, TaskMenuHandler(client, repo, maxTasksPerUser = 5, icons = InterfaceIcons()))
 
     @BeforeTest
     fun setUp() {

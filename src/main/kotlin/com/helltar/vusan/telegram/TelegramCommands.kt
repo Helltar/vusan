@@ -53,8 +53,11 @@ internal class TelegramCommands(
 
     /** Whether [command] is one of these and for this bot: `/stop@other_bot` in a group is not. */
     fun recognizes(command: BotCommand, profile: BotProfile): Boolean =
-        command.command in names &&
-                (command.targetUsername == null || normalizeUsername(command.targetUsername) in profile.usernames.normalizedUsernames())
+        command.command in names && isForThisBot(command, profile)
+
+    /** Whether [command] names no bot or this one. */
+    fun isForThisBot(command: BotCommand, profile: BotProfile): Boolean =
+        command.targetUsername == null || normalizeUsername(command.targetUsername) in profile.usernames.normalizedUsernames()
 
     suspend fun handle(command: BotCommand, message: Message) {
         // an ephemeral command must be answered within 15 seconds, so its lateness tells a refused answer

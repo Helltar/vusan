@@ -2,11 +2,14 @@ package com.helltar.vusan.telegram.inbound
 
 import com.helltar.vusan.grouplog.GroupLogEntry
 import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.agent.TurnInput
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.request.ChatContext
 import com.helltar.vusan.request.ChatKind
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.SenderContext
+import com.helltar.vusan.request.UserRef
+import com.helltar.vusan.request.isPerson
 import org.telegram.telegrambots.meta.api.objects.*
 import org.telegram.telegrambots.meta.api.objects.chat.Chat
 import org.telegram.telegrambots.meta.api.objects.games.Animation
@@ -75,10 +78,6 @@ internal fun Message.replyAuthorIdOrNull(): Long? = realReplyOrNull?.from?.id
 
 internal fun Message.replyToMessageIdOrNull(): Int? = realReplyOrNull?.messageId
 
-// GroupAnonymousBot (anonymous admins) and Channel_Bot (linked-channel posts): one id for many senders.
-// recognizing them is ingress's job, so the core gets the identity fact, not magic ids.
-private val SHARED_SENDER_IDS = setOf(1_087_968_824L, 136_817_688L)
-
 internal fun Message.toChatContext(profile: ChatProfile): ChatContext =
     ChatContext(
         id = chatId,
@@ -102,7 +101,7 @@ internal fun User.toSenderContext(): SenderContext =
 
 /** Whether this sender is one human, not the account anonymous admins or channels post under. */
 internal val User.isPerson: Boolean
-    get() = id !in SHARED_SENDER_IDS
+    get() = UserRef(id).isPerson
 
 /**
  * The chat a press inside a widget came from, which arrives with no message: [threadId] is the topic the
@@ -231,13 +230,8 @@ internal fun Sticker.readableFormat(): String =
         else -> "static"
     }
 
-internal fun describeIncomingSticker(sticker: Sticker): String =
-    buildString {
-        appendLine("User sent a Telegram sticker instead of text.")
-        appendLine("Sticker emoji: ${sticker.emoji ?: "unknown"}.")
-        appendLine("Sticker pack: ${sticker.setName ?: "unknown"}.")
-        append("Sticker kind: ${sticker.readableFormat()} ${sticker.type ?: "regular"} sticker.")
-    }
+internal fun Sticker.toTurnBody(): TurnInput.Body.Sticker =
+    TurnInput.Body.Sticker(emoji, setName, kind = "${readableFormat()} ${type ?: "regular"}")
 
 // the same media fields exist on `Message` and `ExternalReplyInfo`, so one classification serves both.
 private class MediaAttachment(

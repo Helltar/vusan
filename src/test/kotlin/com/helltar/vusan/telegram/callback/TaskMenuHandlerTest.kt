@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.telegram.InterfaceIcons
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.request.Language
@@ -54,7 +55,7 @@ class TaskMenuHandlerTest {
         runBlocking { Db.connect(tempDir.resolve("vusan.db").toString()) }
         repo = TasksRepository()
         client = RecordingClient()
-        handler = TaskMenuHandler(client.proxy, repo, maxTasksPerUser = 5) { currentTime }
+        handler = TaskMenuHandler(client.proxy, repo, maxTasksPerUser = 5, icons = InterfaceIcons()) { currentTime }
     }
 
     @AfterTest
@@ -179,7 +180,7 @@ class TaskMenuHandlerTest {
 
     @Test
     fun `menu stays within telegram's message limit when the task limit is raised`() = runBlocking {
-        val roomyHandler = TaskMenuHandler(client.proxy, repo, maxTasksPerUser = 100) { currentTime }
+        val roomyHandler = TaskMenuHandler(client.proxy, repo, maxTasksPerUser = 100, icons = InterfaceIcons()) { currentTime }
         val taskCount = 40
 
         repeat(taskCount) { index ->

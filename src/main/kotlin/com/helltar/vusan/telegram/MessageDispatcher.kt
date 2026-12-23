@@ -14,7 +14,6 @@ import com.helltar.vusan.telegram.inbound.MessageText
 import com.helltar.vusan.telegram.inbound.VoiceTranscriber
 import com.helltar.vusan.telegram.inbound.VoiceTranscriptionResult
 import com.helltar.vusan.telegram.inbound.captionedPartOrNull
-import com.helltar.vusan.telegram.inbound.describeIncomingSticker
 import com.helltar.vusan.telegram.inbound.isEphemeral
 import com.helltar.vusan.telegram.inbound.language
 import com.helltar.vusan.telegram.inbound.leadingBotCommandOrNull
@@ -26,6 +25,7 @@ import com.helltar.vusan.telegram.inbound.shouldHandle
 import com.helltar.vusan.telegram.inbound.toAttachedFileOrNull
 import com.helltar.vusan.telegram.inbound.toAudioInput
 import com.helltar.vusan.telegram.inbound.toRichMarkdown
+import com.helltar.vusan.telegram.inbound.toTurnBody
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.telegram.telegrambots.meta.api.objects.message.Message
 import org.telegram.telegrambots.meta.generics.TelegramClient
@@ -87,6 +87,9 @@ internal class MessageDispatcher(
         when {
             command == null -> handleTextUpdate(message, content, profile)
             commands.recognizes(command, profile) -> if (gate.accepts(message)) commands.handle(command, message)
+            // no command of this deployment, so it is a message like any other; one for another bot is not, and
+            // the agent answers in the open, which nobody asked of an ephemeral one
+            !message.isEphemeral && commands.isForThisBot(command, profile) -> handleTextUpdate(message, content, profile)
         }
     }
 
@@ -160,30 +163,30 @@ internal class MessageDispatcher(
             return
         }
 
+        turns.dispatchToAgent(message, TurnInput.Body.Transcript(caption, transcript = ""), botProfile, inputKind = inputKind) {
+            transcriptOrNull(transcriber, message, audioInput, inputKind)?.let { TurnInput.Body.Transcript(caption, it) }
+        }
+    }
+
+    // what the message says, or `null` once the person was told why it cannot be heard
+    private suspend fun transcriptOrNull(transcriber: VoiceTranscriber, message: Message, audioInput: AudioInput, inputKind: String): String? {
         val messages = Messages.of(message.language)
 
-        val transcript =
+        val problem =
             when (val result = transcriber.transcribe(client, audioInput)) {
-                is VoiceTranscriptionResult.Success -> result.text
-
-                is VoiceTranscriptionResult.TooLong -> {
-                    delivery.sendReply(message, messages.voiceTooLongReply(result.durationSeconds, result.maxSeconds))
-                    return
-                }
+                is VoiceTranscriptionResult.Success -> return result.text
+                is VoiceTranscriptionResult.TooLong -> messages.voiceTooLongReply(result.durationSeconds, result.maxSeconds)
+                is VoiceTranscriptionResult.Failed -> messages.voiceTranscriptionFailedReply
 
                 is VoiceTranscriptionResult.Empty -> {
                     log.info { "$inputKind transcription empty (chat=${message.chatId}): ${result.reason}" }
-                    delivery.sendReply(message, messages.voiceEmptyReply)
-                    return
-                }
-
-                is VoiceTranscriptionResult.Failed -> {
-                    delivery.sendReply(message, messages.voiceTranscriptionFailedReply)
-                    return
+                    messages.voiceEmptyReply
                 }
             }
 
-        turns.dispatchToAgent(message, TurnInput.Body.Transcript(caption, transcript), botProfile, inputKind = inputKind)
+        delivery.sendReply(message, problem)
+
+        return null
     }
 
     // a rich message has no `text`; the agent gets its flattened markdown.
@@ -203,8 +206,7 @@ internal class MessageDispatcher(
 
     private suspend fun handleStickerUpdate(message: Message, botProfile: BotProfile) {
         if (!gate.acceptsForTurn(message)) return
-        val description = describeIncomingSticker(message.sticker)
-        turns.dispatchToAgent(message, TurnInput.Body.Text(description), botProfile, inputKind = "sticker", loadRepliedAttachment = false)
+        turns.dispatchToAgent(message, message.sticker.toTurnBody(), botProfile, inputKind = "sticker", loadRepliedAttachment = false)
     }
 
     private suspend fun handleMediaUpdate(

@@ -177,7 +177,7 @@ class MessageMetadataTest {
 
     @Test
     fun `an incoming sticker is described with what is missing spelled out`() {
-        val described = describeIncomingSticker(stickerOf(""""emoji": "😂""""))
+        val described = stickerOf(""""emoji": "😂"""").toTurnBody().text(emptyList(), sandbox = false)
 
         assertTrue(described.contains("Sticker emoji: 😂."), described)
         assertTrue(described.contains("Sticker pack: unknown."), described)

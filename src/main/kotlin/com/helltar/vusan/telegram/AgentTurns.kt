@@ -27,7 +27,10 @@ import com.helltar.vusan.telegram.inbound.language
 import com.helltar.vusan.telegram.inbound.quotedFragmentOrNull
 import com.helltar.vusan.telegram.inbound.repliedAttachedFileOrNull
 import com.helltar.vusan.telegram.inbound.replyAuthorIdOrNull
-import com.helltar.vusan.telegram.inbound.replySummaryOrNull
+import com.helltar.vusan.telegram.inbound.repliedAudioOrNull
+import com.helltar.vusan.telegram.inbound.toReplySummary
+import com.helltar.vusan.telegram.inbound.AudioInput
+import com.helltar.vusan.telegram.inbound.VoiceTranscriptionResult
 import com.helltar.vusan.telegram.inbound.replyToMessageIdOrNull
 import com.helltar.vusan.telegram.inbound.toChatContext
 import com.helltar.vusan.telegram.inbound.toSenderContext
@@ -59,9 +62,14 @@ internal class AgentTurns(
     // shared with the scheduler: every turn's files are in one heap
     private val fileMemory: FileMemory,
     private val fallbackInUse: () -> FallbackInUse? = { null },
-    private val icons: InterfaceIcons = InterfaceIcons(),
+    private val icons: InterfaceIcons,
 ) {
 
+    /**
+     * Runs the turn [message] asks for. [listen] reads a [body] that takes time to read, a voice message
+     * transcribed, and answers `null` once it told the person why there is nothing to run; the turn is in the
+     * conversation's line by then.
+     */
     suspend fun dispatchToAgent(
         message: Message,
         body: TurnInput.Body,
@@ -70,12 +78,24 @@ internal class AgentTurns(
         loadRepliedAttachment: Boolean = true,
         attachedFiles: List<AttachedFile> = emptyList(),
         ambient: Boolean = false,
+        listen: (suspend () -> TurnInput.Body?)? = null,
     ) {
         // every reply describes what it answers, the bot's own messages included: history is per person and
         // chat, so in a group the message is missing from the replier's history whenever it was written for
         // someone else.
-        val replySummary = message.replySummaryOrNull(client, voiceTranscriber, botProfile.userId)
+        val replySummary = message.toReplySummary(botProfile.userId)
         val quotedFragment = message.quotedFragmentOrNull()
+        val repliedAudio = message.repliedAudioOrNull()?.takeIf { replySummary != null && voiceTranscriber != null }
+
+        val listenToAll: (suspend () -> TurnInput?)? =
+            if (listen == null && repliedAudio == null)
+                null
+            else
+                suspend {
+                    (if (listen == null) body else listen())?.let { heard ->
+                        TurnInput.Said(heard, replySummary?.copy(transcript = repliedAudio?.let { transcribeReplied(it) }), quotedFragment)
+                    }
+                }
 
         // the file travels too, since no history carries bytes: otherwise "edit this" on a picture the bot
         // drew has nothing to work on.
@@ -94,8 +114,12 @@ internal class AgentTurns(
                     ?.takeIf { message.replyAuthorIdOrNull() != botProfile.userId },
             inputKind = inputKind,
             ambient = ambient,
+            listen = listenToAll,
         )
     }
+
+    private suspend fun transcribeReplied(audio: AudioInput): String? =
+        (voiceTranscriber?.transcribe(client, audio) as? VoiceTranscriptionResult.Success)?.text
 
     private suspend fun handleAgentMessage(
         message: Message,
@@ -104,6 +128,7 @@ internal class AgentTurns(
         replyToMessageId: Int?,
         inputKind: String,
         ambient: Boolean,
+        listen: (suspend () -> TurnInput?)?,
     ) {
         val sender =
             message.from ?: run {
@@ -131,6 +156,7 @@ internal class AgentTurns(
             request = request,
             inputKind = inputKind,
             waitForTurn = false,
+            listen = listen,
             // a message joining the person's queue, or in a slow-mode chat where activities open no bubble,
             // has nothing else to show it was heard
             acknowledge =
@@ -218,6 +244,8 @@ internal class AgentTurns(
         deliver: suspend (AgentResult) -> Unit,
         reply: suspend (text: String) -> Unit,
         acknowledge: Boolean = false,
+        // what is still to be read of the request, a voice message; only a message has any
+        listen: (suspend () -> TurnInput?)? = null,
     ) {
         val context = request.context
 
@@ -249,15 +277,20 @@ internal class AgentTurns(
                         if (waitForTurn)
                             agent.handleQueued(request, setActivity, status)
                         else
-                            agent.handle(request, setActivity, status)
+                            agent.handle(request, setActivity, status) { waiting ->
+                                if (listen == null) waiting else listen()?.let { waiting.copy(input = it) }?.also { it.logHeard() }
+                            }
                     }
 
                 // a question with buttons ends the turn unanswered, so its subject must outlive it; any other
                 // turn clears the slot.
+                val question = result.outputs.firstOrNull { it.output is BotOutput.InlineChoice }
+
                 inlineChoices.parkAttachment(
-                    chatId = context.chatRef.id,
+                    // where the button will be pressed: a private chat's id is its person's own
+                    chatId = if (question?.toPrivate == true) context.user.id else context.chatRef.id,
                     userId = context.user.id,
-                    file = context.attachedFile?.takeIf { result.outputs.any { it.output is BotOutput.InlineChoice } },
+                    file = context.attachedFile?.takeIf { question != null },
                 )
 
                 deliver(result)
@@ -297,6 +330,13 @@ internal class AgentTurns(
                         "failed to send fallback error reply for chat=${context.chat.id} user=${context.sender.id}"
                     }
                 }
+        }
+    }
+
+    private fun AgentRequest.logHeard() {
+        log.info {
+            "heard: chat=${context.chat.id} user=${context.sender.id} msg=${context.messageId} " +
+                    "text=[${input.historyEntry(context.attachedFiles, sandbox = false).collapseWhitespaceAndCap(LOG_PROMPT_MAX_CHARS).orEmpty()}]"
         }
     }
 

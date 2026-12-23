@@ -34,31 +34,9 @@ internal fun Message.quotedFragmentOrNull(): String? =
         ?.collapseWhitespaceAndCap(MAX_QUOTED_FRAGMENT_CHARS)
         ?.takeIf { it.isNotBlank() }
 
-internal suspend fun Message.replySummaryOrNull(
-    client: TelegramClient,
-    voiceTranscriber: VoiceTranscriber?,
-    botUserId: Long,
-): RepliedMessageSummary? {
-    val base = toReplySummary(botUserId) ?: return null
-    val transcript = transcribeRepliedAudioOrNull(client, voiceTranscriber)
-
-    return transcript?.let { base.copy(transcript = it) } ?: base
-}
-
-private suspend fun Message.transcribeRepliedAudioOrNull(
-    client: TelegramClient,
-    voiceTranscriber: VoiceTranscriber?,
-): String? {
-    if (voiceTranscriber == null) return null
-
-    val replied = realReplyOrNull ?: return null
-    val audioInput = replied.voice?.toAudioInput() ?: replied.audio?.toAudioInput() ?: return null
-
-    return when (val result = voiceTranscriber.transcribe(client, audioInput)) {
-        is VoiceTranscriptionResult.Success -> result.text
-        else -> null
-    }
-}
+/** The voice message or track this one replies to, which takes a transcription to read. */
+internal fun Message.repliedAudioOrNull(): AudioInput? =
+    realReplyOrNull?.let { it.voice?.toAudioInput() ?: it.audio?.toAudioInput() }
 
 internal fun Message.repliedAttachedFileOrNull(client: TelegramClient): AttachedFile? =
     realReplyOrNull?.toAttachedFileOrNull(client)
@@ -176,7 +154,7 @@ private fun videoAttachedFile(
 private fun String?.orVideoName(fileUniqueId: String): String =
     this?.sanitizeFilename()?.takeIf { it.isNotBlank() } ?: "video-$fileUniqueId.mp4"
 
-private fun Message.toReplySummary(botUserId: Long): RepliedMessageSummary? =
+internal fun Message.toReplySummary(botUserId: Long): RepliedMessageSummary? =
     realReplyOrNull?.summarizeInternalReply(botUserId)
         ?: externalReplyInfo?.summarize()
         ?: replyToStory?.let { RepliedMessageSummary(type = "story", textOrCaption = null) }

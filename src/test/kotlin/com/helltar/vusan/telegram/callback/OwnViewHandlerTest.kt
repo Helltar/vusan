@@ -1,5 +1,6 @@
 package com.helltar.vusan.telegram.callback
 
+import com.helltar.vusan.telegram.InterfaceIcons
 import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.request.Language
@@ -69,7 +70,7 @@ class OwnViewHandlerTest {
             }
         } as TelegramClient
 
-    private fun handler() = OwnViewHandler(client, TaskMenuHandler(client, repo, maxTasksPerUser = 5))
+    private fun handler() = OwnViewHandler(client, TaskMenuHandler(client, repo, maxTasksPerUser = 5, icons = InterfaceIcons()))
 
     @BeforeTest
     fun setUp() {

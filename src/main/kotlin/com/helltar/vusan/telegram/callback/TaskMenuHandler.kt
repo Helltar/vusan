@@ -33,7 +33,7 @@ internal class TaskMenuHandler(
     private val client: TelegramClient,
     private val tasks: TasksRepository,
     private val maxTasksPerUser: Int,
-    private val icons: InterfaceIcons = InterfaceIcons(),
+    private val icons: InterfaceIcons,
     private val now: () -> Instant = Instant::now,
 ) {
 

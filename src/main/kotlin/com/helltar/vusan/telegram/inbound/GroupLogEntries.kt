@@ -64,7 +64,8 @@ private fun Message.logEntry(
         kind = kind,
         // telegram's send time, so diary days do not drift while the bot catches up on a backlog.
         sentAt = date?.let { Instant.ofEpochSecond(it.toLong()) } ?: Instant.now(),
-        senderId = senderIdOrNull(),
+        // one id stands for every anonymous admin and channel, so it says nothing about who wrote
+        senderId = from?.takeIf { it.isPerson }?.id,
         senderUsername = senderUsernameOrNull(),
         senderName = senderDisplayNameOrNull(),
         text = text,

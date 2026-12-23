@@ -13,22 +13,24 @@ is the bot's to answer.
 ### Albums and runs of lines
 
 Album (media group) parts arrive as separate updates sharing a `media_group_id`; the runner buffers them until
-that album has been quiet for `ALBUM_QUIET_PERIOD` (or hits the ten-item cap) and handles the batch as one
+that album has been quiet for a second (`MessageBatches.Kind`, or hits the ten-item cap) and handles the batch as one
 gallery message: the caption may sit on any album part, every inspectable item becomes an `AttachedFile` on
 the turn, the sandbox and image editing take them all, and the agent is told that vision sees only the first.
 
 Plain text messages one person sends in a row — a message the client split at its length cap, a thought typed
-as several messages — are buffered the same way (`LINES_QUIET_PERIOD`, per sender, chat and topic) and, when
+as several messages — are buffered the same way (per sender, chat and topic) and, when
 any of them calls the bot, answered as one turn under the last of them (`handleTextBatch`); a run nobody
 addressed is handled line by line as before, so ambient addressing judges what it always did. A command, a
 reply, a forward or a media message from that person flushes their waiting lines first, so nothing is answered
-out of order.
+out of order. The updates of a batch leave the spool only when it is launched, so a restart in that second
+replays them.
 
 ### Commands and buttons
 
 `/start`, `/tasks`, `/clear`, `/stop`, `/forget` and `/sandbox` take direct paths in `TelegramCommands` that
 never enter the agent loop, once the runner has accepted the message like any other; so do task-menu callback
-queries. Every pressed button reaches `CallbackRouter`, which rechecks the allowlist and picks the flow: an
+queries. A command that is none of these and names no other bot goes to the agent as text, unless it was
+ephemeral. Every pressed button reaches `CallbackRouter`, which rechecks the allowlist and picks the flow: an
 agent-created inline-choice callback is validated and consumed by `InlineChoiceHandler`, and its selected
 option then enters the agent loop as the user's next turn; the button under a group task's post goes to
 `TaskTagHandler`. Callback data no handler recognizes (a button from
@@ -137,7 +139,9 @@ runs as an ordinary turn with `RequestContext.ambient` set.
 
 ## 3. Normalize
 
-Text is sanitized (`MessageSanitizer`); voice/audio is transcribed (`VoiceTranscriber` → `stt/`); stickers
+Text is sanitized (`MessageSanitizer`); voice/audio, the message's own or the one it replies to, is transcribed
+(`VoiceTranscriber` → `stt/`) once the turn holds its place in the conversation's line, as the `listen` step of
+`AgentRunner.handle`, so `/stop` reaches it and later messages wait behind it; stickers
 become a metadata prompt; a rich message — which never carries `text` — is flattened back into rich markdown
 (`telegram/inbound/RichMessageText.kt`), both as its own input and when one is quoted in a reply, capped on
 the way in by `MessageDispatcher.MAX_RICH_MESSAGE_CHARS` — well under the 32768 characters Telegram allows a

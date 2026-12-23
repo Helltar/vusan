@@ -25,11 +25,11 @@ internal fun recordingTelegramClient(
         arrayOf(TelegramClient::class.java),
     ) { _, method, args ->
         when (method.name) {
-            "executeAsync" -> {
+            in FAKE_CLIENT_CALLS -> {
                 val call = args.single() as PartialBotApiMethod<*>
 
                 synchronized(calls) { calls += RecordedCall(call.method, mapper.valueToTree(call)) }
-                CompletableFuture.completedFuture(answer(call.method))
+                CompletableFuture.completedFuture(answer(call.method)).answering(method)
             }
 
             "toString" -> "RecordingTelegramClient"
