@@ -25,19 +25,24 @@ data class OutboxItem(
 /**
  * The queue a turn writes its answer into.
  *
- * [capabilities] is what the destination accepts. A refused output is dropped here, before its download,
+ * [capabilities] is what the destination accepts: the chat's own limits, and none once the turn moved to the
+ * person's private chat, where a group's do not reach. A refused output is dropped here, before its download,
  * generation or synthesis is paid for, and [enqueue] says so: a tool reporting "sent" for something nobody
  * will see is worse than one saying it could not.
  *
  * Read-only calls of a batch run in parallel and may still read the queue, so every method synchronizes on
  * one monitor.
  */
-class BotOutbox(val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICTED) {
+class BotOutbox(private val chatCapabilities: ChatCapabilities = ChatCapabilities.UNRESTRICTED) {
 
     private val items = mutableListOf<OutboxItem>()
 
+    @get:Synchronized
     var redirectToPrivate: Boolean = false
         private set
+
+    val capabilities: ChatCapabilities
+        get() = if (redirectToPrivate) ChatCapabilities.UNRESTRICTED else chatCapabilities
 
     /** Why the turn answers with nothing, once [staySilent] said so; `null` until then. */
     @get:Synchronized
@@ -61,13 +66,13 @@ class BotOutbox(val capabilities: ChatCapabilities = ChatCapabilities.UNRESTRICT
     /** Queues [item], or answers `false` when this chat does not accept that kind of output. */
     @Synchronized
     fun enqueue(item: BotOutput): Boolean {
-        if (!capabilities.allows(item)) {
+        // reactions target a message in the current chat and are never redirected to DMs.
+        val toPrivate = redirectToPrivate && item !is BotOutput.Reaction
+
+        if (!toPrivate && !chatCapabilities.allows(item)) {
             log.info { "dropped a queued ${item.kindName()} output: this chat does not accept them" }
             return false
         }
-
-        // reactions target a message in the current chat and are never redirected to DMs.
-        val toPrivate = redirectToPrivate && item !is BotOutput.Reaction
 
         if (item is BotOutput.Audio && mergeIntoTrailingAlbum(item, toPrivate)) return true
 

@@ -16,6 +16,21 @@ import kotlinx.coroutines.runBlocking
 
 class InlineChoiceToolsTest {
 
+    // the button is pressed in the private chat, so it has to be valid by that chat's history
+    @Test
+    fun `a question sent to the private chat belongs to the conversation there`() = runBlocking {
+        val outbox = BotOutbox().also { it.useDirectMessages() }
+        var revisionScope: ConversationScope? = null
+
+        InlineChoiceTools(requestContext(chatId = -100L, userId = 42L, messageId = 9, isPrivate = false), outbox) { scope ->
+            revisionScope = scope
+            3L
+        }.askWithButtons("Which one?", listOf("PDF", "DOCX"))
+
+        assertEquals(testScope(userId = 42L, chatId = 42L), revisionScope)
+        assertNull(assertIs<BotOutput.InlineChoice>(outbox.pending.single().output).originMessageId)
+    }
+
     @Test
     fun `askWithButtons stores a normalized owner-bound choice`() = runBlocking {
         val outbox = BotOutbox()

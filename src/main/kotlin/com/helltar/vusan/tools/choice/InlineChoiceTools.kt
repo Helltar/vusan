@@ -5,6 +5,7 @@ import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.tools.suspendToolGuard
@@ -23,13 +24,19 @@ class InlineChoiceTools(
         options: List<String>,
     ): String = suspendToolGuard {
         val ownerId = context.sender.id
+
+        // asked in the person's private chat, the question is pressed there too: it lives by that conversation, and
+        // the group's message it came from is not one to answer there
+        val movedToPrivate = outbox.redirectToPrivate && !context.chat.isPrivate
+        val scope = if (movedToPrivate) ConversationScope(context.user, ChatRef(context.user.id)) else context.scope
+
         val choice =
             BotOutput.InlineChoice(
                 question = question.trim(),
                 options = options.map { it.trim() },
                 ownerId = ownerId,
-                historyRevision = currentHistoryRevision(context.scope),
-                originMessageId = context.messageId,
+                historyRevision = currentHistoryRevision(scope),
+                originMessageId = context.messageId.takeUnless { movedToPrivate },
             )
 
         if (outbox.enqueueInlineChoice(choice)) {

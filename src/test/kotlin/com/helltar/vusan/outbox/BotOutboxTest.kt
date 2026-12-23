@@ -21,6 +21,16 @@ class BotOutboxTest {
     }
 
     @Test
+    fun `a group's limits do not reach the person's private chat`() {
+        val outbox = BotOutbox(ChatCapabilities(photos = false, reactions = false)).also { it.useDirectMessages() }
+
+        assertTrue(outbox.capabilities.photos)
+        assertTrue(outbox.enqueue(BotOutput.Photo(bytes = ByteArray(1), filename = "cat.jpg")))
+        // a reaction stays in the group, whatever the rest does
+        assertFalse(outbox.enqueue(BotOutput.Reaction(1, "👍")))
+    }
+
+    @Test
     fun `a chat that refuses pictures still takes words`() {
         val outbox = BotOutbox(ChatCapabilities(photos = false))
 
