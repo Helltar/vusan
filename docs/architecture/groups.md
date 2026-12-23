@@ -131,7 +131,8 @@ What it writes is bounded per chat per day (two lines, three stickers, eight rea
 at least ninety minutes apart and its stickers forty-five, so a lively hour cannot take the whole day's count;
 a decision over either bound is dropped. A sticker spends none of the lines: it answers a moment the way a
 reaction does, and its own count and gap keep it from becoming the bot's whole voice. The line goes out
-through `OutputDelivery.deliverUnprompted`, so it lands in the group transcript like any other bot line and a
+through `OutputDelivery.deliverUnprompted` (in a forum, to the topic of the line it answers, or else the one people
+wrote in last), so it lands in the group transcript like any other bot line and a
 reply to it starts an ordinary turn with that line as `<reply_context>`. A loss of posting rights or an
 unreachable send suspends initiative for that chat. A membership update confirming posting rights makes the
 chat eligible again.

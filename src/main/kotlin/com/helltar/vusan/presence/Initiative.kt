@@ -19,6 +19,7 @@ import com.helltar.vusan.outbox.ALLOWED_REACTION_EMOJI
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.outbox.normalizeReactionEmoji
 import com.helltar.vusan.request.ChatProfileLookup
+import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -91,7 +92,7 @@ class Initiative(
     private val zone: ZoneId = groupLog.zone,
     private val clock: () -> Instant = Instant::now,
     private val random: Random = Random.Default,
-    private val chatPosting: ChatPosting = ChatPosting(),
+    private val chatPosting: ChatPosting,
 ) {
 
     private class ChatState(var lastLookAt: Instant, var nextLookAt: Instant) {
@@ -144,7 +145,8 @@ class Initiative(
                 if (posting?.canPost == false || (chat in unreachable && unreachable[chat] === posting)) return@forEach
 
                 unreachable.remove(chat)
-                runCatching { glanceAt(chat, now, posting) }
+                // by the clock of this chat's turn: a look at the one before may have taken a minute
+                runCatching { glanceAt(chat, clock(), posting) }
                     .onFailure {
                         it.rethrowIfCancellation()
                         log.warn(it) { "initiative look failed: chat=[$chat]" }
@@ -176,15 +178,19 @@ class Initiative(
 
         // the day's count bounds how much it writes, the gap how often; otherwise a lively hour could take
         // the whole day's lines
+        val profile = chatProfile?.of(chat)
+        val accepts = profile?.capabilities ?: ChatCapabilities.UNRESTRICTED
+
         val maySpeak =
             state.said < config.maxMessagesPerDay &&
                     state.lastSaidAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_LINES) } != false
-        val mayReact = state.reacted < MAX_REACTIONS_PER_DAY
+        val mayReact = accepts.reactions && state.reacted < MAX_REACTIONS_PER_DAY
 
         // a sticker answers a moment the way a reaction does, so it does not spend the day's lines; its own count
         // and gap keep it from becoming the bot's whole voice
         val maySticker =
-            state.stickers < MAX_STICKERS_PER_DAY &&
+            accepts.stickersAndAnimations &&
+                    state.stickers < MAX_STICKERS_PER_DAY &&
                     state.lastStickerAt?.let { !now.isBefore(it + MIN_GAP_BETWEEN_STICKERS) } != false &&
                     stickers?.hasStickers(chat) == true
 
@@ -213,8 +219,6 @@ class Initiative(
         val glance = Glance(entries, seenUntil, zone, leftAlone.keys)
         state.lastLookAt = now
 
-        val profile = chatProfile?.of(chat)
-
         val input =
             InitiativeInput(
                 now = ZonedDateTime.ofInstant(now, zone),
@@ -237,6 +241,10 @@ class Initiative(
         val started = TimeSource.Monotonic.markNow()
         val decision = decide(chat, input)
         if (chatPosting[chat] !== posting) return
+
+        // the look took a while, and somebody may have called the bot meanwhile: its own line would land beside the
+        // answer
+        if (isAnswering(chat)) return log.info { "initiative look dropped: chat=[$chat] reason=[already talking]" }
 
         val outcome = act(chat, state, glance, decision, Allowed(maySpeak, mayReact, maySticker))
 
@@ -301,7 +309,7 @@ class Initiative(
 
                     else -> {
                         state.reacted++
-                        send(chat, BotOutput.Reaction(target, emoji), anchor = null)
+                        send(Destination(chat), BotOutput.Reaction(target, emoji), anchor = null)
                         "action=[react] msg=[$target] emoji=[$emoji]"
                     }
                 }
@@ -318,7 +326,7 @@ class Initiative(
                     state.said++
                     state.lastSaidAt = clock()
                     // the mind writes plain text; delivery reads telegram html
-                    send(chat, BotOutput.Text(text.escapeHtml()), anchor)
+                    send(Destination(chat, glance.topicOf(decision.replyTo)), BotOutput.Text(text.escapeHtml()), anchor)
 
                     "action=[${if (anchor == null) "say" else "reply"}]" +
                             anchor?.let { " msg=[$it]" }.orEmpty() +
@@ -352,7 +360,7 @@ class Initiative(
 
         state.stickers++
         state.lastStickerAt = clock()
-        send(chat, BotOutput.Sticker(fileId, catalogId = picked), anchor)
+        send(Destination(chat, glance.topicOf(decision.replyTo)), BotOutput.Sticker(fileId, catalogId = picked), anchor)
 
         return "action=[sticker] id=[$picked]" + decision.want?.let { " want=[$it]" }.orEmpty() + found +
                 anchor?.let { " msg=[$it]" }.orEmpty()
@@ -385,11 +393,12 @@ class Initiative(
                 null
             }
 
-    private suspend fun send(chat: ChatRef, output: BotOutput, anchor: Int?) {
+    private suspend fun send(target: Destination, output: BotOutput, anchor: Int?) {
+        val chat = target.chat
         val posting = chatPosting[chat]
         if (posting?.canPost == false) return
 
-        if (delivery.deliverUnprompted(Destination(chat), listOf(output), anchor).isUnreachable) {
+        if (delivery.deliverUnprompted(target, listOf(output), anchor).isUnreachable) {
             unreachable[chat] = posting
             log.warn { "initiative stopped for a chat that no longer accepts the bot: chat=[$chat]" }
         }
@@ -415,7 +424,7 @@ class Initiative(
             .filterNot { it.senderId in leftAlone }
             .sortedByDescending(AuthorActivity::messages)
             .take(MAX_QUIET_PEOPLE)
-            .map { "${it.name} — last wrote ${JavaDuration.between(it.lastSeenAt, now).toDays()} days ago" }
+            .map { "${it.name.neutralizePromptBlocks()} — last wrote ${JavaDuration.between(it.lastSeenAt, now).toDays()} days ago" }
 
     // the left-alone people in the window, under the names the glance uses; someone with no line in it is
     // omitted
@@ -501,6 +510,7 @@ class Initiative(
 private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: ZoneId, leftAlone: Set<Long>) {
 
     private val targets = HashMap<Int, Int>()
+    private val topics = HashMap<Int, Int?>()
     private val photoLines = ArrayList<Pair<Int, GroupLogEntry>>()
 
     val lines: List<ChatGlanceLine> =
@@ -512,6 +522,8 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
                 entry.messageId
                     ?.takeIf { fresh && entry.isFromPerson && entry.senderId !in leftAlone }
                     ?.let { id -> (targets.size + 1).also { targets[it] = id } }
+
+            if (number != null) topics[number] = entry.threadId
 
             if (number != null && entry.kind == PHOTO_KIND && entry.media != null) photoLines += number to entry
 
@@ -529,6 +541,12 @@ private class Glance(entries: List<GroupLogEntry>, seenUntil: Instant, zone: Zon
         get() = photoLines
 
     fun messageIdOf(number: Int): Int? = targets[number]
+
+    /**
+     * The forum topic of line [number], or for a line that answers none the topic people wrote in last: what the
+     * look has to say came from there, and unaddressed it would land in General.
+     */
+    fun topicOf(number: Int?): Int? = topics[number?.takeIf { it in topics } ?: targets.size]
 
     /** The numbered line as the look showed it, author and all. */
     fun lineOf(number: Int): String? = lines.firstOrNull { it.number == number }?.let { "${it.author}: ${it.content}" }

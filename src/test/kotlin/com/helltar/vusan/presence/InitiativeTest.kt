@@ -13,6 +13,7 @@ import com.helltar.vusan.infra.Db
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AttachedFile
 import com.helltar.vusan.request.AttachedFileKind
+import com.helltar.vusan.request.ChatCapabilities
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
@@ -168,6 +169,43 @@ class InitiativeTest {
         assertEquals("Harbor club", input.chatTitle)
         assertEquals("boats and bridges", input.chatDescription)
         assertEquals(listOf("bob keeps a sailboat"), input.groupMemory)
+    }
+
+    @Test
+    fun `a group that forbids reactions gets none, and none is spent`() = runBlocking {
+        val delivery = FakeDelivery()
+        val noReactions = ChatProfile(capabilities = ChatCapabilities(reactions = false))
+
+        lookWith(initiative(FakeMind(InitiativeDecision.React(target = 3, emoji = "❤")), delivery, chatProfile = { noReactions }))
+
+        assertTrue(delivery.sent.isEmpty())
+    }
+
+    // without the topic telegram puts it in General, where nobody was talking
+    @Test
+    fun `in a forum a line goes to the topic it is about`() = runBlocking {
+        val delivery = FakeDelivery()
+        val topics = listOf(11, 22, 22)
+
+        suspend fun talkInTopics() =
+            topics.forEachIndexed { index, topic -> groupLog.record(person(nextMessageId++, "plan $index", now).copy(threadId = topic)) }
+
+        lookWith(initiative(FakeMind(InitiativeDecision.Say("the ferry is the better plan")), delivery), messages = 0, before = ::talkInTopics)
+        lookWith(initiative(FakeMind(InitiativeDecision.Say("agreed", replyTo = 1)), delivery), messages = 0, before = ::talkInTopics)
+
+        assertEquals(listOf<Int?>(22, 11), delivery.threads)
+    }
+
+    // somebody called the bot while the look was being thought over
+    @Test
+    fun `a look is dropped when an answer started meanwhile`() = runBlocking {
+        val delivery = FakeDelivery()
+        val mind = FakeMind(InitiativeDecision.Say("the ferry is the better plan"))
+
+        lookWith(initiative(mind, delivery, isAnswering = { mind.inputs.isNotEmpty() }))
+
+        assertEquals(1, mind.inputs.size)
+        assertTrue(delivery.sent.isEmpty())
     }
 
     @Test
@@ -651,6 +689,7 @@ class InitiativeTest {
     ) : OutputDelivery {
 
         val sent = mutableListOf<Sent>()
+        val threads = mutableListOf<Int?>()
 
         override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome = error("not an unprompted send")
 
@@ -666,6 +705,7 @@ class InitiativeTest {
             anchorMessageId: Int?,
         ): DeliveryOutcome {
             sent += Sent(destination.chat, outputs.single(), anchorMessageId)
+            threads += destination.threadId
             onSend()
 
             return outcome
