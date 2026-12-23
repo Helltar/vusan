@@ -27,8 +27,11 @@ them unasked, and a task they asked for fires as usual.
 Tasks overdue beyond `TaskScheduler.MAX_LATENESS` (e.g. after downtime) get a "missed" notice and are
 advanced, or removed when nothing is left to fire, rather than fired. A failed run (`AgentResult.failed`, or a
 thrown error) delivers nothing, so it is repeated up to `MAX_ATTEMPTS` times with a short backoff, the retry
-prompt telling the agent that the earlier attempt delivered nothing; a failed *delivery* is never repeated,
-since part of the answer may already be in the chat. Once the attempts are spent the chat gets a "failed"
+prompt telling the agent that the earlier attempt delivered nothing and that what its tools changed stands; a
+failure the next attempt would meet again (`AgentResult.failedForGood`: a refusal, a dead sign-in, a spent
+allowance) is not repeated. A failed *delivery* is never repeated either, since part of the answer may already be
+in the chat; for the same reason a recurring task moves to its next slot once it has an answer, before sending it,
+so a restart in the middle of the delivery does not run it again. Once the attempts are spent the chat gets a "failed"
 notice.
 
 A group task may deliver to its owner's private chat instead (`ScheduledTask.deliverPrivately`, set by
@@ -63,6 +66,12 @@ private delivery. Suspended tasks stay visible in `/tasks` and count toward the 
 rights return, `resumeAfterChatAccess` restores those tasks automatically, keeping future times and advancing
 recurring schedules past elapsed slots. An expired one-time task stays paused until its owner gives it a new
 time and resumes it.
+
+A group task whose owner is no longer in the group (`request/ChatMembership`, asked of Telegram at every fire) is
+paused and its owner told in private, or dropped when it is a follow-up of the bot's own: the allowlist admits a listed group's every member, and somebody removed
+from it would go on reading it through their tasks. A question Telegram does not answer is no leave, and the
+deployment's owner is exempt. Tasks belong to one person, so a shared account (an anonymous admin, a channel)
+cannot make one, and an older one of theirs fires as nobody in particular.
 
 A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is skipped the same way, ahead of
 the lateness check, so losing access produces no "missed" notices either. Recurrence math lives in

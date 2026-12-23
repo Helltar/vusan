@@ -347,7 +347,7 @@ private suspend fun runBot() = coroutineScope {
         val fileMemory = FileMemory()
         val scheduler =
             TaskScheduler(
-                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, leaveAlone, chatPosting, fileMemory,
+                tasks, agentRunner, delivery, chatProfiles, config.accessPolicy, membership = chatProfiles, leaveAlone, chatPosting, fileMemory,
             )
 
         val initiative =

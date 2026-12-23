@@ -10,6 +10,7 @@ import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
 import com.helltar.vusan.request.Language
+import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.textReply
 import com.helltar.vusan.outbox.BotOutput
@@ -110,7 +111,7 @@ class TaskSchedulerFireTest {
                 eventually { tasks.isPausedForChatAccess(id) }
             }
 
-            assertEquals(now, tasks.findForUser(scope.user, id)?.nextFireAt, "a paused task keeps its slot")
+            assertEquals(now.plusSeconds(6 * 3600), tasks.findForUser(scope.user, id)?.nextFireAt, "it moved on before the delivery")
         }
     }
 
@@ -133,11 +134,65 @@ class TaskSchedulerFireTest {
         }
     }
 
+    // the allowlist admits a listed group's every member, and somebody removed from it is one no more
+    @Test
+    fun `a task whose owner left the group is paused without running, and they are told in private`() {
+        val client = ScriptedLlmClient()
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask)
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), hasLeft = true) {
+                eventually { delivery.privateNotices.isNotEmpty() }
+            }
+
+            assertTrue(tasks.findForUser(scope.user, id)!!.paused)
+            assertTrue(client.requests.isEmpty())
+            assertEquals(scope.user, delivery.privateNotices.single())
+        }
+    }
+
+    // a restart halfway through a delivery would otherwise run the task again from the start
+    @Test
+    fun `a recurring task has moved on by the time its answer goes out`() {
+        withAgentRunner(ScriptedLlmClient(textReply("here is the digest"))) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask)
+            var slotAtDelivery: Instant? = null
+            val delivery = RecordingDelivery(DeliveryOutcome.Handled) { slotAtDelivery = tasks.findForUser(scope.user, id)?.nextFireAt }
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id))) { eventually { slotAtDelivery != null } }
+
+            assertEquals(now.plusSeconds(6 * 3600), slotAtDelivery)
+        }
+    }
+
+    @Test
+    fun `a failure another attempt would meet again is not tried again`() {
+        val client = ScriptedLlmClient().apply { failWith = LlmException("test", 401, "invalid_api_key") }
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask)
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id))) {
+                eventually { tasks.findForUser(scope.user, id)?.nextFireAt != now }
+            }
+
+            assertEquals(1, client.requests.size)
+            assertTrue(delivery.turns.isEmpty())
+        }
+    }
+
     private suspend fun runScheduler(
         runner: AgentRunner,
         tasks: TasksRepository,
         delivery: OutputDelivery,
         accessPolicy: AccessPolicy,
+        hasLeft: Boolean = false,
         until: suspend () -> Unit,
     ) = coroutineScope {
         val scheduler =
@@ -147,6 +202,7 @@ class TaskSchedulerFireTest {
                 delivery = delivery,
                 chatProfiles = { ChatProfile.NONE },
                 accessPolicy = accessPolicy,
+                membership = { _, _ -> hasLeft },
                 chatPosting = ChatPosting(),
                 fileMemory = FileMemory(),
                 clock = { now },
@@ -166,11 +222,13 @@ class TaskSchedulerFireTest {
             while (!condition()) delay(10.milliseconds)
         }
 
-    private class RecordingDelivery(private val outcome: DeliveryOutcome) : OutputDelivery {
+    private class RecordingDelivery(private val outcome: DeliveryOutcome, private val onDeliver: suspend () -> Unit = {}) : OutputDelivery {
 
         val turns = mutableListOf<TurnDelivery>()
+        val privateNotices = mutableListOf<UserRef>()
 
         override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome {
+            onDeliver()
             synchronized(turns) { turns += delivery }
 
             return outcome
@@ -180,6 +238,10 @@ class TaskSchedulerFireTest {
 
         override suspend fun notify(destination: Destination, text: String) = outcome
 
-        override suspend fun notifyPrivately(person: UserRef, text: String) = outcome
+        override suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome {
+            privateNotices += person
+
+            return outcome
+        }
     }
 }

@@ -10,6 +10,7 @@ import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ConversationScope
 import com.helltar.vusan.request.RequestContext
 import com.helltar.vusan.request.SenderContext
+import com.helltar.vusan.request.isPerson
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -92,6 +93,7 @@ internal fun ScheduledTask.toRequestContext(profile: ChatProfile = ChatProfile.N
                 displayName = creatorDisplayName,
                 username = creatorUsername,
                 languageCode = language.code,
+                isPerson = scope.user.isPerson,
             ),
         language = language,
     )

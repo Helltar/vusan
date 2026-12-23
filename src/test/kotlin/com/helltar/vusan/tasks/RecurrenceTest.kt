@@ -6,6 +6,7 @@ import com.helltar.vusan.tasks.Recurrence.Once
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -128,5 +129,27 @@ class RecurrenceTest {
         assertTrue(parseSchedule("once 2020-01-01T09:00", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("every 1m", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("cron nonsense", now, kyiv) is ScheduleParse.Err)
+        assertTrue(parseSchedule("every Infinity", now, kyiv) is ScheduleParse.Err)
+        assertTrue(parseSchedule("every 9999999h", now, kyiv) is ScheduleParse.Err)
+    }
+
+    // each fire is a whole agent turn, whichever way its interval was written
+    @Test
+    fun `parseSchedule holds a cron to the same minimum as an interval`() {
+        listOf("* * * * *", "*/2 * * * *", "0,3 9 * * *", "1,58 0,5,6 * * *").forEach {
+            assertTrue(parseSchedule("cron $it", now, kyiv) is ScheduleParse.Err, it)
+        }
+
+        listOf("*/5 * * * *", "0,5 9 * * *", "0 9 * * 1", "0 0 29 2 *").forEach { ok("cron $it") }
+    }
+
+    @Test
+    fun `catchUpAfter keeps the slots of an EVERY however long it was away`() {
+        val original = instant(2020, 1, 1, 0, 3, ZoneOffset.UTC)
+        val next = Every(5.minutes).catchUpAfter(original, kyiv, now)
+
+        assertTrue(next.isAfter(now) && !next.isAfter(now.plusSeconds(300)))
+        assertEquals(0, (next.epochSecond - original.epochSecond) % 300)
+        assertEquals(original.plusSeconds(300), Every(5.minutes).catchUpAfter(original, kyiv, original.minusSeconds(60)))
     }
 }

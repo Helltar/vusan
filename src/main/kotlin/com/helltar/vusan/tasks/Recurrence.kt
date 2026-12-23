@@ -4,11 +4,14 @@ import com.cronutils.model.CronType
 import com.cronutils.model.definition.CronDefinitionBuilder
 import com.cronutils.model.time.ExecutionTime
 import com.cronutils.parser.CronParser
+import java.time.Duration as JavaDuration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
@@ -21,19 +24,13 @@ sealed interface Recurrence {
 
     fun serialize(): String
 
-    fun catchUpAfter(current: Instant, timezone: ZoneId, now: Instant): Instant? {
-        var next = nextAfter(current, timezone) ?: return null
-
-        while (!next.isAfter(now)) {
-            next = nextAfter(next, timezone) ?: return null
-        }
-
-        return next
-    }
+    /** The first slot after both [current], a slot of this schedule, and [now]. */
+    fun catchUpAfter(current: Instant, timezone: ZoneId, now: Instant): Instant?
 
     data object Once : Recurrence {
         override val display get() = "once"
         override fun nextAfter(instant: Instant, timezone: ZoneId): Instant? = null
+        override fun catchUpAfter(current: Instant, timezone: ZoneId, now: Instant): Instant? = null
         override fun serialize() = "once"
     }
 
@@ -45,6 +42,14 @@ sealed interface Recurrence {
         override val display get() = "every $interval"
         override fun serialize() = "every:${interval.toIsoString()}"
         override fun nextAfter(instant: Instant, timezone: ZoneId): Instant = instant.plus(interval.toJavaDuration())
+
+        // counted, not walked: months of missed slots are caught up inside a write block
+        override fun catchUpAfter(current: Instant, timezone: ZoneId, now: Instant): Instant {
+            val step = interval.toJavaDuration()
+            val elapsed = JavaDuration.between(current, now).takeUnless { it.isNegative } ?: JavaDuration.ZERO
+
+            return current.plus(step.multipliedBy(elapsed.dividedBy(step) + 1))
+        }
     }
 
     data class Cron(val expression: String) : Recurrence {
@@ -55,10 +60,31 @@ sealed interface Recurrence {
 
         override fun nextAfter(instant: Instant, timezone: ZoneId): Instant? =
             executionTime.nextExecution(instant.atZone(timezone)).map { it.toInstant() }.orElse(null)
+
+        override fun catchUpAfter(current: Instant, timezone: ZoneId, now: Instant): Instant? =
+            nextAfter(maxOf(current, now), timezone)
+
+        /**
+         * Whether two fires ever come closer than [MIN_INTERVAL]. Every matching hour has the same minutes, so the
+         * fires of one full day show every gap there is; UTC keeps a clock change out of it.
+         */
+        internal fun firesTooOften(): Boolean {
+            val fires = generateSequence(nextAfter(Instant.EPOCH, ZoneOffset.UTC)) { nextAfter(it, ZoneOffset.UTC) }
+
+            return fires
+                .take(MAX_FIRES_PER_DAY + 1)
+                .zipWithNext()
+                .any { (one, next) -> JavaDuration.between(one, next) < MIN_INTERVAL.toJavaDuration() }
+        }
     }
 
     companion object {
         val MIN_INTERVAL = 5.minutes
+
+        // past this a date leaves the years the database can sort
+        private val MAX_INTERVAL = 3_650.days
+
+        private val MAX_FIRES_PER_DAY = (1.days / MIN_INTERVAL).toInt()
 
         private val CRON_PARSER = CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.UNIX))
         private val H_M_REGEX = Regex("""(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?""", RegexOption.IGNORE_CASE)
@@ -85,13 +111,13 @@ sealed interface Recurrence {
             if (trimmed.isEmpty())
                 return null
 
-            runCatching { Duration.parse(trimmed) }.getOrNull()?.let { return it }
+            runCatching { Duration.parse(trimmed) }.getOrNull()?.let { return it.takeIf { parsed -> parsed <= MAX_INTERVAL } }
 
             val match = H_M_REGEX.matchEntire(trimmed) ?: return null
             val hours = match.groupValues[1].toLongOrNull() ?: 0
             val minutes = match.groupValues[2].toLongOrNull() ?: 0
 
-            return (hours.hours + minutes.minutes).takeIf { it > Duration.ZERO }
+            return (hours.hours + minutes.minutes).takeIf { it > Duration.ZERO && it <= MAX_INTERVAL }
         }
 
         internal fun validateCron(expression: String): Result<Unit> =
@@ -159,6 +185,9 @@ private fun parseCron(rest: String, now: Instant, timezone: ZoneId): SchedulePar
     }
 
     val cron = Recurrence.Cron(rest)
+
+    if (cron.firesTooOften())
+        return ScheduleParse.Err("cron=`$rest` fires more often than the ${Recurrence.MIN_INTERVAL} minimum.")
 
     val firstFire =
         cron.nextAfter(now, timezone)

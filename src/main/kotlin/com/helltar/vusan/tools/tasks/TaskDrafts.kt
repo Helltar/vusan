@@ -22,25 +22,33 @@ internal fun RequestContext.newScheduledTask(
     selfInitiated: Boolean,
     deliverPrivately: Boolean = false,
     pingOwner: Boolean = true,
-) = NewScheduledTask(
-    scope = scope,
-    prompt = prompt,
-    title = title,
-    recurrence = recurrence,
-    timezone = timezone,
-    nextFireAt = nextFireAt,
-    creatorMessageId = messageId,
-    creatorThreadId = chat.threadId,
-    creatorUsername = sender.username,
-    creatorDisplayName = sender.displayName,
-    chatIsPrivate = chat.isPrivate,
-    language = language,
-    selfInitiated = selfInitiated,
-    // a private chat is already where its owner reads; the flag would only say the same thing twice.
-    deliverPrivately = deliverPrivately && !chat.isPrivate,
-    // a private chat notifies its owner whatever the flag says
-    pingOwner = pingOwner || chat.isPrivate,
-)
+): NewScheduledTask {
+    // a task is somebody's: it counts toward their limit, answers to them alone and runs with what is theirs
+    require(sender.isPerson) {
+        "the message came from an anonymous admin or a channel, and a task needs one person it belongs to; " +
+                "ask them to write from their own account"
+    }
+
+    return NewScheduledTask(
+        scope = scope,
+        prompt = prompt,
+        title = title,
+        recurrence = recurrence,
+        timezone = timezone,
+        nextFireAt = nextFireAt,
+        creatorMessageId = messageId,
+        creatorThreadId = chat.threadId,
+        creatorUsername = sender.username,
+        creatorDisplayName = sender.displayName,
+        chatIsPrivate = chat.isPrivate,
+        language = language,
+        selfInitiated = selfInitiated,
+        // a private chat is already where its owner reads; the flag would only say the same thing twice.
+        deliverPrivately = deliverPrivately && !chat.isPrivate,
+        // a private chat notifies its owner whatever the flag says
+        pingOwner = pingOwner || chat.isPrivate,
+    )
+}
 
 internal fun parseTimezone(raw: String?): ZoneId? {
     if (raw.isNullOrBlank()) return ZoneId.systemDefault()

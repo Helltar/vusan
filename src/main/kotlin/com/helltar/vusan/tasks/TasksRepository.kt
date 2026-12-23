@@ -56,7 +56,7 @@ class TasksRepository {
             .selectAll()
             .where { taskCondition(owner, chat = chat) }
             .orderBy(ScheduledTasksTable.nextFireAt to SortOrder.ASC)
-            .map { it.toScheduledTask() }
+            .mapNotNull { it.readTaskOrNull() }
     }
 
     suspend fun findDue(now: Instant): List<ScheduledTask> = dbRead {
@@ -84,7 +84,7 @@ class TasksRepository {
             .selectAll()
             .where { taskCondition(owner, id, chat) }
             .firstOrNull()
-            ?.toScheduledTask()
+            ?.readTaskOrNull()
     }
 
     suspend fun pauseForUser(owner: UserRef, id: Long, chat: ChatRef? = null): Boolean = dbTransaction {

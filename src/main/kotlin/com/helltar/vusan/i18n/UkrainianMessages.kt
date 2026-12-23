@@ -238,6 +238,12 @@ internal object UkrainianMessages : Messages {
         return "⚠️ Завдання #$id$label на паузі: не можу написати його власнику в особисті. Відкрий чат зі мною, натисни /start і віднови його в /tasks."
     }
 
+    override fun taskOwnerLeftNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ Завдання #$id$label на паузі, бо тебе вже немає в групі, де його заплановано. Якщо повернешся, віднови його в /tasks."
+    }
+
     override fun taskGroupAccessLostNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 

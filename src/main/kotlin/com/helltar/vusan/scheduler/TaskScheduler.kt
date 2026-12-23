@@ -15,6 +15,7 @@ import com.helltar.vusan.delivery.TurnDelivery
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatCapabilities
+import com.helltar.vusan.request.ChatMembership
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
@@ -31,6 +32,7 @@ import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import com.helltar.vusan.request.ConversationScope
+import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.ScheduledTask
 import com.helltar.vusan.tasks.TasksRepository
 import com.helltar.vusan.tasks.attribution
@@ -52,6 +54,8 @@ class TaskScheduler(
     // no default: an empty policy allows nobody, and a scheduler silently firing nothing is worse than one
     // that refuses to build.
     private val accessPolicy: AccessPolicy,
+    // whether a task's owner is still in its group; no default either, or a missing check would go unnoticed
+    private val membership: ChatMembership,
     // who asked not to be written to: a follow-up of the bot's own would break that
     private val leaveAlone: LeaveAloneRepository? = null,
     private val chatPosting: ChatPosting,
@@ -71,7 +75,8 @@ class TaskScheduler(
 
         data class Delivered(val outcome: DeliveryOutcome) : FireOutcome
 
-        data object RunFailed : FireOutcome
+        /** Nothing was delivered; [lasting] when running it again would fail the same way. */
+        data class RunFailed(val lasting: Boolean) : FireOutcome
 
         data object Stopped : FireOutcome
     }
@@ -159,7 +164,12 @@ class TaskScheduler(
 
         // a task fires on its owner's behalf, so losing access must stop the work that runs without them too.
         if (!accessPolicy.allows(task.scope.chat, task.scope.user)) {
-            skipDenied(task, now)
+            skipDenied(task)
+            return
+        }
+
+        if (ownerHasLeft(task)) {
+            pauseForDepartedOwner(task)
             return
         }
 
@@ -167,11 +177,13 @@ class TaskScheduler(
         // rather than held: asking how the exam went a week later is not checking back
         if (task.isHeldBy(leaveAlone, now)) {
             log.info { "task id=${task.id} skipped: a follow-up for ${task.scope}, who asked to be left alone" }
-            rescheduleAfterFire(task, now)
+            rescheduleAfterFire(task)
             return
         }
 
         val latenessMillis = now.toEpochMilli() - task.nextFireAt.toEpochMilli()
+
+        var movedOn = false
 
         // reschedule even when every attempt fails, or a persistent error would re-run the agent on every
         // tick.
@@ -179,7 +191,16 @@ class TaskScheduler(
             if (latenessMillis > MAX_LATENESS.inWholeMilliseconds) {
                 reportMissed(task, now)
             } else {
-                runCatching { fire(task) }
+                runCatching {
+                    fire(task) {
+                        // a restart halfway through the delivery must not run the whole task again and post its
+                        // beginning twice. a one-time task has no next slot to stand on, so it goes after
+                        if (task.recurrence != Recurrence.Once) {
+                            rescheduleAfterFire(task)
+                            movedOn = true
+                        }
+                    }
+                }
                     .getOrElse {
                         it.rethrowIfCancellation()
                         log.error(it) { "task id=${task.id} run failed; rescheduling" }
@@ -187,11 +208,33 @@ class TaskScheduler(
                     }
             }
 
-        if (!parkedBy(task, outcome, postingAtStart)) rescheduleAfterFire(task, now)
+        if (!parkedBy(task, outcome, postingAtStart) && !movedOn) rescheduleAfterFire(task)
     }
 
-    // whether [outcome] stopped the task where it stands: paused tasks keep their slot, and resuming moves
-    // a recurring one on.
+    // the allowlist admits a listed group's every member, so somebody removed from it would keep reading it
+    // through what they scheduled there. the deployment's owner is let in anywhere.
+    private suspend fun ownerHasLeft(task: ScheduledTask): Boolean =
+        !task.chatIsPrivate &&
+                !accessPolicy.isOwner(task.scope.user) &&
+                membership.hasLeft(task.scope.chat, task.scope.user)
+
+    // paused rather than deleted: someone who comes back resumes it themselves
+    private suspend fun pauseForDepartedOwner(task: ScheduledTask) {
+        // a follow-up was the bot's own idea, which nobody would come back to resume
+        if (task.selfInitiated) {
+            log.info { "task id=${task.id} dropped: a follow-up for ${task.scope}, who is no longer there" }
+            rescheduleAfterFire(task)
+            return
+        }
+
+        if (!repo.pauseForUser(task.scope.user, task.id)) return
+
+        log.info { "task id=${task.id} paused: ${task.scope.user} is no longer in chat=[${task.scope.chat}]" }
+        delivery.notifyPrivately(task.scope.user, Messages.of(task.language).taskOwnerLeftNotice(task.id, task.title))
+    }
+
+    // whether [outcome] stopped the task where it stands: a paused one-time task keeps its slot, and resuming
+    // moves a recurring one on.
     private suspend fun parkedBy(
         task: ScheduledTask,
         outcome: DeliveryOutcome,
@@ -240,7 +283,7 @@ class TaskScheduler(
 
     // the schedule is kept and never reports a miss, so regaining access resumes the task without a backlog:
     // a recurring one moves past the denied fire, a one-time one waits in place.
-    private suspend fun skipDenied(task: ScheduledTask, now: Instant) {
+    private suspend fun skipDenied(task: ScheduledTask) {
         val reason = accessPolicy.denialReason(task.scope.chat, task.scope.user)
 
         if (task.recurrence.nextAfter(task.nextFireAt, task.timezone) == null) {
@@ -249,7 +292,7 @@ class TaskScheduler(
         }
 
         log.info { "task id=${task.id} skipped: ${task.scope} is $reason" }
-        rescheduleAfterFire(task, now)
+        rescheduleAfterFire(task)
     }
 
     private suspend fun reportMissed(task: ScheduledTask, now: Instant): DeliveryOutcome {
@@ -264,12 +307,19 @@ class TaskScheduler(
     }
 
     // what became of the answer, or of the notice standing in for it: a task that failed is still `Handled`.
-    private suspend fun fire(task: ScheduledTask): DeliveryOutcome {
+    // [beforeDelivery] runs once there is an answer, ahead of sending it.
+    private suspend fun fire(task: ScheduledTask, beforeDelivery: suspend () -> Unit): DeliveryOutcome {
         for (attempt in 1..MAX_ATTEMPTS) {
-            when (val fired = runAttempt(task, attempt)) {
+            when (val fired = runAttempt(task, attempt, beforeDelivery)) {
                 is FireOutcome.Delivered -> return fired.outcome
                 FireOutcome.Stopped -> return reportStopped(task)
-                FireOutcome.RunFailed -> Unit
+
+                is FireOutcome.RunFailed ->
+                    if (fired.lasting) {
+                        log.error { "task id=${task.id} failed for a reason another attempt would meet again; nothing was delivered" }
+
+                        return notifyAbout(task, Messages.of(task.language).taskFailedNotice(task.id, task.title))
+                    }
             }
 
             if (attempt < MAX_ATTEMPTS) {
@@ -304,7 +354,7 @@ class TaskScheduler(
 
     // one full run. `RunFailed` means nothing was delivered, so it is safe to repeat; a failed delivery is
     // not retried, since part of the answer may be in the chat.
-    private suspend fun runAttempt(task: ScheduledTask, attempt: Int): FireOutcome {
+    private suspend fun runAttempt(task: ScheduledTask, attempt: Int, beforeDelivery: suspend () -> Unit): FireOutcome {
         log.info {
             "firing task id=${task.id} ${task.scope} " +
                     "recurrence=[${task.recurrence.display}] attempt=$attempt/$MAX_ATTEMPTS"
@@ -314,10 +364,10 @@ class TaskScheduler(
 
         // `/stop` cancels by conversation, and a fire shares the name with the user's own turns there;
         // without its own job the stop would reach the scheduler's loop and every later task.
-        return runInOwnJob { fileMemory.forTurn { deliverTurn(task, request) } } ?: FireOutcome.Stopped
+        return runInOwnJob { fileMemory.forTurn { deliverTurn(task, request, beforeDelivery) } } ?: FireOutcome.Stopped
     }
 
-    private suspend fun deliverTurn(task: ScheduledTask, request: AgentRequest): FireOutcome {
+    private suspend fun deliverTurn(task: ScheduledTask, request: AgentRequest, beforeDelivery: suspend () -> Unit): FireOutcome {
         // the agent answers its own failures with a canned reply, so the flag alone tells "did not run" from
         // a real answer.
         val result =
@@ -327,8 +377,11 @@ class TaskScheduler(
                     log.error(it) { "task id=${task.id} run failed" }
                 }
                 .getOrNull()
-                ?.takeUnless { it.failed }
-                ?: return FireOutcome.RunFailed
+                ?: return FireOutcome.RunFailed(lasting = false)
+
+        if (result.failed) return FireOutcome.RunFailed(lasting = result.failedForGood)
+
+        beforeDelivery()
 
         val outcome =
             runCatching {
@@ -369,8 +422,9 @@ class TaskScheduler(
         return notifyAbout(task, Messages.of(task.language).turnStoppedNotice)
     }
 
-    private suspend fun rescheduleAfterFire(task: ScheduledTask, now: Instant) {
-        val nextFire = task.recurrence.catchUpAfter(task.nextFireAt, task.timezone, now)
+    // by the clock as it stands now: a fire may outlast its own interval, and a slot already past would fire at once
+    private suspend fun rescheduleAfterFire(task: ScheduledTask) {
+        val nextFire = task.recurrence.catchUpAfter(task.nextFireAt, task.timezone, clock())
 
         val moved =
             if (nextFire == null)

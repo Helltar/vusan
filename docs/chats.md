@@ -27,7 +27,7 @@ The agent schedules tasks in three forms:
 
 - **`once <datetime>`** — fires once, then is deleted.
 - **`every <interval>`** — a fixed interval of at least 5 minutes, independent of time zone.
-- **`cron <UNIX expr>`** — clock times, in the task's time zone.
+- **`cron <UNIX expr>`** — clock times, in the task's time zone, also at least 5 minutes apart.
 
 How they run:
 
@@ -38,6 +38,11 @@ How they run:
 - **Access** — a task whose owner and chat both lost access does not fire. A recurring one skips
   those runs and resumes when access returns; a one-time one waits, or is reported missed if that is
   over an hour late.
+- **Leaving a group** — when a task comes due and its owner is no longer in the group, the task pauses
+  and its owner is told in private. If they come back, they resume it in `/tasks`. The bot's owner is
+  exempt.
+- **Who can have one** — a person. Anonymous admins and channels all post under shared accounts, so
+  Vusan asks them to write from their own.
 - **Private delivery** — a task made in a group can send what it produces to its owner's private chat
   instead; ask for it when setting the task up, or later. The task still belongs to the group and
   fires only while the group has access. If the owner has not opened a private chat with Vusan, the

@@ -9,6 +9,7 @@ import com.helltar.vusan.request.testUser
 import com.helltar.vusan.tasks.NewScheduledTask
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.TasksRepository
+import com.helltar.vusan.tools.toolFailure
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -41,6 +42,16 @@ class TaskToolsTest {
     fun tearDown() {
         runBlocking { Db.disconnect() }
         tempDir.toFile().deleteRecursively()
+    }
+
+    // every anonymous admin of every group posts under one id: a task of that id would be anybody's
+    @Test
+    fun `a sender that is no single person gets no task`() = runBlocking {
+        val anonymous = requestContext(chatId = -100L, userId = 1_087_968_824L, isPrivate = false)
+        val context = anonymous.copy(sender = anonymous.sender.copy(isPerson = false))
+
+        assertContains(toolFailure { tools(context).scheduleTask(prompt = "post the digest", schedule = "every 6h") }, "anonymous admin")
+        assertTrue(repo.listForUser(context.user).isEmpty())
     }
 
     @Test

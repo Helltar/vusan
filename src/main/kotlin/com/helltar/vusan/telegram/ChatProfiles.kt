@@ -2,9 +2,11 @@ package com.helltar.vusan.telegram
 
 import com.helltar.vusan.common.rethrowIfCancellation
 import com.helltar.vusan.request.ChatCapabilities
+import com.helltar.vusan.request.ChatMembership
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.ChatProfileLookup
 import com.helltar.vusan.request.ChatRef
+import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.telegram.inbound.chatKindOf
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.time.Instant
@@ -17,6 +19,8 @@ import org.telegram.telegrambots.meta.api.objects.ChatPermissions
 import org.telegram.telegrambots.meta.api.objects.chat.ChatFullInfo
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMember
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberAdministrator
+import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberBanned
+import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberLeft
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberOwner
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberRestricted
 import org.telegram.telegrambots.meta.generics.TelegramClient
@@ -35,11 +39,19 @@ class ChatProfiles(
     private val client: TelegramClient,
     private val botId: Long,
     private val ttl: Duration = DEFAULT_TTL,
-) : ChatProfileLookup {
+) : ChatProfileLookup, ChatMembership {
 
     private val cached = ConcurrentHashMap<Long, Cached>()
 
     override suspend fun of(chat: ChatRef): ChatProfile = of(chat.id)
+
+    // asked every time: it is read once per scheduled fire, and someone removed a minute ago must not slip through
+    override suspend fun hasLeft(chat: ChatRef, user: UserRef): Boolean =
+        when (val member = memberOf(chat.id, user.id)) {
+            is ChatMemberLeft, is ChatMemberBanned -> true
+            is ChatMemberRestricted -> member.isMember == false
+            else -> false
+        }
 
     private data class Cached(val profile: ChatProfile, val readAt: Instant)
 
@@ -64,10 +76,7 @@ class ChatProfiles(
     private suspend fun read(chatId: Long): Pair<ChatProfile, Boolean> {
         val chat = call(chatId, "getChat") { executeAsync(GetChat.builder().chatId(chatId).build()) }
 
-        val membership =
-            call(chatId, "getChatMember") {
-                executeAsync(GetChatMember.builder().chatId(chatId).userId(botId).build())
-            }
+        val membership = memberOf(chatId, botId)
 
         val profile =
             ChatProfile(
@@ -79,6 +88,9 @@ class ChatProfiles(
 
         return profile to (chat != null && membership != null)
     }
+
+    private suspend fun memberOf(chatId: Long, userId: Long): ChatMember? =
+        call(chatId, "getChatMember") { executeAsync(GetChatMember.builder().chatId(chatId).userId(userId).build()) }
 
     // a failed lookup leaves the chat looking unrestricted on purpose: guessing "forbidden" from a blip would
     // strip tools the agent has, and the send fallbacks still cover a real refusal.

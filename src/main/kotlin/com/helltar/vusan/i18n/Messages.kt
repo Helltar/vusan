@@ -155,6 +155,8 @@ interface Messages {
     /** For the chat a task lives in, when what it sends privately has nowhere to go; the task is paused. */
     fun taskPrivateChatClosedNotice(id: Long, title: String?): String
 
+    fun taskOwnerLeftNotice(id: Long, title: String?): String
+
     fun taskGroupAccessLostNotice(id: Long, title: String?): String
 
     /**
