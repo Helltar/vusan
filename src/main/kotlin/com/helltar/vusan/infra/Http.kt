@@ -44,7 +44,7 @@ object Http {
                     // ktor puts the whole URL, query and keys included, in these, and a tool's guard hands
                     // the message to the model
                     is HttpRequestTimeoutException, is ConnectTimeoutException, is SocketTimeoutException ->
-                        throw HttpTimedOutException(request.url.host, cause)
+                        throw HttpTimedOutException(request.url.host)
                 }
             }
         }
@@ -61,8 +61,11 @@ object Http {
 
 private const val ERROR_BODY_PREVIEW_LIMIT = 1_000
 
-/** A request to a configured service that timed out, named by host alone. */
-internal class HttpTimedOutException(host: String, cause: Throwable) : IOException("request to $host timed out", cause)
+/**
+ * A request to a configured service that timed out, named by host alone. It carries no cause: the client's own
+ * exception spells the whole URL, and a logged stack trace prints every message on the chain.
+ */
+internal class HttpTimedOutException(host: String) : IOException("request to $host timed out")
 
 /**
  * A non-2xx response from a configured service. The raw [body] is kept beside the capped message, so a caller
