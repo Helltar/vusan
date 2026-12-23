@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.javatime.timestamp
 import java.time.Instant
 
 /**
@@ -17,7 +16,7 @@ object TelegramPendingUpdatesTable : Table("telegram_pending_updates") {
     /** The update as telegram sent it, the Bot API JSON re-serialized unchanged. */
     val payload = text("payload")
 
-    val receivedAt = timestamp("received_at").clientDefault { Instant.now() }
+    val receivedAt = utcTimestamp("received_at").clientDefault { Instant.now() }
 
     override val primaryKey = PrimaryKey(updateId)
 

@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
-import org.jetbrains.exposed.v1.javatime.timestamp
 import java.time.Instant
 
 // one conversation is one person in one chat: a group and a DM keep separate histories, so
@@ -17,7 +16,7 @@ object ConversationMessagesTable : LongIdTable("conversation_messages") {
     val toolCallId = varchar("tool_call_id", 128).nullable()
     val toolName = varchar("tool_name", 128).nullable()
     val toolIsError = bool("tool_is_error").nullable()
-    val createdAt = timestamp("created_at").clientDefault { Instant.now() }
+    val createdAt = utcTimestamp("created_at").clientDefault { Instant.now() }
 
     init {
         // every read filters on the whole scope. `interaction_id` has no index: its one query narrows by

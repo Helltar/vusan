@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
-import org.jetbrains.exposed.v1.javatime.timestamp
 
 object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
 
@@ -11,7 +10,7 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     val prompt = text("prompt")
     val recurrence = varchar("recurrence", 100)
     val timezone = varchar("timezone", 64)
-    val nextFireAt = timestamp("next_fire_at")
+    val nextFireAt = utcTimestamp("next_fire_at")
 
     // paused by the owner, or by the bot losing the right to post where it fires. a task past its last fire
     // is deleted instead, since nothing reads it.

@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.javatime.timestamp
 import java.time.Instant
 
 /**
@@ -21,7 +20,7 @@ object TelegramPollsTable : Table("telegram_polls") {
     /** The right answer of a quiz; `null` for an ordinary poll. */
     val correctOptionIndex = integer("correct_option_index").nullable()
 
-    val createdAt = timestamp("created_at").clientDefault { Instant.now() }
+    val createdAt = utcTimestamp("created_at").clientDefault { Instant.now() }
 
     override val primaryKey = PrimaryKey(pollId)
 

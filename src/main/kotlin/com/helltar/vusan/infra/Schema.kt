@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 16
+    const val VERSION = 18
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -214,6 +214,25 @@ internal object Schema {
             ),
             16 to listOf(
                 "ALTER TABLE group_log ADD COLUMN unprompted BOOLEAN DEFAULT 0 NOT NULL",
+            ),
+            17 to listOf(
+                "CREATE INDEX group_log_sent_at ON group_log (sent_at)",
+            ),
+            // every stored time was text in the JVM's zone and is UTC from here on. `local_to_utc` is the JVM's own
+            // ([Db] lends it to the steps): SQLite's `utc` modifier goes by the C library's zone, which a container
+            // without zone files takes for UTC whatever `TZ` says
+            18 to listOf(
+                "UPDATE telegram_pending_updates SET received_at = local_to_utc(received_at)",
+                "UPDATE scheduled_tasks SET next_fire_at = local_to_utc(next_fire_at)",
+                "UPDATE telegram_chat_stickers SET last_seen_at = local_to_utc(last_seen_at)",
+                "UPDATE telegram_widgets SET created_at = local_to_utc(created_at)",
+                "UPDATE telegram_chat_sticker_sets SET last_seen_at = local_to_utc(last_seen_at)",
+                "UPDATE telegram_chat_sticker_sets SET learned_at = local_to_utc(learned_at)",
+                "UPDATE telegram_sticker_sets SET refreshed_at = local_to_utc(refreshed_at)",
+                "UPDATE leave_alone SET ends_at = local_to_utc(ends_at)",
+                "UPDATE telegram_polls SET created_at = local_to_utc(created_at)",
+                "UPDATE conversation_messages SET created_at = local_to_utc(created_at)",
+                "UPDATE group_log SET sent_at = local_to_utc(sent_at)",
             ),
         )
 

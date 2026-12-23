@@ -1,5 +1,6 @@
 package com.helltar.vusan.infra
 
+import com.helltar.vusan.infra.tables.STORED_TIME
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -16,8 +17,15 @@ import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.Statement
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatterBuilder
+import java.time.temporal.ChronoField
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
+import org.sqlite.SQLiteConnection
+import org.sqlite.Function as SqliteFunction
 
 private data class DbConnectionSpec(val url: String, val absolutePath: Path) {
 
@@ -47,6 +55,13 @@ object Db {
     private const val SCHEMA_LABEL = "schema version ${Schema.VERSION}"
     private const val READERS = 4
     private const val BUSY_TIMEOUT_MILLIS = 5_000
+
+    // times from before schema 18: any number of fraction digits, or none
+    private val LOCAL_TIME =
+        DateTimeFormatterBuilder()
+            .appendPattern("uuuu-MM-dd HH:mm:ss")
+            .appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true)
+            .toFormatter()
 
     private val log = KotlinLogging.logger {}
     private val connectMutex = Mutex()
@@ -122,6 +137,7 @@ object Db {
         }
 
         val copy = keepCopy(path, found)
+        lendLocalToUtc()
 
         for (version in found + 1..Schema.VERSION) {
             Schema.steps.getValue(version).forEach { sql -> rawStatement { it.execute(sql) } }
@@ -129,6 +145,25 @@ object Db {
         }
 
         log.info { "moved the database from schema version $found to ${Schema.VERSION}, the old one kept at $copy" }
+    }
+
+    // for the step that moved stored times off the JVM's zone. the hour a clock change repeats is ambiguous and is
+    // read as its first pass; a value it cannot read fails the move, which leaves the database as found
+    private fun JdbcTransaction.lendLocalToUtc() {
+        val sqlite = (connection.connection as Connection).unwrap(SQLiteConnection::class.java)
+
+        SqliteFunction.create(
+            sqlite,
+            "local_to_utc",
+            object : SqliteFunction() {
+                override fun xFunc() {
+                    val stored = value_text(0) ?: return result()
+                    val instant = LocalDateTime.parse(stored, LOCAL_TIME).atZone(ZoneId.systemDefault()).toInstant()
+
+                    result(STORED_TIME.format(instant.atOffset(ZoneOffset.UTC)))
+                }
+            },
+        )
     }
 
     // VACUUM INTO cannot run in a transaction, so the copy uses its own connection; it folds the WAL in,

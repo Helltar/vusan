@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.javatime.timestamp
 import java.time.Instant
 
 /**
@@ -33,7 +32,7 @@ object TelegramWidgetsTable : Table("telegram_widgets") {
     /** Raised with every state the bot writes, so a widget can drop a state older than one it holds. */
     val revision = integer("revision").default(0)
 
-    val createdAt = timestamp("created_at").clientDefault { Instant.now() }
+    val createdAt = utcTimestamp("created_at").clientDefault { Instant.now() }
 
     override val primaryKey = PrimaryKey(chatId, messageId)
 

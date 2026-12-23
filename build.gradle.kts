@@ -24,10 +24,9 @@ dependencies {
     implementation(libs.heartbeat)
     compileOnly(libs.lombok)
 
-    runtimeOnly(libs.sqlite.jdbc)
+    implementation(libs.sqlite.jdbc)
     implementation(libs.hikaricp)
     implementation(libs.exposed.jdbc)
-    implementation(libs.exposed.java.time)
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)

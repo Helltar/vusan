@@ -1,7 +1,6 @@
 package com.helltar.vusan.infra.tables
 
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
-import org.jetbrains.exposed.v1.javatime.timestamp
 
 // every message seen in a group, addressed to the bot or not: the only record of what a group talked about,
 // since `conversation_messages` is keyed by user and chat and holds only the bot's turns. kept without a limit,
@@ -30,7 +29,7 @@ object GroupLogTable : LongIdTable("group_log") {
 
     // telegram's send time, not the write time, so diary days do not drift while the bot lags behind the
     // stream.
-    val sentAt = timestamp("sent_at")
+    val sentAt = utcTimestamp("sent_at")
 
     // the forum topic, never a reply chain's id, which telegram sends in the same field. declared after
     // `sent_at` because a column added later sits at the end of a moved table, and a fresh one must match it.
@@ -51,6 +50,9 @@ object GroupLogTable : LongIdTable("group_log") {
 
     init {
         index(false, chatId, sentAt)
+
+        // which chats were written in lately is asked of the whole log every minute
+        index(false, sentAt)
 
         // a redelivered update must not duplicate a row. SQLite treats NULLs as distinct here, so the bot's
         // own rows never collide.

@@ -562,6 +562,10 @@ creates is owned by `root`, and the bot runs as uid 1000.
 `YT_DLP_COOKIES_FILE` is a Netscape-format `cookies.txt`; see the
 [yt-dlp wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
 
+**Time zone** — `TZ` (`TZ=Europe/Kyiv`) is the default zone for tasks and decides where a day of the
+group log and diary ends. The first start on a release after 0.26.0 moves stored times from that zone
+to UTC, so make it with the `TZ` the bot has been running with; after that it is free to change.
+
 ## Updates and backups
 
 `VUSAN_IMAGE` picks the image, `ghcr.io/helltar/vusan:latest` by default; set it to pin a release or

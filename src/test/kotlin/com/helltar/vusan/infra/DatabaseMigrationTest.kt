@@ -13,6 +13,7 @@ import java.nio.file.Files
 import java.sql.DriverManager
 import java.time.Instant
 import java.time.ZoneId
+import java.util.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -48,6 +49,45 @@ class DatabaseMigrationTest {
         assertEquals(0, userVersion(dbPath))
         // nothing was created beside it, so the database is still exactly what the operator must move
         assertEquals(setOf("scheduled_tasks"), tableNames(dbPath).filterNot { it.startsWith("sqlite_") }.toSet())
+    }
+
+    // stored in the JVM's zone before, and in UTC since: the instant has to come out the same
+    @Test
+    fun `a time written in the local zone is the same instant after the move`() = withTempDb { dbPath ->
+        val before = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Kyiv"))
+
+        try {
+            runBlocking {
+                Db.connect(dbPath)
+                Db.disconnect()
+            }
+
+            DriverManager.getConnection("jdbc:sqlite:$dbPath").use { connection ->
+                connection.createStatement().use {
+                    it.execute("INSERT INTO group_log (chat_id, message_id, kind, text, sent_at) VALUES (-100, 1, 'text', 'winter', '2026-12-01 12:00:00.250')")
+                    it.execute("INSERT INTO group_log (chat_id, message_id, kind, text, sent_at) VALUES (-100, 2, 'text', 'summer', '2026-07-01 12:00:00.000')")
+                    it.execute("INSERT INTO telegram_chat_sticker_sets (chat_id, set_name, last_seen_at) VALUES (-100, 'cats', '2026-12-01 12:00:00.000')")
+                    it.execute("DROP INDEX group_log_sent_at")
+                }
+            }
+            stampUserVersion(dbPath, 16)
+
+            runBlocking {
+                Db.connect(dbPath)
+                val log = GroupLogRepository()
+
+                assertEquals(Instant.parse("2026-12-01T10:00:00.250Z"), log.findMessage(testChat(-100), 1)?.sentAt)
+                assertEquals(Instant.parse("2026-07-01T09:00:00Z"), log.findMessage(testChat(-100), 2)?.sentAt)
+
+                // another zone reads the same instants from here on
+                TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+                assertEquals(Instant.parse("2026-07-01T09:00:00Z"), log.firstMessageAt(testChat(-100)))
+                Db.disconnect()
+            }
+        } finally {
+            TimeZone.setDefault(before)
+        }
     }
 
     @Test
@@ -97,6 +137,8 @@ class DatabaseMigrationTest {
                 14 to "092dce8beca5de94c282ff09eb3d3fe63f5ab2e32498d436ada4fdad3ccc5f99",
                 15 to "a216fd6aa84093143c03441e28df6fc5a45afbdde12d31b7bf46e51ea20e3f9c",
                 16 to "6b24bab4200716548573abf8f6fae5d7d10b63344fe53b7b93d23799dfd6c907",
+                17 to "ae670921973c20661acf88d1c927503e6997e11a3ff1eb7baf99b2b0105c3f73",
+                18 to "0d1afd2b0db8789aca4718ca8a2d537e6bd5ed5fd45281958ee80909e43dd9de",
             )
 
         assertEquals(released.keys, Schema.steps.keys, "a new step is pinned here by the change that ships it")
@@ -181,7 +223,7 @@ class DatabaseMigrationTest {
                 statement.execute(
                     "INSERT INTO scheduled_tasks (platform, user_id, chat_id, prompt, recurrence, timezone, " +
                             "next_fire_at, language) VALUES ('TELEGRAM', '100', '-200', 'post the digest', 'once', " +
-                            "'UTC', '2026-07-28T08:00:00Z', $language)",
+                            "'UTC', '2026-07-28 08:00:00.000', $language)",
                 )
             }
         }
