@@ -22,7 +22,8 @@ internal val llmJson = Json { ignoreUnknownKeys = true; isLenient = true; explic
 /**
  * A Ktor client for one provider with the timeouts a model call may take, nothing else assumed. Request and
  * socket timeouts are both the operator's, so a stalled call fails with an error reply instead of a quarter
- * hour of silence.
+ * hour of silence. A streamed call shows that it is alive, so there the operator's limit is on the silence
+ * between two pieces, and the whole answer may take [STREAM_TIMEOUT_FACTOR] times as long.
  */
 fun llmHttpClient(requestTimeout: Duration, plugin: ClientPlugin<Unit>? = null): HttpClient =
     HttpClient(CIO) {
@@ -35,7 +36,10 @@ fun llmHttpClient(requestTimeout: Duration, plugin: ClientPlugin<Unit>? = null):
         }
 
         plugin?.let { install(it) }
-    }
+    }.apply { attributes.put(STREAM_TIMEOUT, requestTimeout * STREAM_TIMEOUT_FACTOR) }
+
+private const val STREAM_TIMEOUT_FACTOR = 4
+private val STREAM_TIMEOUT = AttributeKey<Duration>("streamTimeout")
 
 private const val CONNECT_TIMEOUT_MILLIS = 10_000L
 private const val SSE_DATA_PREFIX = "data:"
@@ -73,20 +77,23 @@ internal suspend fun HttpClient.postJson(
     body: JsonObject,
     headers: Map<String, String>,
 ): JsonObject {
-    val response =
+    // the body is read inside too: a connection can drop or time out halfway through it
+    val (response, text) =
         try {
-            post(url) {
-                contentType(ContentType.Application.Json)
-                headers.forEach { (name, value) -> header(name, value) }
-                carryPromptCacheKey(body)
-                setBody(body.toString())
-            }
+            val response =
+                post(url) {
+                    contentType(ContentType.Application.Json)
+                    headers.forEach { (name, value) -> header(name, value) }
+                    carryPromptCacheKey(body)
+                    setBody(body.toString())
+                }
+
+            response to response.bodyAsText()
         } catch (e: Throwable) {
             e.rethrowIfCancellation()
             throw LlmException(provider, status = null, body = e.message, cause = e)
         }
 
-    val text = response.bodyAsText()
     val parsed = if (response.status.isSuccess()) runCatching { llmJson.parseToJsonElement(text).jsonObject }.getOrNull() else null
 
     return parsed
@@ -135,6 +142,7 @@ private suspend fun HttpResponse.failUnlessSuccess(provider: String) {
 
 private suspend fun HttpClient.prepareStatement(url: String, body: JsonObject, headers: Map<String, String>): HttpStatement =
     preparePost(url) {
+        this@prepareStatement.attributes.getOrNull(STREAM_TIMEOUT)?.let { timeout { requestTimeoutMillis = it.inWholeMilliseconds } }
         contentType(ContentType.Application.Json)
         accept(ContentType.Text.EventStream)
         headers.forEach { (name, value) -> header(name, value) }

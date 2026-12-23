@@ -124,6 +124,20 @@ class FallbackLlmClientTest {
         assertEquals("vusan-abc", fallback.calls.single().first.options.promptCacheKey)
     }
 
+    @Test
+    fun `a primary that takes no key still leaves each conversation its own on the fallback`() = runBlocking {
+        val primary = Scripted("x", failWith = LlmException("Anthropic", 529, "overloaded_error"))
+        val fallback = Scripted("y")
+        val client = FallbackLlmClient(primary, "a", fallback, "b", PRIMARY_MODEL, RequestOptions(promptCacheKey = "vusan"), TickingClock(start))
+
+        listOf("5@5", "6@6").forEach {
+            client.complete(PRIMARY_MODEL, ChatRequest(listOf(Message.User("hi")), options = RequestOptions().forConversation(it)))
+        }
+
+        val keys = fallback.calls.map { it.first.options.promptCacheKey }
+        assertEquals(listOf("5@5", "6@6").map { RequestOptions(promptCacheKey = "vusan").forConversation(it).promptCacheKey }, keys)
+    }
+
     // a recap asks for no caching and a call may cap its own output; the fallback's options must undo neither
     @Test
     fun `what the caller asked of one call reaches the fallback`() = runBlocking {
@@ -175,6 +189,29 @@ class FallbackLlmClientTest {
         primary.failWith = null
         clock.now = start.plus(3.minutes.toJavaDuration())
         assertEquals("from primary", client.complete(PRIMARY_MODEL, request()).message.text)
+    }
+
+    // a timed-out call fails five minutes after it began, longer than the outage lasts
+    @Test
+    fun `an outage counts from the failure, not from when the call was made`() = runBlocking {
+        val clock = TickingClock(start)
+        var calls = 0
+
+        val slow =
+            object : LlmClient {
+                override suspend fun complete(model: LlmModel, request: ChatRequest): Reply {
+                    calls++
+                    clock.now = clock.now.plusSeconds(300)
+                    throw LlmException("OpenAI", null, "timed out")
+                }
+            }
+
+        val client = FallbackLlmClient(slow, "a", Scripted("from fallback"), "b", FALLBACK_MODEL, FALLBACK_OPTIONS, clock)
+
+        client.complete(PRIMARY_MODEL, request())
+        client.complete(PRIMARY_MODEL, request())
+
+        assertEquals(1, calls)
     }
 
     @Test

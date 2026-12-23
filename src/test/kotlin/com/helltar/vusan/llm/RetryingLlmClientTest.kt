@@ -20,6 +20,7 @@ class RetryingLlmClientTest {
         assertTrue(isRepeatableFailure(error(503, "upstream unavailable")))
         assertTrue(isRepeatableFailure(error(500, "")))
         assertTrue(isRepeatableFailure(error(200, """{"type":"response.failed","error":{"code":"server_is_overloaded"}}""")))
+        assertTrue(isRepeatableFailure(error(200, """{"type":"error","error":{"type":"api_error"}}""")))
         assertTrue(isRepeatableFailure(LlmException("test", status = null, body = "stream ended early", cutShort = true)))
         assertTrue(isRepeatableFailure(error(null, "reset", IOException("Connection reset"))))
     }
@@ -33,6 +34,7 @@ class RetryingLlmClientTest {
         assertFalse(isRepeatableFailure(error(401, "token_expired")))
         assertFalse(isRepeatableFailure(error(null, "timed out", SocketTimeoutException("timed out"))))
         assertFalse(isRepeatableFailure(error(null, "request timeout", HttpRequestTimeoutException("https://api.openai.com/v1/responses", 300_000))))
+        assertFalse(isRepeatableFailure(error(null, "closed", IOException("channel closed", SocketTimeoutException("timed out")))))
         assertFalse(isRepeatableFailure(IllegalStateException("not a provider failure")))
     }
 

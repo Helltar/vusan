@@ -13,8 +13,9 @@ private const val MAX_REWRITES = 2
  * Completes [request] with a text of at most [maxChars], for text the bot keeps and rereads. An over-long
  * answer is handed back to be rewritten in [askedChars] rather than cut, since a cut silently drops the end
  * mid-sentence, and a rewrite still too long is handed back once more. Only the last rewrite still over
- * [maxChars] is cut, with a warning, and an empty rewrite leaves the answer before it to be cut. Returns the
- * last reply, its text replaced only when cut.
+ * [maxChars] is cut, with a warning, and an empty or refused rewrite leaves the answer before it to be cut.
+ * Returns the last reply, its text replaced only when cut, or dropped when the model declined: its words about
+ * declining are not the text asked for, and kept they would replace what the bot remembers.
  */
 internal suspend fun LlmClient.completeWithin(
     model: LlmModel,
@@ -24,6 +25,8 @@ internal suspend fun LlmClient.completeWithin(
     what: String,
 ): Reply {
     var reply = complete(model, request)
+    if (reply.stopReason == StopReason.REFUSAL) return reply.copy(message = Message.Assistant(emptyList()))
+
     var kept = reply.message.text.trim()
 
     if (kept.length <= maxChars) return reply
@@ -36,7 +39,7 @@ internal suspend fun LlmClient.completeWithin(
         reply = complete(model, request.copy(messages = messages))
         val rewritten = reply.message.text.trim()
 
-        if (rewritten.isEmpty()) break
+        if (rewritten.isEmpty() || reply.stopReason == StopReason.REFUSAL) break
 
         kept = rewritten
         lengths += kept.length

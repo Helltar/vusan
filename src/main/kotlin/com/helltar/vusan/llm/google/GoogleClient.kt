@@ -241,9 +241,10 @@ class GoogleClient(
 
         val stopReason =
             when {
+                // ahead of the calls: one it ends in may be truncated too
+                status == "incomplete" -> StopReason.MAX_TOKENS
                 status == "requires_action" || message.toolCalls.isNotEmpty() -> StopReason.TOOL_CALLS
                 status == "completed" -> StopReason.END
-                status == "incomplete" -> StopReason.MAX_TOKENS
                 else -> StopReason.OTHER
             }
 

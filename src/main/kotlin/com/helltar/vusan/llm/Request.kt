@@ -37,6 +37,8 @@ data class RequestOptions(
     val verbosity: String? = null,
     val serviceTier: String? = null,
     val promptCacheKey: String? = null,
+    // which conversation the call belongs to, kept even where the provider takes no key: a fallback may take one
+    val conversationTag: String? = null,
     val parallelToolCalls: Boolean? = null,
     val maxOutputTokens: Int? = null,
     val cachePrompt: Boolean = true,
@@ -50,7 +52,9 @@ data class RequestOptions(
      * has no business at a provider. Options without a key keep none.
      */
     fun forConversation(conversation: String): RequestOptions =
-        promptCacheKey?.let { copy(promptCacheKey = "$it-${conversation.hashCode().toUInt().toString(HEX_RADIX)}") } ?: this
+        conversation.hashCode().toUInt().toString(HEX_RADIX).let { tag ->
+            copy(promptCacheKey = promptCacheKey?.let { "$it-$tag" }, conversationTag = tag)
+        }
 
     private companion object {
         const val HEX_RADIX = 16

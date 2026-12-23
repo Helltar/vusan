@@ -69,7 +69,8 @@ mid-conversation. A model the list calls deprecated, or gives a retirement date,
   part of the writes as `cacheWriteLongTokens`.
 - **Streaming** — every call is streamed and folded back into one message (`llm/anthropic/AnthropicStream`),
   as the vendor's SDKs do at a ceiling this size, so a stall trips the socket timeout where a connection
-  idling through a long think would be dropped at the API's edge.
+  idling through a long think would be dropped at the API's edge. A streamed call's silence is held to
+  `LLM_REQUEST_TIMEOUT_SECONDS` and its whole length to four times that (`llm/LlmHttp.kt`).
 
 ## Any other server (`openai-compatible`)
 

@@ -79,6 +79,20 @@ class ProviderErrorReplyTest {
         assertEquals(EnglishMessages.overloadedReply, EnglishMessages.failureReply(error(529, """{"type":"overloaded_error"}""").llmFailure(now)))
     }
 
+    // a stream has answered 200 by the time it fails, so only the error it ends in says why
+    @Test
+    fun `a stream that failed on the way is an outage like any other`() {
+        val overloaded = error(200, """{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}""")
+        val broken = error(200, """{"type":"error","error":{"type":"api_error","message":"Internal server error"}}""")
+        val limited = error(200, """{"code":"rate_limit_exceeded","message":"slow down"}""")
+        val unknown = error(200, """{"type":"error","error":{"type":"invalid_request_error"}}""")
+
+        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.failureReply(overloaded.llmFailure(now)))
+        assertEquals(EnglishMessages.overloadedReply, EnglishMessages.failureReply(limited.llmFailure(now)))
+        listOf(overloaded, broken, limited).forEach { assertNotNull(it.providerOutage(now)) }
+        assertNull(unknown.providerOutage(now))
+    }
+
     @Test
     fun `an expired key asks for a new sign-in`() {
         assertEquals(EnglishMessages.signInRequiredReply, EnglishMessages.failureReply(error(401, "token_expired").llmFailure(now)))

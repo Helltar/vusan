@@ -31,6 +31,9 @@ class MessagesStreamFolder(private val label: String) {
     private val blocks = TreeMap<Int, MutableMap<String, JsonElement>>()
     private val partialInputs = mutableMapOf<Int, StringBuilder>()
 
+    // a long answer comes in thousands of pieces, so its text is put into the block once, at the end
+    private val partialTexts = mutableMapOf<Pair<Int, String>, StringBuilder>()
+
     fun accept(event: JsonObject) {
         when (event.string("type")) {
             "message_start" -> envelope = event["message"] as? JsonObject
@@ -47,6 +50,8 @@ class MessagesStreamFolder(private val label: String) {
     fun response(): JsonObject {
         val response = envelope?.takeIf { stopped } ?: throw LlmException(label, status = null, body = "stream ended without a completed response", cutShort = true)
 
+        partialTexts.forEach { (place, text) -> blocks[place.first]?.set(place.second, JsonPrimitive(text.toString())) }
+
         return JsonObject(response + ("content" to JsonArray(blocks.values.map(::JsonObject))))
     }
 
@@ -54,11 +59,17 @@ class MessagesStreamFolder(private val label: String) {
         val block = blocks[index] ?: return
 
         when (delta.string("type")) {
-            "text_delta" -> block.append("text", delta.string("text"))
-            "thinking_delta" -> block.append("thinking", delta.string("thinking"))
+            "text_delta" -> appendText(index, block, "text", delta.string("text"))
+            "thinking_delta" -> appendText(index, block, "thinking", delta.string("thinking"))
             "signature_delta" -> delta["signature"]?.let { block["signature"] = it }
             "input_json_delta" -> partialInputs.getOrPut(index, ::StringBuilder).append(delta.string("partial_json").orEmpty())
         }
+    }
+
+    private fun appendText(index: Int, block: Map<String, JsonElement>, field: String, text: String?) {
+        if (text == null) return
+
+        partialTexts.getOrPut(index to field) { StringBuilder((block[field] as? JsonPrimitive)?.contentOrNull.orEmpty()) }.append(text)
     }
 
     // a tool call's input arrives as json fragments; none at all is the empty object the block opened with,
@@ -89,12 +100,6 @@ class MessagesStreamFolder(private val label: String) {
 
         val log = KotlinLogging.logger {}
     }
-}
-
-private fun MutableMap<String, JsonElement>.append(field: String, text: String?) {
-    if (text == null) return
-
-    this[field] = JsonPrimitive((this[field] as? JsonPrimitive)?.contentOrNull.orEmpty() + text)
 }
 
 private val JsonObject.index: Int

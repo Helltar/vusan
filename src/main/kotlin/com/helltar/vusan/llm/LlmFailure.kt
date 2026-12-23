@@ -51,6 +51,13 @@ private val OVERLOADED_STATUSES = setOf(429, 503, 529)
 
 private val SERVER_ERROR_STATUSES = setOf(500, 502, 504)
 
+// a stream that failed on the way answered 200 long before, so there only the error it ended in tells these apart
+private val STREAM_OVERLOADED_REGEX =
+    Regex("overloaded|rate_limit|too_many_requests|resource_exhausted|unavailable", RegexOption.IGNORE_CASE)
+
+private val STREAM_SERVER_ERROR_REGEX =
+    Regex("""server_error|api_error|internal_error|"code"\s*:\s*"internal"""", RegexOption.IGNORE_CASE)
+
 private val CONTEXT_OVERFLOW_REGEX =
     Regex(
         "context[_ ]length|context window|maximum context|too many (input )?tokens|" +
@@ -111,6 +118,8 @@ fun Throwable.llmFailure(now: Instant = Instant.now()): LlmFailure? {
         error.status in OVERLOADED_STATUSES -> LlmFailure.Overloaded
         error.status in SERVER_ERROR_STATUSES -> LlmFailure.ServerError
         error.status == null -> LlmFailure.NoAnswer
+        error.status == STREAM_ERROR_STATUS && STREAM_OVERLOADED_REGEX.containsMatchIn(text) -> LlmFailure.Overloaded
+        error.status == STREAM_ERROR_STATUS && STREAM_SERVER_ERROR_REGEX.containsMatchIn(text) -> LlmFailure.ServerError
         else -> LlmFailure.Unexplained
     }
 }

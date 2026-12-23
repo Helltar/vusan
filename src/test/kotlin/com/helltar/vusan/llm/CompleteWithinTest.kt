@@ -52,6 +52,14 @@ class CompleteWithinTest {
         assertContains(ask, "at most 8 characters")
     }
 
+    // the words of a refusal would take the place of the recap or the diary entry they refuse to write
+    @Test
+    fun `what the model says when it declines is not the text`() = runBlocking {
+        val refusal = Reply(Message.Assistant("I cannot help with that"), StopReason.REFUSAL)
+
+        assertEquals("", ScriptedLlmClient(refusal).completeWithin(model, request, askedChars = 8, maxChars = 100, what = "test").message.text)
+    }
+
     @Test
     fun `the second rewrite still over the limit is cut, and only then`() = runBlocking {
         val client = ScriptedLlmClient(textReply("c".repeat(15)), textReply("d".repeat(12)), textReply("f".repeat(11)))

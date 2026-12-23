@@ -27,9 +27,13 @@ class ResponsesStreamFolder(private val label: String) {
             "response.output_item.done" -> event["item"]?.let(output::add)
             "response.completed", "response.incomplete" -> envelope = event["response"] as? JsonObject
             "response.failed", "response.cancelled", "error" ->
-                throw LlmException(label, STREAM_ERROR_STATUS, event.toString())
+                throw LlmException(label, STREAM_ERROR_STATUS, event.failure().toString())
         }
     }
+
+    // a failed response echoes the request beside its error, and words of a prompt must not be read as the reason
+    private fun JsonObject.failure(): JsonObject =
+        (this["response"] as? JsonObject)?.get("error") as? JsonObject ?: this
 
     /** The response the stream amounted to, or an error when it never completed. */
     fun response(): JsonObject {

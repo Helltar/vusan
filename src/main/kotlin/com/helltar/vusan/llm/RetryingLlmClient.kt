@@ -22,21 +22,26 @@ private val REPEATABLE_BODY_REGEX = Regex("server_error|overloaded", RegexOption
 internal fun isRepeatableFailure(failure: Throwable): Boolean {
     if (failure !is LlmException) return false
 
+    val verdict = failure.llmFailure()
+
     // what a repeat cannot fix under any status: a spent allowance names its deadline and goes to the
     // fallback at once, and a refused request is refused again.
-    if (failure.llmFailure() is LlmFailure.ContentRefused || failure.llmFailure() is LlmFailure.AllowanceSpent) return false
+    if (verdict is LlmFailure.ContentRefused || verdict is LlmFailure.AllowanceSpent) return false
 
     return failure.cutShort ||
+            verdict is LlmFailure.ServerError ||
             failure.status in REPEATABLE_STATUSES ||
             failure.body?.let(REPEATABLE_BODY_REGEX::containsMatchIn) == true ||
             (failure.status == null && failure.cause.isDroppedConnection())
 }
 
-private fun Throwable?.isDroppedConnection(): Boolean =
-    generateSequence(this) { it.cause }.any {
-        (it is IOException && it !is SocketTimeoutException && it !is HttpRequestTimeoutException) ||
-                it.message?.contains("connection reset", ignoreCase = true) == true
-    }
+// a timeout may arrive wrapped in the exception of the channel it closed, so it is looked for in the whole chain
+private fun Throwable?.isDroppedConnection(): Boolean {
+    val chain = generateSequence(this) { it.cause }.toList()
+
+    return chain.none { it is SocketTimeoutException || it is HttpRequestTimeoutException } &&
+            chain.any { it is IOException || it.message?.contains("connection reset", ignoreCase = true) == true }
+}
 
 /**
  * The same client, making a call up to [maxAttempts] times on a passing provider failure. A model call

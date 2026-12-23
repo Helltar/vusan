@@ -307,7 +307,8 @@ class CodexAuthStore(
             runCatching { response.body<CodexRefreshResponse>() }
                 .getOrElse {
                     it.rethrowIfCancellation()
-                    codexAuthError("Unexpected reply from $CODEX_TOKEN_URL.", it)
+                    // no cause: a parse error quotes the reply around the spot, and the reply holds the tokens
+                    codexAuthError("Unexpected reply from $CODEX_TOKEN_URL: ${it::class.simpleName}.")
                 }
 
         val accessToken =

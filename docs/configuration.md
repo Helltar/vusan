@@ -72,14 +72,16 @@ LLM_API_KEY=sk-proj-qwerty
 | `LLM_BASE_URL`                | —              | Server address; required by `openai-compatible`, unused otherwise. |
 | `LLM_COMPATIBLE_API`          | `completions`  | `completions` or `responses`; `openai-compatible` only.            |
 | `LLM_REASONING_EFFORT`        | model default  | `none`, `low`, `medium`, `high`, `xhigh` or `max`.                 |
-| `LLM_REQUEST_TIMEOUT_SECONDS` | `300`          | How long one model call may hang before the turn fails.            |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `300`          | How long one model call may stay silent before the turn fails.     |
 | `LLM_CONTEXT_WINDOW_TOKENS`   | model metadata | Context size; required where nothing states one.                   |
 
 - **`LLM_BASE_URL`** — give it without `/v1`: `http://localhost:11434` is called at
   `…/v1/chat/completions`, or `…/v1/responses` with `LLM_COMPATIBLE_API=responses`.
 - **`LLM_REASONING_EFFORT`** — which values work depends on the model; `none` turns reasoning off
   where the model allows it.
-- **`LLM_REQUEST_TIMEOUT_SECONDS`** — raise it for slow local servers and heavy reasoning.
+- **`LLM_REQUEST_TIMEOUT_SECONDS`** — raise it for slow local servers and heavy reasoning. Where the
+  answer is streamed it limits the silence between two pieces, and the whole answer may take four
+  times as long; elsewhere it limits the whole call.
 - **`LLM_CONTEXT_WINDOW_TOKENS`** — needed only when the server's model list leaves the window out;
   startup stops and asks for it. Set it to the context the server really runs the model with.
 

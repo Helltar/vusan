@@ -78,13 +78,16 @@ class FallbackLlmClient(
                 primary.complete(model, request).also { if (known != null) recovered() }
             } catch (e: Throwable) {
                 e.rethrowIfCancellation()
-                val outage = e.providerOutage(now) ?: throw e
+
+                // counted from the failure: a call may take minutes to fail, longer than a passing outage lasts
+                val failedAt = clock.instant()
+                val outage = e.providerOutage(failedAt) ?: throw e
 
                 primaryOutage = outage
 
                 // the message carries the provider's body, often pretty-printed json: its first line alone is `{`
                 log.warn {
-                    "$primaryLabel is out for ${JavaDuration.between(now, outage.until).toMinutes()}m: " +
+                    "$primaryLabel is out for ${JavaDuration.between(failedAt, outage.until).toMinutes()}m: " +
                             "${e.message?.collapseWhitespaceAndCap(LOG_REASON_MAX_CHARS)}; answering from $fallbackLabel until then"
                 }
 
@@ -121,7 +124,11 @@ class FallbackLlmClient(
 
         val options =
             fallbackOptions.copy(
-                promptCacheKey = fallbackOptions.promptCacheKey?.let { asked.promptCacheKey ?: it },
+                promptCacheKey =
+                    fallbackOptions.promptCacheKey?.let { own ->
+                        // a primary without keys still says which conversation it is
+                        asked.promptCacheKey ?: asked.conversationTag?.let { "$own-$it" } ?: own
+                    },
                 cachePrompt = asked.cachePrompt,
                 maxOutputTokens = asked.maxOutputTokens ?: fallbackOptions.maxOutputTokens,
             )
