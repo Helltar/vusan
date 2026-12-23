@@ -177,7 +177,17 @@ internal class StickerRepository {
 
             if (reopened > 0) log.info { "reopened $reopened sticker(s) of set=[$setName] for one more description attempt" }
 
-            val fresh = live.take(maxStickers).filter { it.fileUniqueId !in stored }
+            // a sticker belongs to the set it was first learned from: `file_unique_id` names the file, and one file
+            // in a second set would otherwise fail the whole set at every sighting
+            val unknown = live.take(maxStickers).filter { it.fileUniqueId !in stored }.distinctBy { it.fileUniqueId }
+
+            val heldElsewhere =
+                TelegramStickersTable
+                    .select(TelegramStickersTable.fileUniqueId)
+                    .where { TelegramStickersTable.fileUniqueId inList unknown.map { it.fileUniqueId } }
+                    .mapTo(mutableSetOf()) { it[TelegramStickersTable.fileUniqueId] }
+
+            val fresh = unknown.filter { it.fileUniqueId !in heldElsewhere }
 
             if (fresh.isNotEmpty()) {
                 TelegramStickersTable.batchInsert(fresh) { sticker ->
