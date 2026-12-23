@@ -128,11 +128,19 @@ class WidgetTools(
             }
         }
 
-        if (chatData != null || publicData != null)
-            telegramCall { editMessageWidgetData(client, chatId, messageId, chatData, publicData) }
+        // with a refresh period the shared state goes out once, along with it: telegram takes one edit of it a second
+        val sharedId = record.widgetId?.takeIf { refreshSeconds != null }
+        val publicWithChat = publicData.takeIf { sharedId == null }
 
-        if (refreshSeconds != null && record.widgetId != null)
-            telegramCall { editSharedWidgetData(client, record.widgetId, publicData ?: record.publicData.orEmpty(), refreshSeconds) }
+        if (chatData != null || publicWithChat != null)
+            telegramCall { editMessageWidgetData(client, chatId, messageId, chatData, publicWithChat) }
+
+        if (sharedId != null) {
+            // read again: a press during the call above may have moved the counts this would write over
+            val shown = publicData ?: registry.find(chatId, messageId)?.publicData.orEmpty()
+
+            telegramCall { editSharedWidgetData(client, sharedId, shown, refreshSeconds) }
+        }
 
         registry.recordState(record, chatData, publicData)
 

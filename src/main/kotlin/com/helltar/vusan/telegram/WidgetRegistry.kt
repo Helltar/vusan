@@ -123,7 +123,8 @@ class WidgetRegistry(private val retention: Duration = DEFAULT_RETENTION) {
      * revision.
      */
     suspend fun recordState(record: WidgetRecord, chatData: String?, publicData: String?): Int = dbTransaction {
-        val revision = record.revision + 1
+        // read here: a press may have counted the revision up since [record] was read
+        val revision = (row(record.chatId, record.messageId) ?: record).revision + 1
 
         TelegramWidgetsTable.update({ record.key() }) {
             chatData?.let { value -> it[TelegramWidgetsTable.chatData] = value.ifEmpty { null } }

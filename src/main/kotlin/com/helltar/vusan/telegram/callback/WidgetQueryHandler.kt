@@ -15,7 +15,6 @@ import com.helltar.vusan.telegram.tallyAnswer
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Duration.Companion.seconds
 import org.telegram.telegrambots.meta.api.objects.User
 import org.telegram.telegrambots.meta.api.objects.chat.Chat
@@ -75,7 +74,7 @@ internal class WidgetQueryHandler(
 
     // counts waiting to be published, per widget, and who is publishing them; see [publish]
     private val unpublished = ConcurrentHashMap.newKeySet<String>()
-    private val publishers = ConcurrentHashMap<String, Mutex>()
+    private val publishing = ConcurrentHashMap.newKeySet<String>()
 
     suspend fun handle(query: WidgetPress) {
         val widget =
@@ -146,23 +145,22 @@ internal class WidgetQueryHandler(
 
     /**
      * Writes the latest counts to telegram, at most once a second per widget, which is as often as telegram
-     * takes a shared widget's edits. Presses arriving meanwhile only mark the widget; whoever holds its lock
+     * takes a shared widget's edits. Presses arriving meanwhile only mark the widget; whoever is publishing it
      * publishes the newest counts once more, so a burst costs two edits rather than one per press.
      */
     private suspend fun publish(holder: WidgetRecord) {
         val key = "${holder.chatId}:${holder.messageId}"
-        val mutex = publishers.computeIfAbsent(key) { Mutex() }
 
         unpublished += key
 
-        while (key in unpublished && mutex.tryLock()) {
+        while (key in unpublished && publishing.add(key)) {
             try {
                 while (unpublished.remove(key)) {
                     registry.find(holder.chatId, holder.messageId)?.publicData?.let { edit(holder, it) }
                     delay(PUBLISH_INTERVAL)
                 }
             } finally {
-                mutex.unlock()
+                publishing.remove(key)
             }
         }
     }
