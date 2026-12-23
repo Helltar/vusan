@@ -77,7 +77,7 @@ internal fun String.splitIntoMessages(maxChars: Int): List<String> {
 
 private fun String.cutWithin(room: Int): Int {
     // a space inside `<a href=…>` is no place to cut
-    val markup = (HTML_TAG.findAll(this) + HTML_ENTITY.findAll(this)).map { it.range }.takeWhile { it.first <= room || it.last <= room }.toList()
+    val markup = listOf(HTML_TAG, HTML_ENTITY).flatMap { kind -> kind.findAll(this).map { it.range }.takeWhile { it.first <= room } }
 
     fun spanAt(index: Int): IntRange? = markup.firstOrNull { index > it.first && index <= it.last }
 

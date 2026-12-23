@@ -3,7 +3,8 @@ package com.helltar.vusan.telegram.delivery
 // the formatting fallback wraps the agent's reply (telegram-subset HTML) in a standalone responsive page, so
 // the structure survives a rejected message; it adapts to phone and desktop widths and light/dark themes.
 // a strict Content-Security-Policy (no scripts, no remote loads) neutralizes markup injected into the model:
-// the file is opened locally, where a stray `<script>` would run with a file:// origin. the body is embedded
+// the file is opened locally, where a stray `<script>` would run with a file:// origin. forms and a changed base
+// address are named apart, since `default-src` does not cover them. the body is embedded
 // verbatim because the CSP, not escaping, makes it safe, and the surviving tags are exactly what should
 // render.
 
@@ -15,7 +16,7 @@ internal fun htmlReplyDocument(body: String): String =
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>$REPLY_DOCUMENT_TITLE</title>
 <style>
 :root { color-scheme: light dark; --bg:#ffffff; --fg:#1c1c1e; --muted:#8a8a8e; --link:#0a7cff; --code-bg:#f2f2f7; --quote:#c7c7cc; }

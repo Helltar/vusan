@@ -58,8 +58,9 @@ private val htmlCodeRegex = Regex("""<(pre|code)\b.*?</\1>""", RegexOption.DOT_M
 // places. existing entities survive and only bare characters are escaped.
 private val bareAmpersandRegex = Regex("""&(?!(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);)""")
 
+// a `<br>` inside backticks is what the code says, so the code goes first and leaves it escaped
 internal fun String.withModelMarkupRepaired(): String =
-    replace(brTagRegex, "\n").withMarkdownCodeAsHtml()
+    withMarkdownCodeAsHtml().replace(brTagRegex, "\n")
 
 private fun String.withMarkdownCodeAsHtml(): String {
     if (!contains('`')) return this
@@ -110,10 +111,18 @@ internal fun rethrowIfRateLimited(error: Throwable) {
 }
 
 // an unanswered send may have arrived, and every fallback resends in another shape: a video that timed out
-// while telegram processed it would show up twice. one that never left says nothing about the payload, and
-// [withSendRetry] repeats it whole.
+// while telegram processed it would show up twice, and a 5xx from its gateway leaves the same doubt. one that
+// never left says nothing about the payload, and [withSendRetry] repeats it whole.
 internal fun rethrowIfUnanswered(error: Throwable) {
-    if (error.isUnanswered() || error.isUnsent()) throw error
+    if (error.isTelegramUnavailable()) throw error
+}
+
+// what every fallback asks first: only a payload telegram refused is worth sending in another shape
+private fun rethrowUnlessRefused(error: Throwable, replyParameters: ReplyParameters?) {
+    rethrowIfReplyNotFound(error, replyParameters)
+    rethrowIfRateLimited(error)
+    rethrowIfChatUnreachable(error)
+    rethrowIfUnanswered(error)
 }
 
 // the longest wait a turn stands for. telegram can ask for minutes, which is worse than an unsent message: a
@@ -210,10 +219,28 @@ internal suspend fun sendWithCaptionHtmlFallback(
             if (e.isEntityParseError()) {
                 log.warn { "Telegram rejected caption HTML, sending the caption as a $FALLBACK_DOCUMENT_FILENAME file" }
                 send(null, null)
-                sendTextAsDocument(client, target, html, formattingFileNotice, replyParameters)
+                sendCaptionApart(client, target, html, formattingFileNotice, replyParameters)
             } else throw e
         }
         .getOrThrow()
+}
+
+// the media is in the chat by now, so whatever becomes of its caption stays here: thrown up, it would send the
+// media again, whole or as a document. a chat that is gone is still the caller's to know.
+private suspend fun sendCaptionApart(
+    client: TelegramClient,
+    target: Destination,
+    html: String,
+    formattingFileNotice: String,
+    replyParameters: ReplyParameters?,
+) {
+    runCatching {
+        withSendRetry(target.chat.id) { sendTextAsDocument(client, target, html, formattingFileNotice, replyParameters) }
+    }.onFailure { e ->
+        e.rethrowIfCancellation()
+        rethrowIfChatUnreachable(e)
+        log.warn(e) { "the caption of a sent file was lost for chat=${target.chat.id}" }
+    }
 }
 
 internal suspend fun sendMediaWithDocumentFallback(
@@ -233,19 +260,13 @@ internal suspend fun sendMediaWithDocumentFallback(
     runCatching { send() }
         .recoverCatching { e ->
             e.rethrowIfCancellation()
-            rethrowIfReplyNotFound(e, replyParameters)
-            rethrowIfRateLimited(e)
-            rethrowIfChatUnreachable(e)
-            rethrowIfUnanswered(e)
+            rethrowUnlessRefused(e, replyParameters)
             log.warn(e) { "$mediaLabel failed for chat=${target.chat.id}, retrying as document" }
             sendDocumentWithCaptionFallback(client, target, bytes, filename, caption, replyParameters, formattingFileNotice, replyMarkup, ping)
         }
         .onFailure { e ->
             e.rethrowIfCancellation()
-            rethrowIfReplyNotFound(e, replyParameters)
-            rethrowIfRateLimited(e)
-            rethrowIfChatUnreachable(e)
-            rethrowIfUnanswered(e)
+            rethrowUnlessRefused(e, replyParameters)
             log.warn(e) { "$mediaLabel document fallback failed for chat=${target.chat.id}, falling back to text" }
             onTextFallback()
         }
@@ -260,10 +281,7 @@ internal suspend fun sendOrFallback(
 ) {
     runCatching { send() }.onFailure { e ->
         e.rethrowIfCancellation()
-        rethrowIfReplyNotFound(e, replyParameters)
-        rethrowIfRateLimited(e)
-        rethrowIfChatUnreachable(e)
-        rethrowIfUnanswered(e)
+        rethrowUnlessRefused(e, replyParameters)
         log.warn(e) { "$failureMessage chat=${target.chat.id}" }
         onFallback()
     }
@@ -319,9 +337,7 @@ internal suspend fun sendTextAsDocument(
         )
     }.recoverCatching { e ->
         e.rethrowIfCancellation()
-        rethrowIfRateLimited(e)
-        rethrowIfChatUnreachable(e)
-        rethrowIfUnanswered(e)
+        rethrowUnlessRefused(e, replyParameters)
         log.warn(e) { "Document fallback failed for chat=${target.chat.id}, sending plain text" }
         sendTextMessage(client, target, text, parseMode = null, replyParameters = replyParameters, replyMarkup = replyMarkup)
     }.getOrThrow()
@@ -345,9 +361,7 @@ internal suspend fun sendMarkdownDocument(
         )
     }.recoverCatching { e ->
         e.rethrowIfCancellation()
-        rethrowIfRateLimited(e)
-        rethrowIfChatUnreachable(e)
-        rethrowIfUnanswered(e)
+        rethrowUnlessRefused(e, replyParameters)
         log.warn(e) { "Markdown document fallback failed for chat=${target.chat.id}, sending plain text" }
         sendTextMessage(client, target, markdown, parseMode = null, replyParameters = replyParameters)
     }.getOrThrow()

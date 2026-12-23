@@ -105,7 +105,7 @@ before the send: `<br>`-style tags become real newlines, a fenced block becomes 
 `<code>`, with bare `<`/`>`/`&` escaped inside — a message that would have gone out with literal backticks, or
 been rejected whole, arrives formatted. Rejected reply text is re-sent as a `message.html` document (`telegram/delivery/HtmlReplyDocument.kt` — a
 standalone, responsive, light/dark page with a no-script CSP) so the formatting still arrives; a rejected caption
-resends the media captionless and delivers the caption the same way; localized notices fall back to plain text.
+resends the media captionless and delivers the caption the same way, a failure there never sending the media again; localized notices fall back to plain text.
 
 ## Rich messages
 
@@ -165,7 +165,7 @@ document needs the same connection.
 ## A send nobody answered
 
 A timeout or a dropped connection with no API error behind it
-(`TelegramErrors.isUnanswered`) is not a rejection: Telegram may have delivered the message and only the answer
+(`TelegramErrors.isUnanswered`), or a 5xx from Telegram's gateway, is not a rejection: Telegram may have delivered the message and only the answer
 was lost, which is common for a video it is still processing. The fallbacks rethrow it rather than send the
 payload again in another shape, and `TelegramDelivery` treats the item as possibly arrived — no transcript row,
 and the caption that rode on it is not repeated as a message. The client waits `TELEGRAM_IO_TIMEOUT` (`Main.kt`)

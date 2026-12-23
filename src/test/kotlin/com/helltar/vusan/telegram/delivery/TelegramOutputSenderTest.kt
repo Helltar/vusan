@@ -193,6 +193,23 @@ class TelegramOutputSenderTest {
         assertEquals(listOf("sendPhoto", "sendPhoto", "sendDocument"), client.methods)
     }
 
+    // the photo is in the chat by then, so nothing that happens to its caption may send it again
+    @Test
+    fun `a caption that cannot follow its photo does not send the photo twice`() = runBlocking {
+        val client = RecordingClient(failHtmlCaptionOnce = true, failDocument = true, failHtmlText = true)
+
+        TelegramOutputSender.send(
+            client = client.proxy,
+            item = BotOutput.Photo(byteArrayOf(1, 2, 3), "chart.png"),
+            target = Destination(ChatRef(1L)),
+            replyParameters = null,
+            caption = "<b>broken",
+            formattingFileNotice = "notice",
+        )
+
+        assertEquals(listOf("sendPhoto", "sendPhoto", "sendDocument", "sendMessage"), client.methods)
+    }
+
     @Test
     fun `text reply with rejected formatting is sent as a document`() = runBlocking {
         val client = RecordingClient(failHtmlText = true)

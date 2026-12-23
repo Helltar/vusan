@@ -132,6 +132,11 @@ class TelegramSendFallbacksTest {
     }
 
     @Test
+    fun `keeps a br the code itself is about`() {
+        assertEquals("use <code>&lt;br&gt;</code>\nhere", "use `<br>`<br>here".withModelMarkupRepaired())
+    }
+
+    @Test
     fun `still turns br tags into newlines`() {
         assertEquals("one\ntwo\n<code>three</code>", "one<br>two<br/>`three`".withModelMarkupRepaired())
     }
