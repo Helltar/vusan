@@ -122,9 +122,9 @@ With the [group log](configuration.md#group-log) on, Vusan records every message
 - **Forgetting** — only the bot's owner can erase it, with `/forget` in their private chat: either
   the group's log and diary, or everything about the group, its memory and every person's
   conversation with Vusan there included. With the first, conversations stay but lose what Vusan had
-  read out of the log for them; a recap already written from it keeps its words. Scheduled tasks stay. Asking Vusan to forget does
-  nothing, and `/clear` does not touch the log, since it belongs to the group, not to whoever ran
-  the command.
+  read out of the log for them; a recap already written from it keeps its words. Scheduled tasks
+  stay. Asking Vusan to forget does nothing, and `/clear` does not touch the log, since it belongs
+  to the group, not to whoever ran the command.
 
 ### Answering without a mention
 

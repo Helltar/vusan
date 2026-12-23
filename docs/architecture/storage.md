@@ -41,6 +41,8 @@ never rebuild a key, so two installations could drift apart.
 
 ## Tables
 
+Times are UTC text of one width (`utcTimestamp`), so text order is time order whatever `TZ` says.
+
 Rows key on Telegram's own ids, as numbers. A conversation is one person in one chat, so a private
 exchange never replays as that person's words in a group.
 
