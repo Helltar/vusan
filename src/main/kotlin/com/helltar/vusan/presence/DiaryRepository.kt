@@ -4,6 +4,7 @@ import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.ChatDiaryLookBackTable
 import com.helltar.vusan.infra.tables.ChatDiaryTable
+import com.helltar.vusan.infra.tables.GroupLogTable
 import com.helltar.vusan.request.ChatRef
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -15,6 +16,7 @@ import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.upsert
+import java.time.Instant
 import java.time.LocalDate
 
 /** What the bot wrote about one day of one group. */
@@ -96,10 +98,16 @@ class DiaryRepository {
             .map { ChatRef(it[ChatDiaryTable.chatId]) }
     }
 
-    suspend fun store(chat: ChatRef, entry: DiaryEntry) {
+    /**
+     * Stores [entry]; with [writtenFrom], only while the log still holds a message of that time, and answers
+     * whether it did. Writing takes a model call, and a chat forgotten meanwhile must not come back as its diary.
+     */
+    suspend fun store(chat: ChatRef, entry: DiaryEntry, writtenFrom: ClosedRange<Instant>? = null): Boolean {
         require(entry.content.isNotBlank()) { "A diary entry must not be blank" }
 
-        dbTransaction {
+        return dbTransaction {
+            if (writtenFrom != null && !isLogged(chat, writtenFrom)) return@dbTransaction false
+
             ChatDiaryTable.upsert(
                 onUpdate = { it[ChatDiaryTable.content] = entry.content },
             ) {
@@ -107,8 +115,21 @@ class DiaryRepository {
                 it[day] = entry.day.toString()
                 it[content] = entry.content
             }
+
+            true
         }
     }
+
+    private fun isLogged(chat: ChatRef, period: ClosedRange<Instant>): Boolean =
+        GroupLogTable
+            .select(GroupLogTable.id)
+            .where {
+                (GroupLogTable.chatId eq chat.id) and
+                        (GroupLogTable.sentAt greaterEq period.start) and
+                        (GroupLogTable.sentAt lessEq period.endInclusive)
+            }
+            .limit(1)
+            .any()
 
     suspend fun hasLookBack(chat: ChatRef, span: DiarySpan): Boolean = dbRead {
         ChatDiaryLookBackTable
@@ -156,10 +177,24 @@ class DiaryRepository {
             .filter { it.span.lastDay >= from }
     }
 
-    suspend fun storeLookBack(chat: ChatRef, lookBack: DiaryLookBack) {
+    /** Stores [lookBack] while the entries it was written from are still there, and answers whether it did. */
+    suspend fun storeLookBack(chat: ChatRef, lookBack: DiaryLookBack): Boolean {
         require(lookBack.content.isNotBlank()) { "A diary look-back must not be blank" }
 
-        dbTransaction {
+        return dbTransaction {
+            val hasEntries =
+                ChatDiaryTable
+                    .select(ChatDiaryTable.day)
+                    .where {
+                        inChat(chat) and
+                                (ChatDiaryTable.day greaterEq lookBack.span.firstDay.toString()) and
+                                (ChatDiaryTable.day lessEq lookBack.span.lastDay.toString())
+                    }
+                    .limit(1)
+                    .any()
+
+            if (!hasEntries) return@dbTransaction false
+
             ChatDiaryLookBackTable.upsert(
                 onUpdate = { it[ChatDiaryLookBackTable.content] = lookBack.content },
             ) {
@@ -168,6 +203,8 @@ class DiaryRepository {
                 it[firstDay] = lookBack.span.firstDay.toString()
                 it[content] = lookBack.content
             }
+
+            true
         }
     }
 }

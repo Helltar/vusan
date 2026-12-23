@@ -5,6 +5,7 @@ import com.helltar.vusan.infra.Db.dbRead
 import com.helltar.vusan.infra.Db.dbTransaction
 import com.helltar.vusan.infra.tables.TelegramPollsTable
 import com.helltar.vusan.outbox.BotOutput
+import com.helltar.vusan.request.ChatRef
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
@@ -62,6 +63,11 @@ class PollRegistry(private val retention: Duration = DEFAULT_RETENTION) {
         TelegramPollsTable.deleteWhere {
             TelegramPollsTable.createdAt less now.minusMillis(retention.inWholeMilliseconds)
         }
+    }
+
+    /** Drops the polls sent to [chat], so an answer that still comes is recorded nowhere. */
+    suspend fun forget(chat: ChatRef): Int = dbTransaction {
+        TelegramPollsTable.deleteWhere { TelegramPollsTable.chatId eq chat.id }
     }
 
     suspend fun find(pollId: String): SentPoll? =

@@ -76,16 +76,19 @@ semantic recap is deleted with the raw transcript.
 group log is kept. The command menu lists it only in that chat (`BotCommandScopeChat` for the owner's id), and
 from anyone else, or from a group, it is logged and answered with nothing. `callback/ForgetMenuHandler.kt`
 sends one message and edits it through three steps — the groups with a record
-(`GroupLogRepository.recordedChats`, a diary without messages included, titles read with `getChat` or the id
+(`ChatErasure.recordedChats`, a group with only a diary, a memory or conversations left included, titles read with `getChat` or the id
 where the bot is gone), how much to forget, a confirmation — carrying the state in the button data
 (`forget:pick:<id>`, `forget:all:<id>`, `forget:yes-all:<id>`), so a restart loses nothing. `CallbackRouter`
 checks the owner and the private chat on every press, and every press is answered once.
 
-`ChatErasure` does the work: the log with its index and readings and the diary, or with everything also the
+`ChatErasure` does the work: the log with its index and readings, the diary and the chat's polls, or with everything also the
 group's memory and every person's conversation there (`ConversationRepository.clearChat`, revisions counted up
 as `/clear` does); a turn running in the chat takes no lock here, but it read its revision when it started
 (`revisionForTurn`, which makes the conversation's row if it has none, so a wipe has something to count on)
-and `appendInteraction` stores nothing once the revision moved; the kept requests of the chat go
+and `appendInteraction` stores nothing once the revision moved; with the log alone, the conversations stay but the
+results of `GROUP_LOG_TOOLS` in them are emptied and their revision raised (`dropToolResults`), while a recap
+written from such a result keeps its words; a diary entry being written meanwhile is not stored, since its log is
+gone; the kept requests of the chat go
 (`AgentRunner.forgetSentRequestsIn`), and scheduled tasks stay. The rows go with `secure_delete` on every
 connection, the index is merged, and `Db.checkpoint` empties the WAL, so the file holds nothing of it — unless
 a reader still holds part of the WAL then, which leaves that part to the next checkpoint and is logged as a

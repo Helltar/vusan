@@ -112,7 +112,8 @@ class Diary(
         val earlier = repository.since(chat, day.minusDays(KEPT_DAYS)).takeLast(EARLIER_ENTRIES)
         val content = writer.write(day, transcript, earlier) ?: return
 
-        repository.store(chat, DiaryEntry(day, content))
+        val stored = repository.store(chat, DiaryEntry(day, content), writtenFrom = day.startOfDay()..day.plusDays(1).startOfDay().minusMillis(1))
+        if (!stored) return log.info { "diary entry dropped: chat=[$chat] day=[$day], its log was erased meanwhile" }
 
         log.info { "diary entry written: chat=[$chat] day=[$day] messages=[$written] chars=[${content.length}]" }
     }
@@ -148,7 +149,8 @@ class Diary(
         val earlier = repository.latestLookBack(chat, span.period, before = span.firstDay)
         val content = writer.lookBack(span, entries, earlier) ?: return
 
-        repository.storeLookBack(chat, DiaryLookBack(span, content))
+        if (!repository.storeLookBack(chat, DiaryLookBack(span, content)))
+            return log.info { "diary look-back dropped: chat=[$chat] from=[${span.firstDay}], its entries were erased meanwhile" }
 
         log.info {
             "diary look-back written: chat=[$chat] period=[${span.period}] from=[${span.firstDay}] " +

@@ -68,6 +68,15 @@ class MemoryRepository(private val maxEntriesPerScope: Int = MAX_ENTRIES_PER_SCO
         deleted > 0
     }
 
+    /** The groups something is remembered about. */
+    suspend fun groups(): List<ChatRef> = dbRead {
+        MemoryTable
+            .select(MemoryTable.ownerId)
+            .where { MemoryTable.scope eq MemoryScope.CHAT.name }
+            .withDistinct()
+            .map { ChatRef(it[MemoryTable.ownerId]) }
+    }
+
     suspend fun clearScope(owner: MemoryOwner): Int = dbTransaction {
         MemoryTable.deleteWhere { ownedBy(owner) }
     }

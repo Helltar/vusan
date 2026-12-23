@@ -58,6 +58,7 @@ import com.helltar.vusan.telegram.profilePhotoReference
 import com.helltar.vusan.telegram.tools.TelegramToolSets
 import com.helltar.vusan.telegram.tools.sticker.StickerCatalog
 import com.helltar.vusan.tools.ToolCatalogFactory
+import com.helltar.vusan.tools.grouplog.GROUP_LOG_TOOLS
 import com.helltar.vusan.tools.imagegen.resolveSelfImage
 import com.helltar.vusan.tools.sandbox.SandboxClient
 import com.helltar.vusan.tools.vision.ImageVisionClient
@@ -377,7 +378,7 @@ private suspend fun runBot() = coroutineScope {
                 telegramUrl = telegramUrl,
                 icons = interfaceIcons,
                 widgets = widgets,
-                erasure = groupLog?.let { ChatErasure(it, memory, conversation, agentRunner::forgetSentRequestsIn) },
+                erasure = groupLog?.let { ChatErasure(it, memory, conversation, GROUP_LOG_TOOLS, { chat -> polls?.forget(chat) }, agentRunner::forgetSentRequestsIn) },
                 taskTags = TaskTagHandler(telegramClient, tasks, taskMenu),
             )
 

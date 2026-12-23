@@ -8,8 +8,9 @@ import com.helltar.vusan.request.ChatRef
 
 /**
  * Forgets a group for the bot's owner: its log and diary, or with [Scope.EVERYTHING] also what the bot keeps
- * about the group and every person's conversation with it there. Scheduled tasks stay, being somebody's
- * reminders rather than a record.
+ * about the group and every person's conversation with it there. A conversation that stays loses what its turns
+ * had read out of the log, though a recap already written from it keeps its own words. Scheduled tasks stay,
+ * being somebody's reminders rather than a record.
  *
  * The rows go with their pages zeroed (`secure_delete`), the search index is merged, and the write-ahead log is
  * emptied, so nothing is left in the database file; copies of it elsewhere are out of reach.
@@ -18,6 +19,10 @@ class ChatErasure(
     private val groupLog: GroupLogRepository,
     private val memory: MemoryRepository,
     private val conversation: ConversationRepository,
+    // the tools whose results quote the log, which history keeps as it keeps any tool's
+    private val logTools: Set<String>,
+    // drops what the chat's polls asked, whose answers the log records
+    private val forgetPolls: suspend (ChatRef) -> Unit,
     // drops the requests kept in memory for the chat's conversations, which carry what the log said
     private val forgetSentRequests: (ChatRef) -> Unit,
 ) {
@@ -33,14 +38,27 @@ class ChatErasure(
         val people: Long = 0,
     )
 
-    suspend fun recordedChats(): List<RecordedChat> = groupLog.recordedChats()
+    /**
+     * Every group there is something to forget about. One whose log and diary are gone still may have a memory and
+     * conversations, and must not drop out of reach with them.
+     */
+    suspend fun recordedChats(): List<RecordedChat> {
+        val logged = groupLog.recordedChats()
+        val others = (memory.groups() + conversation.groups()).toSet() - logged.mapTo(mutableSetOf()) { it.chat }
+
+        return logged + others.map { RecordedChat(it, messages = 0L, firstAt = null, lastAt = null, diaryDays = 0L) }
+    }
 
     suspend fun erase(chat: ChatRef, scope: Scope): Erased {
         val log = groupLog.clear(chat)
 
         val erased =
             when (scope) {
-                Scope.LOG_AND_DIARY -> Erased(log.messages, log.diaryEntries)
+                Scope.LOG_AND_DIARY -> {
+                    conversation.dropToolResults(chat, logTools)
+
+                    Erased(log.messages, log.diaryEntries)
+                }
 
                 Scope.EVERYTHING -> {
                     val memories = memory.clearScope(chat.memoryOwner)
@@ -50,6 +68,7 @@ class ChatErasure(
                 }
             }
 
+        forgetPolls(chat)
         forgetSentRequests(chat)
         Db.checkpoint()
 

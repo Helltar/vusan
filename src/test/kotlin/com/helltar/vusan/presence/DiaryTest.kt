@@ -54,6 +54,24 @@ class DiaryTest {
         assertEquals("2026-10-03: the ferry won, and bob still owes the tent", diary.blockFor(CHAT))
     }
 
+    // the owner forgets the group while the model is still writing its day
+    @Test
+    fun `an entry whose log was erased while it was written is not stored`() = runBlocking {
+        val writer =
+            object : DiaryWriter by FakeWriter("the ferry won") {
+                override suspend fun write(day: LocalDate, transcript: String, earlier: List<DiaryEntry>): String {
+                    groupLog.clear(CHAT)
+
+                    return "the ferry won"
+                }
+            }
+
+        fillYesterday(messages = 15)
+        diary(writer).catchUp()
+
+        assertTrue(repository.between(CHAT, yesterday, yesterday).isEmpty())
+    }
+
     @Test
     fun `the writer is shown the day's transcript and the entries before it`() = runBlocking {
         val writer = FakeWriter("the ferry won")
@@ -156,6 +174,7 @@ class DiaryTest {
         val other = testChat(-200)
         val week = DiarySpan(DiaryPeriod.WEEK, LocalDate.parse("2026-09-21"))
 
+        listOf(CHAT, other).forEach { repository.store(it, DiaryEntry(week.firstDay, "a monday")) }
         repository.store(CHAT, DiaryEntry(yesterday, "the ferry won"))
         repository.storeLookBack(CHAT, DiaryLookBack(week, "a week of ferries"))
         repository.store(other, DiaryEntry(yesterday, "the bridge reopened"))
@@ -193,8 +212,8 @@ class DiaryTest {
         val writer = FakeWriter("unused", lookBackText = "september, the month of the ferry")
         val august = DiarySpan(DiaryPeriod.MONTH, LocalDate.parse("2026-08-01"))
 
-        repository.storeLookBack(CHAT, DiaryLookBack(august, "august was all about the bridge"))
         repository.store(CHAT, DiaryEntry(LocalDate.parse("2026-08-31"), "the bridge closed"))
+        repository.storeLookBack(CHAT, DiaryLookBack(august, "august was all about the bridge"))
         repository.store(CHAT, DiaryEntry(LocalDate.parse("2026-09-10"), "the ferry was bought"))
         repository.store(CHAT, DiaryEntry(LocalDate.parse("2026-09-30"), "the ferry sailed"))
 
@@ -222,6 +241,7 @@ class DiaryTest {
     fun `the block leads with the month and the week, then the days`() = runBlocking {
         val diary = diary(FakeWriter("unused"))
 
+        listOf("2026-08-05", "2026-09-25").forEach { repository.store(CHAT, DiaryEntry(LocalDate.parse(it), "long ago")) }
         repository.storeLookBack(CHAT, DiaryLookBack(DiarySpan(DiaryPeriod.MONTH, LocalDate.parse("2026-08-01")), "august"))
         repository.storeLookBack(CHAT, DiaryLookBack(DiarySpan(DiaryPeriod.MONTH, LocalDate.parse("2026-09-01")), "september"))
         repository.storeLookBack(CHAT, DiaryLookBack(DiarySpan(DiaryPeriod.WEEK, LocalDate.parse("2026-09-21")), "a week"))

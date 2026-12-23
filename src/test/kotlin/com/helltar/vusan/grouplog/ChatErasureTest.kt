@@ -31,7 +31,7 @@ class ChatErasureTest {
     private val memory = MemoryRepository()
     private val conversation = ConversationRepository()
     private val forgotten = mutableListOf<ChatRef>()
-    private val erasure = ChatErasure(groupLog, memory, conversation) { forgotten += it }
+    private val erasure = ChatErasure(groupLog, memory, conversation, logTools = setOf("readGroupLog"), forgetPolls = {}) { forgotten += it }
 
     @BeforeTest
     fun setUp() {
@@ -85,6 +85,41 @@ class ChatErasureTest {
         assertEquals(2L to 1L, listed.getValue(CHAT).messages to listed.getValue(CHAT).diaryDays)
         assertEquals(0L to 1L, listed.getValue(OTHER).messages to listed.getValue(OTHER).diaryDays)
         assertEquals(null, listed.getValue(OTHER).firstAt)
+    }
+
+    // history keeps a tool's result, and this one is the log itself
+    @Test
+    fun `what a conversation read out of the log goes with the log, and a turn under way stores nothing it read`() = runBlocking {
+        val scope = testScope(userId = 1, chatId = -100)
+        val revision = conversation.revisionForTurn(scope)
+
+        val turns =
+            listOf(
+                ChatTurn(ChatRole.USER, "what did I miss"),
+                ChatTurn(ChatRole.TOOL_CALL, "{}", toolCallId = "a", toolName = "readGroupLog"),
+                ChatTurn(ChatRole.TOOL_RESULT, "the ferry leaves at seven", toolCallId = "a", toolName = "readGroupLog"),
+                ChatTurn(ChatRole.TOOL_CALL, "{}", toolCallId = "b", toolName = "readPage"),
+                ChatTurn(ChatRole.TOOL_RESULT, "a page", toolCallId = "b", toolName = "readPage"),
+            )
+
+        conversation.appendInteraction(scope, turns)
+        erasure.erase(CHAT, ChatErasure.Scope.LOG_AND_DIARY)
+
+        val kept = conversation.load(scope).interactions.single().turns.filter { it.role == ChatRole.TOOL_RESULT }.map { it.content }
+        assertEquals("a page", kept.last())
+        assertTrue("ferry" !in kept.first(), kept.first())
+        assertEquals(null, conversation.appendInteraction(scope, turns, readAtRevision = revision))
+    }
+
+    @Test
+    fun `a chat whose log is gone is listed while something else is kept about it`() = runBlocking {
+        fill(CHAT)
+        erasure.erase(CHAT, ChatErasure.Scope.LOG_AND_DIARY)
+
+        assertEquals(listOf(CHAT to 0L), erasure.recordedChats().map { it.chat to it.messages })
+
+        erasure.erase(CHAT, ChatErasure.Scope.EVERYTHING)
+        assertTrue(erasure.recordedChats().isEmpty())
     }
 
     private suspend fun fill(chat: ChatRef) {

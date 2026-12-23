@@ -39,7 +39,7 @@ class ForgetMenuHandlerTest {
     private lateinit var tempDir: Path
 
     private val groupLog = GroupLogRepository(ZoneOffset.UTC)
-    private val erasure = ChatErasure(groupLog, MemoryRepository(), ConversationRepository()) {}
+    private val erasure = ChatErasure(groupLog, MemoryRepository(), ConversationRepository(), logTools = emptySet(), forgetPolls = {}) {}
     private val messages = Messages.of(Language.ENGLISH)
     private val client = RecordingClient()
     private val menu = ForgetMenuHandler(client.proxy, erasure, ZoneOffset.UTC)

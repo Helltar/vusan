@@ -15,6 +15,10 @@ import com.helltar.vusan.tools.suspendToolGuard
 import java.time.Instant
 import java.time.ZoneId
 
+/** Every tool whose result quotes the log, for whoever erases a log and what was read out of it. */
+val GROUP_LOG_TOOLS: Set<String> =
+    setOf(GroupLogTools::readGroupLog.name, GroupLogTools::readAroundMessage.name, GroupLogSearchTools::searchGroupLog.name)
+
 /** The group's own record, kept for good: read by date, and read around one message. */
 class GroupLogTools(
     private val reader: GroupLogReader,

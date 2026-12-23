@@ -163,7 +163,8 @@ class ConversationRepository {
         val summaryThrough = loadSummary(scope).throughMessageId
         if (summaryThrough == 0L) return@dbTransaction 0
 
-        val interactions = loadRows(scope).toInteractions()
+        // ids and dates only: the texts of a long conversation are megabytes, and this holds the write lock
+        val interactions = storedInteractions(scope)
         val overflow = (interactions.size - maxStoredInteractions).coerceAtLeast(0)
         val overflowIds = interactions.take(overflow).mapTo(mutableSetOf()) { it.id }
         val expiredIds =
@@ -173,12 +174,9 @@ class ConversationRepository {
                 .mapTo(mutableSetOf()) { it.id }
 
         val removableIds =
-            (overflowIds + expiredIds)
-                .filterTo(mutableSetOf()) { interactionId ->
-                    interactions
-                        .first { it.id == interactionId }
-                        .lastMessageId <= summaryThrough
-                }
+            interactions
+                .filter { it.lastMessageId <= summaryThrough && (it.id in overflowIds || it.id in expiredIds) }
+                .mapTo(mutableSetOf()) { it.id }
 
         if (removableIds.isEmpty()) return@dbTransaction 0
 
@@ -309,6 +307,34 @@ class ConversationRepository {
         ConversationsTable.select(ConversationsTable.revision).where { conversationRowIs(scope) }.any()
     }
 
+    /** The groups somebody has a conversation in. */
+    suspend fun groups(): List<ChatRef> = dbRead {
+        ConversationMessagesTable
+            .select(ConversationMessagesTable.chatId)
+            // a private chat's id is its person's own, and only a group's is negative
+            .where { ConversationMessagesTable.chatId less 0L }
+            .withDistinct()
+            .map { ChatRef(it[ConversationMessagesTable.chatId]) }
+    }
+
+    /**
+     * Empties what [tools] returned in every conversation of [chat], leaving the calls themselves. The revision
+     * counts it as a clear does, so a turn that read such a result before does not store it after.
+     */
+    suspend fun dropToolResults(chat: ChatRef, tools: Set<String>): Int = dbTransaction {
+        ConversationsTable.update({ ConversationsTable.chatId eq chat.id }) {
+            it[ConversationsTable.revision] = ConversationsTable.revision + 1L
+        }
+
+        ConversationMessagesTable.update({
+            (ConversationMessagesTable.chatId eq chat.id) and
+                    (ConversationMessagesTable.role eq ChatRole.TOOL_RESULT.name) and
+                    (ConversationMessagesTable.toolName inList tools)
+        }) {
+            it[content] = ERASED_RESULT
+        }
+    }
+
     private fun revisionOf(scope: ConversationScope): Long =
         ConversationsTable
             .select(ConversationsTable.revision)
@@ -316,6 +342,22 @@ class ConversationRepository {
             .singleOrNull()
             ?.get(ConversationsTable.revision)
             ?: 0L
+
+    private class StoredInteraction(val id: String, val lastMessageId: Long, val createdAt: Instant)
+
+    private fun storedInteractions(scope: ConversationScope): List<StoredInteraction> =
+        ConversationMessagesTable
+            .select(ConversationMessagesTable.id, ConversationMessagesTable.interactionId, ConversationMessagesTable.createdAt)
+            .where { conversationIs(scope) }
+            .groupBy { it[ConversationMessagesTable.interactionId] }
+            .map { (id, rows) ->
+                StoredInteraction(
+                    id = id,
+                    lastMessageId = rows.maxOf { it[ConversationMessagesTable.id].value },
+                    createdAt = rows.minOf { it[ConversationMessagesTable.createdAt] },
+                )
+            }
+            .sortedBy { it.lastMessageId }
 
     private fun loadRows(scope: ConversationScope): List<StoredRow> =
         ConversationMessagesTable
@@ -391,6 +433,9 @@ private fun List<StoredRow>.toInteractions(): List<ConversationInteraction> =
             )
         }
         .sortedBy { it.lastMessageId }
+
+// what stands where a tool's result quoted a log since erased
+private const val ERASED_RESULT = "(erased with the group's log)"
 
 /** What [ConversationRepository.clearChat] removed. */
 data class ClearedConversations(val messages: Int, val people: Long)
