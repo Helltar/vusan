@@ -67,7 +67,7 @@ with the bot's own handle and the allowlist.
 
 ## The command menu
 
-The runner's first act is `publishCommandMenu` (`telegram/CommandMenu.kt`): a `setMyCommands` call per
+Beside the first updates the runner calls `publishCommandMenu` (`telegram/CommandMenu.kt`): a `setMyCommands` call per
 `Language`, so the menu Telegram shows follows `TelegramCommands` without an operator step, `/sandbox`
 included only where a Regolith server is configured, `/forget` only in the owner's private chat. It writes the
 same list BotFather's `/setcommands` edits, which means a manual edit there is replaced on the next start. A

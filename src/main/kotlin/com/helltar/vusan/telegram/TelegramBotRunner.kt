@@ -45,8 +45,11 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication
 import org.telegram.telegrambots.longpolling.exceptions.TelegramApiErrorResponseException
 import org.telegram.telegrambots.longpolling.util.DefaultGetUpdatesGenerator
@@ -87,12 +90,13 @@ internal class TelegramBotRunner(
     // the sandbox server's client where one is configured: `/sandbox` reads through it, and the command menu
     // lists that command only where there is one
     private val sandboxClient: SandboxClient? = null,
-    private val floor: ChatFloor = ChatFloor(),
+    // shared with the runner, which asks what this side reports
+    private val floor: ChatFloor,
     // where the bot api is served: telegram's own server, or a local one
     private val telegramUrl: TelegramUrl = TelegramUrl.DEFAULT_URL,
     // shared with the task menu, so what one status learns about custom emoji holds for every button
-    private val icons: InterfaceIcons = InterfaceIcons(),
-    private val widgets: WidgetRegistry = WidgetRegistry(),
+    private val icons: InterfaceIcons,
+    private val widgets: WidgetRegistry,
     // what `/forget` erases with, where a group log is kept
     erasure: ChatErasure? = null,
     // answers the button naming whose task a post is
@@ -104,6 +108,8 @@ internal class TelegramBotRunner(
     private val heartbeat = Heartbeat()
 
     private val spool = UpdateSpool(SPOOL_RETENTION)
+
+    private val logOrder = Mutex()
 
     private val turns =
         AgentTurns(client, agent, delivery, inlineChoices, chatProfiles, voiceTranscriber, fileMemory, fallbackInUse, icons)
@@ -159,6 +165,35 @@ internal class TelegramBotRunner(
 
         owed.forEach { updates.trySend(it) }
 
+        // a start given up on takes its polling threads along; past here the job below closes them
+        runCatching { registerForUpdates(longPolling, updates, replayed) }
+            .onFailure { runCatching { longPolling.close() } }
+            .getOrThrow()
+
+        // handlers inherit this dispatcher instead of the single-threaded event loop of `suspend main`.
+        return scope.launch(Dispatchers.Default) {
+            try {
+                heartbeat.start()
+
+                // beside the updates, not ahead of them: it is a dozen calls, and an ephemeral command waiting
+                // behind them can miss the fifteen seconds it may be answered in
+                launch { client.publishCommandMenu(sandboxClient != null, accessPolicy.owner?.id.takeIf { forgetMenu != null }) }
+
+                processUpdates(updates, profile)
+            } finally {
+                heartbeat.close()
+
+                runCatching { longPolling.close() }
+                    .onFailure { log.warn(it) { "failed to stop long polling cleanly" } }
+            }
+        }
+    }
+
+    private suspend fun registerForUpdates(
+        longPolling: TelegramBotsLongPollingApplication,
+        updates: SendChannel<Update>,
+        replayed: Set<Int>,
+    ) {
         // the heartbeat hooks into the generator, which the session calls before every poll: the consumer is
         // skipped on an empty batch, so a quiet bot would look dead.
         // getMe has already proved the token, so a deleteWebhook failure here is telegram's and is waited
@@ -175,27 +210,14 @@ internal class TelegramBotRunner(
                         // blocking on purpose: the batch must be on disk before returning, because returning
                         // lets the next request confirm it to telegram. the session polls again only after
                         // this, so nothing else waits.
-                        runBlocking { spool.record(batch) }
+                        // one replayed already is not recorded again: nothing would settle it, and the next
+                        // start would replay it once more
+                        val fresh = batch.filter { it.updateId !in replayed }
+                        runBlocking { spool.record(fresh) }
 
-                        batch.forEach { if (it.updateId !in replayed) updates.trySend(it) }
+                        fresh.forEach { updates.trySend(it) }
                     }
                 }.onFailure { runCatching { longPolling.unregisterBot(botToken) } }.getOrThrow()
-            }
-        }
-
-        // handlers inherit this dispatcher instead of the single-threaded event loop of `suspend main`.
-        return scope.launch(Dispatchers.Default) {
-            heartbeat.start()
-
-            client.publishCommandMenu(sandboxClient != null, accessPolicy.owner?.id.takeIf { forgetMenu != null })
-
-            try {
-                processUpdates(updates, profile)
-            } finally {
-                heartbeat.close()
-
-                runCatching { longPolling.close() }
-                    .onFailure { log.warn(it) { "failed to stop long polling cleanly" } }
             }
         }
     }
@@ -203,57 +225,50 @@ internal class TelegramBotRunner(
     // for select's onTimeout, experimental but long-stable.
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun processUpdates(updates: ReceiveChannel<Update>, profile: BotProfile) = supervisorScope {
-        // every album and every person's run of lines waits for its own quiet period: in a deployment with a
-        // few busy chats the whole stream never goes quiet.
-        val pending = linkedMapOf<String, PendingBatch>()
+        val batches = MessageBatches()
 
         // a run of lines is one message to the agent when any of them calls the bot. an unaddressed run is
         // handled line by line, so ambient addressing judges single lines.
-        fun flushLines(parts: List<Message>) {
+        fun launchLines(parts: List<Message>) {
             if (parts.size > 1 && parts.any { shouldHandle(it, profile.userId, profile.usernames) })
                 launchHandling(parts.last()) { dispatcher.handleTextBatch(parts, profile) }
             else
                 parts.forEach { part -> launchHandling(part) { dispatcher.dispatch(part, profile) } }
         }
 
-        fun flush(batches: Collection<PendingBatch>) {
-            batches.forEach { batch ->
-                when (batch.kind) {
-                    PendingBatch.Kind.ALBUM -> launchHandling(batch.parts.first()) { dispatcher.handleGalleryUpdate(batch.parts, profile) }
-                    PendingBatch.Kind.LINES -> flushLines(batch.parts)
-                }
-            }
-        }
+        // the updates of a batch are settled only here: until its turn starts it is work nobody began, and a
+        // restart still owes it
+        suspend fun launchBatch(batch: MessageBatches.Batch) {
+            batch.updateIds.forEach { spool.settle(it) }
 
-        fun flushDue() {
-            val due = pending.filterValues { it.dueAtNanos <= System.nanoTime() }
-            due.keys.forEach(pending::remove)
-            flush(due.values)
+            when (batch.kind) {
+                MessageBatches.Kind.ALBUM -> launchHandling(batch.parts.first()) { dispatcher.handleGalleryUpdate(batch.parts, profile) }
+                MessageBatches.Kind.LINES -> launchLines(batch.parts)
+            }
         }
 
         while (isActive) {
             val update =
-                if (pending.isEmpty()) {
+                if (batches.isEmpty) {
                     updates.receiveCatching().getOrNull() ?: break
                 } else {
                     // select resolves receive vs timeout atomically; canceling a suspended receive (as
                     // withTimeout would) can drop an element already taken. null on both timeout and close.
-                    val wait = (pending.values.minOf { it.dueAtNanos } - System.nanoTime()).nanoseconds
-
                     select {
                         updates.onReceiveCatching { it.getOrNull() }
-                        onTimeout(wait.coerceAtLeast(Duration.ZERO)) { null }
+                        onTimeout(batches.nextDueIn) { null }
                     } ?: run {
                         if (updates.isClosedForReceive) break
 
-                        flushDue()
+                        batches.takeDue().forEach { launchBatch(it) }
                         continue
                     }
                 }
 
-            // settled here, album parts included: an interrupted turn is never replayed, and the spool only
-            // carries work nobody started.
-            spool.settle(update.updateId)
+            // settled before it is handled: an interrupted turn is never replayed, and the spool only carries work
+            // nobody started. a part of a batch waits for the rest, and is settled with them.
+            val batchKey = update.message?.batchKeyOrNull()
+            if (batchKey == null) spool.settle(update.updateId)
 
             val widgetQuery = update.widgetQuery?.let(::WidgetPress) ?: update.sharedWidgetQuery?.let(::WidgetPress)
 
@@ -302,56 +317,33 @@ internal class TelegramBotRunner(
             // ahead of the allowlist: lines from people the bot does not answer still show the chat is awake.
             message.reportToFloor()
 
-            if (!gate.passesAllowlist(message)) continue
+            if (!gate.passesAllowlist(message)) {
+                spool.settle(update.updateId)
+                continue
+            }
 
             recordGroupLog(message)
             learnSticker(message)
 
             // anything else from this person comes after their pending lines.
-            val linesKey = message.linesKeyOrNull()
-            val joinsLines = linesKey != null && message.joinsTextBatch()
+            if (batchKey?.kind != MessageBatches.Kind.LINES)
+                message.linesKeyOrNull()?.let(batches::take)?.let { launchBatch(it) }
 
-            if (linesKey != null && !joinsLines) pending.remove(linesKey)?.let { flush(listOf(it)) }
-
-            val albumKey = message.mediaGroupId?.let { "album:${message.chatId}:$it" }
-
-            when {
-                albumKey != null -> {
-                    val album = pending.getOrPut(albumKey) { PendingBatch(PendingBatch.Kind.ALBUM) }
-                    album.parts += message
-                    album.dueAtNanos = System.nanoTime() + ALBUM_QUIET_PERIOD.inWholeNanoseconds
-
-                    if (album.parts.size >= MAX_ALBUM_PARTS) {
-                        pending.remove(albumKey)
-                        launchHandling(message) { dispatcher.handleGalleryUpdate(album.parts, profile) }
-                    }
-                }
-
-                joinsLines -> {
-                    val lines = pending.getOrPut(linesKey) { PendingBatch(PendingBatch.Kind.LINES) }
-                    lines.parts += message
-                    lines.dueAtNanos = System.nanoTime() + LINES_QUIET_PERIOD.inWholeNanoseconds
-
-                    if (lines.parts.size >= MAX_LINES_PARTS) {
-                        pending.remove(linesKey)
-                        flushLines(lines.parts)
-                    }
-                }
-
-                else -> launchHandling(message) { dispatcher.dispatch(message, profile) }
-            }
+            if (batchKey != null)
+                batches.add(batchKey.kind, batchKey.key, message, update.updateId)?.let { launchBatch(it) }
+            else
+                launchHandling(message) { dispatcher.dispatch(message, profile) }
         }
 
-        flush(pending.values)
+        batches.takeAll().forEach { launchBatch(it) }
     }
 
-    // the parts of one album or one run of lines so far, and when the batch counts as complete.
-    private class PendingBatch(val kind: Kind) {
-        val parts = mutableListOf<Message>()
-        var dueAtNanos = 0L
+    private class BatchKey(val kind: MessageBatches.Kind, val key: String)
 
-        enum class Kind { ALBUM, LINES }
-    }
+    // the album or the run of lines this message is a part of, or null when it stands alone
+    private fun Message.batchKeyOrNull(): BatchKey? =
+        mediaGroupId?.let { BatchKey(MessageBatches.Kind.ALBUM, "album:$chatId:$it") }
+            ?: linesKeyOrNull()?.takeIf { joinsTextBatch() }?.let { BatchKey(MessageBatches.Kind.LINES, it) }
 
     // one person's lines in one chat and topic; a message without a sender of its own joins no run.
     private fun Message.linesKeyOrNull(): String? =
@@ -367,8 +359,10 @@ internal class TelegramBotRunner(
         val entry = message.toGroupLogEntry() ?: return
 
         // an edit changes what the chat said; otherwise a later recap keeps quoting text that is gone.
-        launchHandling(message) {
-            if (edited) repository.recordEdit(entry) else repository.record(entry)
+        // in the order they came: an edit written ahead of its message would find nothing to change and be lost.
+        // started on the loop itself, each takes its place at the lock before the next one is read
+        launchHandling(message, CoroutineStart.UNDISPATCHED) {
+            logOrder.withLock { if (edited) repository.recordEdit(entry) else repository.record(entry) }
         }
     }
 
@@ -410,8 +404,12 @@ internal class TelegramBotRunner(
     }
 
     // one bad update must neither kill the polling loop nor cancel sibling handlers.
-    private fun CoroutineScope.launchHandling(message: Message, block: suspend () -> Unit) {
-        launch {
+    private fun CoroutineScope.launchHandling(
+        message: Message,
+        start: CoroutineStart = CoroutineStart.DEFAULT,
+        block: suspend () -> Unit,
+    ) {
+        launch(start = start) {
             runCatching { block() }
                 .onFailure { e ->
                     e.rethrowIfCancellation()
@@ -456,21 +454,9 @@ internal class TelegramBotRunner(
         )
 
     private companion object {
-        // telegram caps an album at ten items.
-        const val MAX_ALBUM_PARTS = 10
-
         // how long an edit may still start a turn. the reply anchors to the original message, so past this
         // the exchange has moved on.
         val EDIT_TURN_WINDOW = 5.minutes
-
-        // album parts share a media_group_id but have no terminator; the album is complete once the stream
-        // stays quiet this long.
-        val ALBUM_QUIET_PERIOD = 1.seconds
-
-        // a person's run of lines is one message once quiet this long. every text reply waits this much, so
-        // it is no longer than split parts need.
-        val LINES_QUIET_PERIOD = 1.seconds
-        const val MAX_LINES_PARTS = 10
 
         // the oldest leftover message from the previous run still answered; an answer hours late reads worse
         // than the silence already given. shorter than telegram's 24-hour hold on purpose.
