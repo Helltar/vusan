@@ -444,7 +444,7 @@ class ModelPreflightTest {
     fun `xai's lists fill in the window, the efforts with none among them, and the eyes`() = runBlocking {
         val checked = assertIs<LlmProviderConfig.Xai>(xai("grok-4.3", ReasoningEffort.NONE).preflighted(xaiHttp(XAI_MODEL, XAI_LANGUAGE_MODEL_43), codexAuth = null))
 
-        assertEquals(listOf("https://api.x.ai/v1/models/grok-4.3", "https://api.x.ai/v1/language-models/grok-4.3"), xaiAsked)
+        assertEquals(listOf("https://api.grok.com/v1/models/grok-4.3", "https://api.grok.com/v1/language-models/grok-4.3"), xaiAsked)
         assertEquals("Bearer key", authorization?.get("Authorization"))
         assertEquals(1_000_000, checked.contextWindowTokens)
         assertEquals(true, checked.seesImages)

@@ -119,7 +119,7 @@ does not name stops startup, since DeepSeek would serve `medium` as `high`. A `f
 
 ## xAI (`xai`)
 
-`config/llm/XaiProvider` points `llm/openai/ResponsesClient` at `https://api.x.ai/v1/responses` with a key.
+`config/llm/XaiProvider` points `llm/openai/ResponsesClient` at `https://api.grok.com/v1/responses` with a key.
 What xAI reads differs from OpenAI and decides what goes along: the conversation's `prompt_cache_key`, which
 xAI routes on as on `x-grok-conv-id` to the server holding the prefix; `store: false` and the encrypted
 reasoning, replayed through the tool loop, since a request missing the reasoning before it is what xAI names

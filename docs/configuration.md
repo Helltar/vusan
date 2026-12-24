@@ -258,7 +258,7 @@ minutes.
 
 ### Video generation
 
-`XAI_API_KEY`, a key for [xAI's API](https://docs.x.ai/overview), turns on `generateVideo`,
+`XAI_API_KEY`, a key for [xAI's API](https://docs.grok.com/overview), turns on `generateVideo`,
 `editVideo` and `extendVideo`.
 
 | Variable               | Default                  | Description                                       |
@@ -269,8 +269,8 @@ minutes.
 | `XAI_VIDEO_VOICE`      | the model's own          | The voice Vusan speaks with in a video of itself. |
 
 - **Price** — billed per second of video, so the agent keeps clips short unless asked otherwise.
-- **Models** — `grok-imagine-video-1.5-lite` is a quarter of the price and makes no clip from
-  reference pictures or with Vusan in it. Edits and extensions always run on `grok-imagine-video`.
+- **Models** — `grok-imagine-video-1.5-lite` costs a quarter or less up to `720p` and makes no clip
+  from reference pictures or with Vusan in it. Edits and extensions always run on `grok-imagine-video`.
 - **Resolution** — a clip with reference pictures, Vusan, a last frame or a voice renders at
   `720p` at most, whatever is set.
 - **Voice** — one of xAI's preset voices, such as `eve` or `ara`.

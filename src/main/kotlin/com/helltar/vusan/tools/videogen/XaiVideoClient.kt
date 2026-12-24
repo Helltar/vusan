@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-private const val XAI_VIDEOS_URL = "https://api.x.ai/v1/videos"
+private const val XAI_VIDEOS_URL = "https://api.grok.com/v1/videos"
 
 // the only model that edits or extends a video; newer ones answer both with a 400
 private const val EDIT_MODEL = "grok-imagine-video"

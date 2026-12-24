@@ -21,8 +21,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
-private const val XAI_API_BASE_URL = "https://api.x.ai/v1"
-private const val XAI_MODELS_PAGE = "https://docs.x.ai/developers/models"
+private const val XAI_API_BASE_URL = "https://api.grok.com/v1"
+private const val XAI_MODELS_PAGE = "https://docs.grok.com/developers/models"
 
 private val log = KotlinLogging.logger("ModelPreflight")
 

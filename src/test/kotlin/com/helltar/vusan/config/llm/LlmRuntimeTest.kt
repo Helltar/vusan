@@ -288,7 +288,7 @@ class LlmRuntimeTest {
         runtime.client.complete(runtime.model, request(runtime.chatOptions.forConversation("1@-100")))
 
         val wire = sent.single()
-        assertEquals("https://api.x.ai/v1/responses", wire.url)
+        assertEquals("https://api.grok.com/v1/responses", wire.url)
         assertEquals("Bearer key", wire.headers["Authorization"])
         assertTrue(wire.body.getValue("prompt_cache_key").jsonPrimitive.content.startsWith("vusan-"))
         assertEquals("low", wire.body.getValue("reasoning").jsonObject.getValue("effort").jsonPrimitive.content)

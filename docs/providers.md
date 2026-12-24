@@ -72,7 +72,7 @@ LLM_API_KEY=sk-qwerty
 
 ## xAI
 
-`LLM_PROVIDER=xai` runs Vusan on [xAI's API](https://docs.x.ai) with a key from its
+`LLM_PROVIDER=xai` runs Vusan on [xAI's API](https://docs.grok.com) with a key from its
 [console](https://console.x.ai):
 
 ```dotenv
