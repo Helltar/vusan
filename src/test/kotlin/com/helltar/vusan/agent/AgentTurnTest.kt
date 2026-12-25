@@ -457,6 +457,60 @@ class AgentTurnTest {
             assertEquals(3, run.client.requests.size)
         }
 
+    // the silence was meant, only not called: no request is spent on hearing it again
+    @Test
+    fun `a silence written out as text is declared as if it had been called`() =
+        run(textReply("<tool_call>staySilent(reason:already answered above)</tool_call>"), textReply("ok then")) { run, answer ->
+            assertEquals("", answer)
+            assertEquals(1, run.client.requests.size)
+            assertEquals("already answered above", run.outbox.silence)
+            assertEquals("staySilent", run.events.single().toolName)
+
+            assertEquals("staySilent", assertIs<Message.Assistant>(run.sent[run.sent.lastIndex - 1]).toolCalls.single().name)
+            assertFalse(run.sent.any { it is Message.Assistant && "tool_call" in it.text }, "the next turn does not read the call as words")
+        }
+
+    @Test
+    fun `a silence written out after an answer went out is refused like a called one`() =
+        run(toolCallReply(call("sendMessage", args = arrayOf("text" to "hi"))), textReply("staySilent"), textReply("")) { run, answer ->
+            assertEquals("", answer)
+            assertEquals(null, run.outbox.silence)
+            assertTrue(run.outbox.hasQueuedOutput)
+        }
+
+    @Test
+    fun `a call written out as text is sent back to be made`() =
+        run(
+            textReply("<tool_call>lookUp(query: cats)</tool_call>"),
+            toolCallReply(call("lookUp", args = arrayOf("query" to "cats"))),
+            textReply("cats are fine"),
+        ) { run, answer ->
+            assertEquals("cats are fine", answer)
+            assertEquals(3, run.client.requests.size)
+            assertEquals("lookUp", run.events.single().toolName)
+            assertContains((run.client.requests[1].messages.last() as Message.User).text, "spelled out a call to `lookUp` as text")
+        }
+
+    @Test
+    fun `a call written out again after the nudge reaches neither the chat nor the next turn`() =
+        run(textReply("lookUp(query: cats)"), textReply("Let me see. <tool_call>lookUp(query: cats)</tool_call>")) { run, answer ->
+            assertEquals("Let me see.", answer)
+            assertEquals(2, run.client.requests.size)
+            assertEquals(Message.Assistant("Let me see."), run.sent.last())
+        }
+
+    @Test
+    fun `a call written out in the wrap-up is left out of the answer`() =
+        run(
+            toolCallReply(call("lookUp", id = "1", args = arrayOf("query" to "a"))),
+            toolCallReply(call("lookUp", id = "2", args = arrayOf("query" to "b"))),
+            textReply("here is what I found\n<tool_call>lookUp(query: c)</tool_call>"),
+            maxModelCalls = 3,
+        ) { run, answer ->
+            assertEquals("here is what I found", answer)
+            assertEquals("here is what I found", run.outbox.pending.map { it.output }.filterIsInstance<BotOutput.Text>().single().text)
+        }
+
     // the last model call is the wrap-up's: it carries no tools, and its text goes to the outbox
     @Test
     fun `a turn that runs out of model calls is landed with a tool-free wrap-up`() =

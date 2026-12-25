@@ -60,7 +60,8 @@ class ModelRefusal(val reason: String?) : RuntimeException("the model declined t
  *
  * The guards against flaky models: empty-argument calls answered with a validation error, a reply cut by the
  * output ceiling runs none of its calls, a turn that delivered nothing gets one nudge (deliberate silence
- * goes through `staySilent`), and an announced plan left undone is sent back once.
+ * goes through `staySilent`), an announced plan left undone is sent back once, and so is a call written out as
+ * text, which never reaches the chat (`WrittenToolCall`).
  *
  * When the turn's own tool results outgrow the window, the oldest are folded away (`foldedToFit`) so long
  * work does not die on the context limit.
@@ -134,16 +135,23 @@ class AgentTurn internal constructor(
             foldToFit(messages, turnStart)
 
             val reply = request(messages, tools)
-            val message = reply.message
+            val message = reply.message.withWrittenSilenceCalled(::isTool)
             messages += message
 
+            if (message !== reply.message) log.warn { "model wrote a call to `staySilent` as text for $scope, taken as the call" }
+
             if (message.toolCalls.isEmpty()) {
+                val written = message.text.writtenToolCallOrNull(::isTool)
+
+                if (written != null) log.warn { "model wrote a call to `${written.tool}` as text for $scope, nudged before=[$nudged]" }
+
                 // an unaddressed turn may stay silent, but only on its first reply, before calling anything.
                 val silenceAllowed = mayStaySilent && calls == 1
                 val promised = announced && !workedSinceAnnouncement
 
-                if (!promised && !owesDelivery(message, nudged, outbox.hasAnswered, silenceAllowed)) return message.text
-                if (nudged) return message.text
+                val settled = written == null && !promised && !owesDelivery(message, nudged, outbox.hasAnswered, silenceAllowed)
+
+                if (settled || nudged) return closingText(messages, message)
 
                 messages.dropTrailingSilentAssistant()
 
@@ -152,9 +160,17 @@ class AgentTurn internal constructor(
 
                 nudged = true
 
-                if (promised) log.info { "model announced a plan and stopped for $scope; sending it back to the work" }
+                if (promised && written == null) log.info { "model announced a plan and stopped for $scope; sending it back to the work" }
 
-                messages += Message.User(if (promised) PROMISE_NUDGE else DELIVER_NUDGE)
+                messages +=
+                    Message.User(
+                        when {
+                            written != null -> writtenCallNudge(written.tool)
+                            promised -> PROMISE_NUDGE
+                            else -> DELIVER_NUDGE
+                        },
+                    )
+
                 continue
             }
 
@@ -185,6 +201,17 @@ class AgentTurn internal constructor(
                 messages += Message.User(toolBudget.report())
             }
         }
+    }
+
+    private fun isTool(name: String): Boolean = catalog.find(name) != null
+
+    // the words the turn ends on, without a call the model spelled out in them: neither the chat nor the request
+    // the next turn continues may keep it
+    private fun closingText(messages: MutableList<Message>, message: Message.Assistant): String {
+        val words = message.text.withoutWrittenToolCall(::isTool)
+        if (words != message.text) messages[messages.lastIndex] = Message.Assistant(words)
+
+        return words
     }
 
     private suspend fun request(messages: List<Message>, tools: List<ToolDefinition>, mayCallTools: Boolean = true): Reply {
@@ -241,7 +268,7 @@ class AgentTurn internal constructor(
         // the tools stay defined, since the turn's calls are replayed with them, but none may be called
         val reply = request(messages, catalog.requestDefinitions(), mayCallTools = false).message
         messages += reply
-        val answer = reply.text
+        val answer = closingText(messages, reply)
 
         // queued rather than left as trailing text, which is dropped as duplicate chatter after a reaction or
         // message; here it is the whole answer.
@@ -448,6 +475,10 @@ internal const val PROMISE_NUDGE =
     "You told the user what you were about to do and then ended the turn without doing it. " +
             "They are waiting for exactly that: carry the work out now with the tools, then deliver the result. " +
             "If it cannot be done, say so through `sendMessage` instead of ending in silence."
+
+internal fun writtenCallNudge(tool: String): String =
+    "Your last reply spelled out a call to `$tool` as text, so the tool did not run, and the user saw none of it. " +
+            "If you want the tool, call it properly now. If you meant to answer in words, write only the words."
 
 // the model ended the turn with nothing in front of the user: no tool call, no caption text, an empty outbox.
 // an announced plan is the promise, not the answer. nudged at most once, so a stubbornly empty model does not

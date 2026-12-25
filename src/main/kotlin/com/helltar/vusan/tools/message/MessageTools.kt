@@ -23,7 +23,7 @@ private const val MAX_ANNOUNCEMENT_CHARS = 500
 private const val MAX_INTERIM_MESSAGES = 3
 
 // a phrase for the log line, like an initiative look's reason
-private const val MAX_SILENCE_REASON_CHARS = 160
+internal const val MAX_SILENCE_REASON_CHARS = 160
 
 private const val QUEUE_FULL =
     "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +

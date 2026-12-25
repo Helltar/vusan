@@ -157,6 +157,12 @@ The loop (`agent/AgentTurn.kt`) answers a bad call with a result the model reads
   next call is the last, the wrap-up below takes its place. An ambient turn is exempt on its first reply only
   (`owesDelivery`): it may end at once, empty, when the message turns out to be for someone else or already
   answered.
+- **A call written as text** — a reply that spells a call out instead of making it (`<tool_call>webSearch(…)</tool_call>`,
+  or a tool's bare name and nothing else) ran nothing and is no answer, so it never reaches the chat
+  (`agent/WrittenToolCall.kt`). A written `staySilent` standing alone is made into the real call, since the intent
+  is clear; any other tool gets the turn's one nudge, naming it. A call written again after the nudge, or in the
+  wrap-up below, is cut from the text along with whatever follows it, both in the chat and in what the next turn
+  reads.
 - **Chosen silence** — when the message asked the bot to be quiet, or is an insult it will not dignify, the
   model declares silence through `staySilent` (`MessageTools`) with a reason for the log, which `BotOutbox`
   accepts only while nothing is queued or in the chat. The turn ends with that batch, so no closing line
