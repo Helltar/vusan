@@ -102,8 +102,9 @@ Text and captions go out with Telegram's `HTML` parse mode; `agent/SystemPrompt.
 instructs the agent to use only the supported tags and escape `<`/`>`/`&`. Models still slip in `<br>`, and
 cheaper ones answer in Markdown code anyway, so `TelegramSendFallbacks` repairs what maps onto HTML one to one
 before the send: `<br>`-style tags become real newlines, a fenced block becomes `<pre>` and a backticked span
-`<code>`, with bare `<`/`>`/`&` escaped inside — a message that would have gone out with literal backticks, or
-been rejected whole, arrives formatted. Rejected reply text is re-sent as a `message.html` document (`telegram/delivery/HtmlReplyDocument.kt` — a
+`<code>`, with bare `<`/`>`/`&` escaped inside, and a `<` that opens none of the tags Telegram takes is escaped
+wherever it stands (`a < b`, `<-` in a listing, `<h1>`) — a message that would have gone out with literal
+backticks, or been rejected whole, arrives formatted. What is left to reject is mostly a tag never closed. Rejected reply text is re-sent as a `message.html` document (`telegram/delivery/HtmlReplyDocument.kt` — a
 standalone, responsive, light/dark page with a no-script CSP) so the formatting still arrives; a rejected caption
 resends the media captionless and delivers the caption the same way, a failure there never sending the media again; localized notices fall back to plain text.
 

@@ -225,9 +225,9 @@ class TaskTagDeliveryTest {
     // and the ping comes after it in a message of its own
     @Test
     fun `words refused as HTML lose no ping and never show its markup`() = runBlocking {
-        val client = RecordingClient(refuse = { it.text?.contains("<oops>") == true && it.parseMode.equals("html", ignoreCase = true) }, refusal = "Bad Request: can't parse entities")
+        val client = RecordingClient(refuse = { it.text?.contains("<b>oops") == true && it.parseMode.equals("html", ignoreCase = true) }, refusal = "Bad Request: can't parse entities")
 
-        deliver(client, AgentResult(outputs = emptyList(), comment = "broken <oops>"), recurring)
+        deliver(client, AgentResult(outputs = emptyList(), comment = "broken <b>oops"), recurring)
 
         assertEquals(listOf("SendDocument", "SendMessage"), client.sent.map { it.kind })
         assertEquals("⏰ Helltar", client.sent.first().button)

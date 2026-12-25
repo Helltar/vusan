@@ -141,6 +141,39 @@ class TelegramSendFallbacksTest {
         assertEquals("one\ntwo\n<code>three</code>", "one<br>two<br/>`three`".withModelMarkupRepaired())
     }
 
+    @Test
+    fun `escapes an angle bracket that opens no tag, inside a listing too`() {
+        assertEquals(
+            "if a &lt; b, a List&lt;String> of\n<pre>27 38 &lt;- kept\n5c 27 &lt;&lt; dropped</pre>",
+            "if a < b, a List<String> of\n<pre>27 38 <- kept\n5c 27 << dropped</pre>".withModelMarkupRepaired(),
+        )
+    }
+
+    @Test
+    fun `shows a tag telegram has no use for as typed`() {
+        assertEquals("&lt;h1>Plan&lt;/h1>\n&lt;!-- later --> <b>go</b>", "<h1>Plan</h1>\n<!-- later --> <b>go</b>".withModelMarkupRepaired())
+    }
+
+    @Test
+    fun `leaves every tag telegram takes as written`() {
+        val text =
+            "<b>a</b><strong>a</strong><i>a</i><em>a</em><u>a</u><ins>a</ins><s>a</s><strike>a</strike><del>a</del><B>a</B>" +
+                    """<span class="tg-spoiler">a</span><tg-spoiler>a</tg-spoiler><a href="https://example.com/?q=a>b">a</a>""" +
+                    """<tg-emoji emoji-id="5368324170671202286">a</tg-emoji><tg-time unix="1647531900" format="wDT">a</tg-time>""" +
+                    "<code>a</code><pre><code class='language-python'>a</code></pre><blockquote expandable>a</blockquote>"
+
+        assertEquals(text, text.withModelMarkupRepaired())
+    }
+
+    // a long text is repaired before it is split and each piece again when sent
+    @Test
+    fun `repairs a repaired text into itself`() {
+        val once = "x < y, `a < b` and <pre>c <- d</pre>".withModelMarkupRepaired()
+
+        assertEquals("x &lt; y, <code>a &lt; b</code> and <pre>c &lt;- d</pre>", once)
+        assertEquals(once, once.withModelMarkupRepaired())
+    }
+
     private fun floodError(retryAfter: Int): TelegramApiRequestException =
         TelegramApiRequestException(
             "Error executing request",

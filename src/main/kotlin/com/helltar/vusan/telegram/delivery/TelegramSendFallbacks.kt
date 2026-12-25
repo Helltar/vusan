@@ -58,9 +58,20 @@ private val htmlCodeRegex = Regex("""<(pre|code)\b.*?</\1>""", RegexOption.DOT_M
 // places. existing entities survive and only bare characters are escaped.
 private val bareAmpersandRegex = Regex("""&(?!(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);)""")
 
-// a `<br>` inside backticks is what the code says, so the code goes first and leaves it escaped
+// a `<` that opens none of the tags of telegram's html style (Bot API, "Formatting options"), where telegram
+// refuses the whole message: an arrow in a listing, a comparison, `List<String>`, a tag of some other html. an
+// attribute's quoted value may hold any character.
+private val strayAngleRegex =
+    Regex(
+        """<(?!/?(?:a|b|strong|i|em|u|ins|s|strike|del|span|tg-spoiler|tg-emoji|tg-time|code|pre|blockquote)""" +
+                """(?:\s(?:[^<>"']++|"[^"]*+"|'[^']*+')*+)?>)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+// a `<br>` inside backticks is what the code says, so the code goes first and leaves it escaped. the stray `<`
+// go last, once every `<br>` is a newline
 internal fun String.withModelMarkupRepaired(): String =
-    withMarkdownCodeAsHtml().replace(brTagRegex, "\n")
+    withMarkdownCodeAsHtml().replace(brTagRegex, "\n").replace(strayAngleRegex, "&lt;")
 
 private fun String.withMarkdownCodeAsHtml(): String {
     if (!contains('`')) return this
