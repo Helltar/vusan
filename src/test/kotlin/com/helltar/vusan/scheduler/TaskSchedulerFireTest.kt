@@ -258,6 +258,7 @@ class TaskSchedulerFireTest {
             val asked = client.requests.single().messages.last().toString()
             assertContains(asked, "KeyError: price")
             assertContains(asked, "`python3 watch.py`, failed: exit code 1")
+            assertContains(asked, "everything else is the person's")
             assertTrue(delivery.notices.isEmpty())
             assertTrue(delivery.turns.all { it.result.outputs.isEmpty() && it.result.comment == null })
             assertTrue(conversation.load(scope).interactions.isEmpty(), "nobody asked, so it is not part of the conversation")

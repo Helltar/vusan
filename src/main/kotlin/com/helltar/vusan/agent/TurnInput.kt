@@ -421,6 +421,7 @@ private const val CHECK_FAILED_HINT =
             "If the fault is not in the script but in something it depends on, and may pass by itself, there is nothing to repair: end with `staySilent`, and the next fire tries again. " +
             "Otherwise correct its script in the sandbox and run it, keeping what it counts as news and not saving the state it compares with. " +
             "It must exit 0 and print nothing when nothing is new, and exit with an error when it cannot find what it looks for: never make a failure pass for no news. " +
+            "When there is no room left on the disk, delete only caches and temporary files this task made; everything else is the person's, so tell them the disk is full and what takes the most, and ask what may go. " +
             "Once it works, end with `staySilent` too. " +
             "Write to the chat only when it cannot work without a decision of the person, in one short message without quoting what it printed, and not again if you already told them."
 
