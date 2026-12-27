@@ -25,9 +25,9 @@ Someone active in a DM and two groups has three threads, each with its own recap
 
 The agent schedules tasks in three forms:
 
-- **`once <datetime>`** — fires once, then is deleted.
-- **`every <interval>`** — a fixed interval of at least 5 minutes, independent of time zone.
-- **`cron <UNIX expr>`** — clock times, in the task's time zone, also at least 5 minutes apart.
+- **`once <datetime>`** — fires once, at any time ahead, even a minute from now, then is deleted.
+- **`every <interval>`** — a fixed interval of at least 15 minutes, independent of time zone.
+- **`cron <UNIX expr>`** — clock times, in the task's time zone, also at least 15 minutes apart.
 
 How they run:
 

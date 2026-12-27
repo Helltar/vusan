@@ -36,7 +36,7 @@ sealed interface Recurrence {
 
     data class Every(val interval: Duration) : Recurrence {
         init {
-            require(interval >= MIN_INTERVAL) { "interval must be at least $MIN_INTERVAL, was $interval" }
+            require(interval >= MIN_STORED_INTERVAL) { "interval must be at least $MIN_STORED_INTERVAL, was $interval" }
         }
 
         override val display get() = "every $interval"
@@ -79,7 +79,11 @@ sealed interface Recurrence {
     }
 
     companion object {
-        val MIN_INTERVAL = 5.minutes
+        /** The closest two fires of a schedule somebody sets now; a one-time task may be due at any moment ahead. */
+        val MIN_INTERVAL = 15.minutes
+
+        // what a schedule could be set to before: a task from then still reads and keeps its pace
+        private val MIN_STORED_INTERVAL = 5.minutes
 
         // past this a date leaves the years the database can sort
         private val MAX_INTERVAL = 3_650.days

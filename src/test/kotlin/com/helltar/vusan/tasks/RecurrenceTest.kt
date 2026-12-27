@@ -127,7 +127,7 @@ class RecurrenceTest {
         assertTrue(parseSchedule("weekly", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("once yesterday", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("once 2020-01-01T09:00", now, kyiv) is ScheduleParse.Err)
-        assertTrue(parseSchedule("every 1m", now, kyiv) is ScheduleParse.Err)
+        assertTrue(parseSchedule("every 14m", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("cron nonsense", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("every Infinity", now, kyiv) is ScheduleParse.Err)
         assertTrue(parseSchedule("every 9999999h", now, kyiv) is ScheduleParse.Err)
@@ -136,11 +136,24 @@ class RecurrenceTest {
     // each fire is a whole agent turn, whichever way its interval was written
     @Test
     fun `parseSchedule holds a cron to the same minimum as an interval`() {
-        listOf("* * * * *", "*/2 * * * *", "0,3 9 * * *", "1,58 0,5,6 * * *").forEach {
+        listOf("* * * * *", "*/10 * * * *", "0,13 9 * * *", "1,58 0,5,6 * * *").forEach {
             assertTrue(parseSchedule("cron $it", now, kyiv) is ScheduleParse.Err, it)
         }
 
-        listOf("*/5 * * * *", "0,5 9 * * *", "0 9 * * 1", "0 0 29 2 *").forEach { ok("cron $it") }
+        listOf("*/15 * * * *", "0,15 9 * * *", "0 9 * * 1", "0 0 29 2 *").forEach { ok("cron $it") }
+        assertEquals(Every(15.minutes), ok("every 15m").recurrence)
+    }
+
+    // the minimum is for what repeats: "in a minute" is an ordinary reminder
+    @Test
+    fun `a one-time task may be due in a minute`() {
+        assertEquals(now.plusSeconds(60), ok("once 2026-05-24T12:01").firstFire)
+    }
+
+    // set while the minimum was lower; unreadable, it would stop firing without a word
+    @Test
+    fun `a stored interval below today's minimum still reads`() {
+        assertEquals(Every(5.minutes), Recurrence.parse("every:PT5M"))
     }
 
     @Test

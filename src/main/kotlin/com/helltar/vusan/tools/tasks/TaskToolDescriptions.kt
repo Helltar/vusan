@@ -19,7 +19,7 @@ internal object TaskToolDescriptions {
             "Pick ONE form and translate the user's phrasing into it:\n" +
             "- `once <ISO local datetime>` — a single fire, e.g. `once 2026-05-30T09:00`. " +
             """Resolve relative phrases ("in 15 minutes", "tomorrow at 9") against `<current_time>` in the current turn.""" + "\n" +
-            "- `every <interval>` — a fixed repeating interval, e.g. `every 90m`, `every 2h`, `every 1h30m` (minimum 5 minutes). " +
+            "- `every <interval>` — a fixed repeating interval, e.g. `every 90m`, `every 2h`, `every 1h30m` (minimum 15 minutes). " +
             "Use this for plain intervals not tied to a wall-clock time; first fire is one interval from now.\n" +
             "- `cron <UNIX 5-field expr>` — `minute hour day-of-month month day-of-week`, for anything tied to clock times or specific days. " +
             "day-of-week: `0`/`7`=Sunday, `1`=Monday … `6`=Saturday. " +

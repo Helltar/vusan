@@ -440,7 +440,7 @@ class TaskScheduler(
     private companion object {
         val log = KotlinLogging.logger {}
 
-        // a 30s tick is one cheap query and fine-grained enough for the 5-minute minimum interval
+        // a 30s tick is one cheap query and fine-grained enough for a reminder set for the next minute
         val POLL_INTERVAL = 30.seconds
 
         // how late a due task may still run. an hour covers a restart or short outage; later ones are

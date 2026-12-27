@@ -78,7 +78,8 @@ cannot make one, and an older one of theirs fires as nobody in particular.
 
 A task whose owner and chat are outside `ALLOWED_IDS`, or on `BANNED_IDS`, is skipped the same way, ahead of
 the lateness check, so losing access produces no "missed" notices either. Recurrence math lives in
-`tasks/Recurrence.kt`.
+`tasks/Recurrence.kt`. `MIN_INTERVAL` binds what repeats, and only as it is set: a stored task from when the
+minimum was lower keeps its pace, and a one-time task may be due at any moment ahead.
 
 ## Whose task a fire is
 
