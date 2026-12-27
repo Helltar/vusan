@@ -34,6 +34,18 @@ in the chat; for the same reason a recurring task moves to its next slot once it
 so a restart in the middle of the delivery does not run it again. Once the attempts are spent the chat gets a "failed"
 notice.
 
+A repeating task may carry a check (`ScheduledTask.check`, the `check` of `scheduleTask` and `editTask`): a
+command the scheduler runs in the owner's sandbox (`SandboxClient.PersonSandbox.runToEnd`) before any turn, once
+every other reason not to fire is ruled out. Exit code 0 with nothing printed moves the task to its next slot:
+no model call, no history. Printed output starts the turn, which reads it in `<check_output>` ahead of the task;
+a retry of that turn reuses it rather than running the check again. A script that fails (another exit code, or
+`CHECK_TIMEOUT`) starts a turn as well, with what it printed and the request to repair it, or to stay silent when
+the fault is outside it and may pass: a broken check looks just like nothing new, so somebody has to see it. When the sandbox
+did not run the command at all, the slot is skipped and the chat told so, once per outage (a restart forgets that it
+was told); the reason is in the log. The check's place in the queue is a
+fire's, but it runs outside the conversation's turn, so `/stop` does not reach it; its time limit does. A one-time
+task takes no check: one that found nothing would be gone.
+
 A fire that ends in `staySilent` is not stored in the history: nobody asked, and a task that fires often would
 push its owner's own conversation out of it.
 

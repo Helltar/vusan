@@ -124,7 +124,8 @@ the runner never names a tool set.
 - **`tasks/`** — scheduled tasks as stored: the repository, persisted pause state, recurrence math and the schedule
   parser, which the task tools and the `/tasks` menu read and write.
 - **`scheduler/`** — the background `TaskScheduler` that fires due tasks as agent turns. It holds no Bot API client: it
-  delivers through `OutputDelivery` and reads chat facts through `ChatProfileLookup`.
+  delivers through `OutputDelivery` and reads chat facts through `ChatProfileLookup`. A task's check it runs itself,
+  through `tools/sandbox/SandboxClient`.
 - **`infra/`** — cross-cutting infrastructure: the SQLite/Exposed `Db` singleton, its schema versions and
   `Maintenance`, and the Ktor `Http` clients. How the database is reached and moved is in [storage](storage.md).
 - **`config/`** — `.env` parsing (`AppConfig`) into the settings of each feature. Its `llm/` holds the model wiring:

@@ -15,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 
 private const val JOB = "9b7f0d2c4e6a418d93f5c0b1a2d3e4f5"
@@ -157,6 +158,38 @@ class SandboxClientTest {
         assertEquals("POST /v1/sandboxes", paths.first())
         assertEquals(1, paths.count { it == "POST /v1/sandboxes" })
         assertTrue("POST /v1/sandboxes/$SANDBOX_ID/execs" in paths)
+    }
+
+    // a scheduled check has no model to come back for the rest
+    @Test
+    fun `a command run to its end is read until it finishes, and its output capped`() = runBlocking {
+        val offsets = mutableListOf<String?>()
+        val http = Http.createClient(MockEngine { request ->
+            when {
+                request.url.encodedPath.endsWith("/output") -> {
+                    offsets += request.url.parameters["offset"]
+
+                    // an empty page is a wait that ran out, with the command still going
+                    when (offsets.size) {
+                        1 -> json(outputPage("[]", nextOffset = 0, complete = false, exec = RUNNING))
+                        2 -> json(outputPage("""[{"kind":"stdout","text":"0123456789","end":10}]""", nextOffset = 10, complete = true, exec = FINISHED))
+                        else -> error("read past the end")
+                    }
+                }
+
+                request.url.encodedPath.endsWith("/execs") -> json(started(RUNNING))
+                request.url.encodedPath == "/v1/sandboxes" -> json(sandboxInfo("42"))
+                request.url.encodedPath == "/v1/info" -> json(serverInfo())
+                else -> error("Unexpected request ${request.method.value} ${request.url.encodedPath}")
+            }
+        })
+
+        val result = SandboxClient(http, "http://sandbox", "test-token").sandboxOf("42").runToEnd("python3 watch.py", 60.seconds, maxChars = 4)
+
+        assertEquals(CommandStatus.COMPLETED, result.status)
+        assertEquals(0, result.exitCode)
+        assertEquals(4, result.output.length)
+        assertEquals(2, offsets.size)
     }
 
     @Test

@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.Table
 internal object Schema {
 
     /** Raise by one for every schema change, together with the step that reaches it. */
-    const val VERSION = 18
+    const val VERSION = 19
 
     /**
      * The steps between versions: the statements under `N` take a database from `N - 1` to `N`. Every step a
@@ -233,6 +233,9 @@ internal object Schema {
                 "UPDATE telegram_polls SET created_at = local_to_utc(created_at)",
                 "UPDATE conversation_messages SET created_at = local_to_utc(created_at)",
                 "UPDATE group_log SET sent_at = local_to_utc(sent_at)",
+            ),
+            19 to listOf(
+                "ALTER TABLE scheduled_tasks ADD COLUMN check_command TEXT NULL",
             ),
         )
 

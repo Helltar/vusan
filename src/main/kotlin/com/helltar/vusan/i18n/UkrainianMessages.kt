@@ -232,6 +232,12 @@ internal object UkrainianMessages : Messages {
         return "⚠️ Завдання #$id$label не вийшло: не вдалося виконати його навіть за кілька спроб."
     }
 
+    override fun taskSandboxAwayNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏰ Завдання #$id$label пропущено: пісочниця недоступна. Спробую знову за розкладом."
+    }
+
     override fun taskPrivateChatClosedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 

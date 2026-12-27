@@ -42,6 +42,8 @@ data class ScheduledTask(
     // a fire in a group notifies its owner: a reminder is for them, while a task posting for the chat need not
     // ping anyone at every fire.
     val pingOwner: Boolean = true,
+    // a command run in the owner's sandbox at each slot, ahead of any turn: one that prints nothing starts none.
+    val check: String? = null,
 )
 
 data class NewScheduledTask(
@@ -60,6 +62,7 @@ data class NewScheduledTask(
     val selfInitiated: Boolean = false,
     val deliverPrivately: Boolean = false,
     val pingOwner: Boolean = true,
+    val check: String? = null,
 )
 
 private val FIRE_DISPLAY = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")

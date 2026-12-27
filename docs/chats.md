@@ -33,6 +33,12 @@ How they run:
 
 - **How many** — ten per person. The agent's own follow-ups ("ask how the exam went") have a limit
   of their own, three per person, and appear in `/tasks` where they can be canceled.
+- **Watching for a change** — a repeating task can have a check: a small script in its owner's
+  [sandbox](sandbox.md) that runs first, for up to two minutes. While it finds nothing new, Vusan is not
+  started at all and the chat hears nothing. Ask for it with something like "tell me when this page
+  changes". If the script breaks, Vusan repairs it without a word, and writes
+  only when it needs a decision from the person. If the sandbox is unavailable, the run is skipped and the
+  chat is told once.
 - **Missed runs** — a task that could not fire within an hour of its time, because Vusan was offline,
   is not run late: the chat gets a missed notice and the schedule moves on.
 - **Access** — a task whose owner and chat both lost access does not fire. A recurring one skips

@@ -9,6 +9,7 @@ import java.time.ZoneId
 
 internal const val MAX_TASK_PROMPT_CHARS = 1000
 internal const val MAX_TASK_TITLE_CHARS = 120
+internal const val MAX_TASK_CHECK_CHARS = 500
 
 // a task remembers its creating turn (anchor message, topic, who asked), so both creating tools draft it from
 // the context the same way.
@@ -22,6 +23,7 @@ internal fun RequestContext.newScheduledTask(
     selfInitiated: Boolean,
     deliverPrivately: Boolean = false,
     pingOwner: Boolean = true,
+    check: String? = null,
 ): NewScheduledTask {
     // a task is somebody's: it counts toward their limit, answers to them alone and runs with what is theirs
     require(sender.isPerson) {
@@ -47,6 +49,7 @@ internal fun RequestContext.newScheduledTask(
         deliverPrivately = deliverPrivately && !chat.isPrivate,
         // a private chat notifies its owner whatever the flag says
         pingOwner = pingOwner || chat.isPrivate,
+        check = check,
     )
 }
 

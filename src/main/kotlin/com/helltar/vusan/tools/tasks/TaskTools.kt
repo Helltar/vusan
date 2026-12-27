@@ -18,6 +18,8 @@ class TaskTools(
     private val repo: TasksRepository,
     private val context: RequestContext,
     private val maxTasksPerUser: Int,
+    // whether there is a sandbox for a task's check to run in
+    private val sandbox: Boolean,
 ) : ToolSet {
 
     @Tool(TaskToolDescriptions.SCHEDULE_TASK)
@@ -35,6 +37,8 @@ class TaskTools(
         deliverPrivately: Boolean = false,
         @Arg(TaskToolDescriptions.SCHEDULE_PING_OWNER)
         pingOwner: Boolean = true,
+        @Arg(TaskToolDescriptions.SCHEDULE_CHECK)
+        check: String? = null,
     ): String = suspendToolGuard {
         val owner = context.user
         val chat = context.chatRef
@@ -57,6 +61,9 @@ class TaskTools(
                 is ScheduleParse.Ok -> parsed
             }
 
+        val checkCommand = check?.trim()?.takeIf { it.isNotEmpty() }
+        checkCommand?.let { requireRunnable(it, plan.recurrence) }
+
         val enabledCount = repo.countForUser(owner, selfInitiated = false)
 
         if (enabledCount >= maxTasksPerUser) {
@@ -75,13 +82,15 @@ class TaskTools(
                 selfInitiated = false,
                 deliverPrivately = deliverPrivately,
                 pingOwner = pingOwner,
+                check = checkCommand,
             )
 
         val id = repo.create(task)
 
         "Scheduled task id=$id, fires=${formatFire(plan.firstFire, tz)} (${plan.recurrence.display})" +
                 "${if (task.deliverPrivately) ", delivers to the user's private chat" else ""}" +
-                "${if (task.pingsOwner) "" else ", without notifying the user"}."
+                "${if (task.pingsOwner) "" else ", without notifying the user"}" +
+                "${if (task.check == null) "" else ", only when its check prints something"}."
     }
 
     @Tool(TaskToolDescriptions.LIST_TASKS, readOnly = true)
@@ -118,11 +127,13 @@ class TaskTools(
         deliverPrivately: Boolean? = null,
         @Arg(TaskToolDescriptions.EDIT_PING_OWNER)
         pingOwner: Boolean? = null,
+        @Arg(TaskToolDescriptions.EDIT_CHECK)
+        check: String? = null,
     ): String = suspendToolGuard {
         val owner = context.user
         val scopedChat = scopedChat()
 
-        if (listOf(prompt, schedule, timezone, title, deliverPrivately, pingOwner).all { it == null })
+        if (listOf(prompt, schedule, timezone, title, deliverPrivately, pingOwner, check).all { it == null })
             return@suspendToolGuard "No changes provided for task id=$id."
 
         val existing =
@@ -171,6 +182,9 @@ class TaskTools(
                 }
             }
 
+        val editedCheck = if (check == null) existing.check else check.trim().takeIf { it.isNotEmpty() }
+        editedCheck?.takeIf { check != null || schedule != null }?.let { requireRunnable(it, editedSchedule.recurrence) }
+
         val edited =
             existing.copy(
                 prompt = editedPrompt,
@@ -182,6 +196,7 @@ class TaskTools(
                 deliverPrivately = (deliverPrivately ?: existing.deliverPrivately) && !existing.chatIsPrivate,
                 // a private chat notifies anyway, so there the flag stays as it was made
                 pingOwner = (pingOwner ?: existing.pingOwner) || existing.chatIsPrivate,
+                check = editedCheck,
             )
 
         if (edited == existing)
@@ -192,7 +207,8 @@ class TaskTools(
 
         "Updated task id=$id (next=${formatFire(edited.nextFireAt, edited.timezone)}, " +
                 "repeat=${edited.recurrence.display}, status=${if (edited.paused) "paused" else "active"}, " +
-                "delivers=${edited.deliversTo}, notifies=${if (edited.pingsOwner) "yes" else "no"})."
+                "delivers=${edited.deliversTo}, notifies=${if (edited.pingsOwner) "yes" else "no"}, " +
+                "check=${if (edited.check == null) "none" else "set"})."
     }
 
     @Tool(TaskToolDescriptions.PAUSE_TASK)
@@ -263,6 +279,17 @@ class TaskTools(
         "Canceled task id=$id (${formatFire(existing.nextFireAt, existing.timezone)}, ${existing.recurrence.display})."
     }
 
+    private fun requireRunnable(check: String, recurrence: Recurrence) {
+        require(sandbox) { "a check runs in the sandbox, and there is none here; schedule the task without one" }
+        require(check.length <= MAX_TASK_CHECK_CHARS) {
+            "a check is at most $MAX_TASK_CHECK_CHARS characters; put a longer script in a sandbox file and run that file"
+        }
+        require(recurrence != Recurrence.Once) {
+            "a check needs a repeating schedule: a one-time task whose check found nothing would be gone. " +
+                    "Set the task without a check, or remove the one it has with an empty `check`"
+        }
+    }
+
     private fun scopedChat(): ChatRef? =
         context.chatRef.takeUnless { context.chat.isPrivate }
 
@@ -295,4 +322,5 @@ private fun formatTaskLine(task: ScheduledTask): String =
         if (!task.pingsOwner) append(", notifies=no")
         task.title?.let { append(", title=\"").append(it).append('"') }
         append(", prompt=\"").append(task.prompt).append('"')
+        task.check?.let { append(", check=\"").append(it).append('"') }
     }

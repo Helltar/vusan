@@ -95,6 +95,7 @@ what to search the log for first. Part of the [architecture index](../architectu
 | Symptom | Start here |
 |---|---|
 | Scheduled task fires late, not at all, or reports "missed"/"failed" | `scheduler/TaskScheduler.kt` (polling, lateness, retries) + `tasks/Recurrence.kt` (next-run math) |
+| A task that watches for a change stays quiet when there is one, or runs a turn every time | `check: failed=[…] printed=` and `check: skipped` lines in the log, then `scheduler/TaskScheduler.kt` (`runCheck`) and the task's own script, run by hand in its owner's sandbox (anything it prints, stderr included, starts a turn) |
 | A chat's tasks went paused on their own, stayed paused after the bot returned, or kept firing after it was removed | `telegram/BotMembership.kt` (the `my_chat_member` path) + `telegram/delivery/TelegramErrors.kt` (`isChatUnreachable`) + `scheduler/TaskScheduler.kt` (`chatPostingChanged` and `parkTasksOfUnreachableChat`) |
 | A group task's post has no owner's button, pings its owner when it should not, or does not when it should | `tasks/ScheduledTask.kt` (`attribution`, `pingOwner`) + `telegram/delivery/TelegramDelivery.kt` (`deliver`, where the button and the hidden ping are placed) + `telegram/callback/TaskTagHandler.kt` (the press) + `tools/tasks/TaskTools.kt` (what the model set) |
 | `/tasks` or a plain-language task pause/resume/cancel fails | `telegram/callback/TaskMenuHandler.kt` (rendering, ownership, callbacks) + `tools/tasks/TaskTools.kt` (agent path) + `tasks/TasksRepository.kt` (shared scoped state changes) |

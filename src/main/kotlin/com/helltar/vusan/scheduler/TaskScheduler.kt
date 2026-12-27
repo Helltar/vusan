@@ -1,6 +1,8 @@
 package com.helltar.vusan.scheduler
 
 import com.helltar.vusan.common.FileMemory
+import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.common.isEffectivelyBlank
 import com.helltar.vusan.common.repeatEvery
 import com.helltar.vusan.agent.AgentRequest
 import com.helltar.vusan.agent.AgentRunner
@@ -32,6 +34,7 @@ import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import com.helltar.vusan.request.ConversationScope
+import com.helltar.vusan.request.personKey
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.ScheduledTask
 import com.helltar.vusan.tasks.TasksRepository
@@ -39,8 +42,11 @@ import com.helltar.vusan.tasks.attribution
 import com.helltar.vusan.tasks.destination
 import com.helltar.vusan.tasks.formatFire
 import com.helltar.vusan.tasks.toRequestContext
+import com.helltar.vusan.tools.sandbox.CommandStatus
+import com.helltar.vusan.tools.sandbox.SandboxClient
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Fires due tasks as agent turns. Conversations fire side by side, at most [MAX_PARALLEL_FIRES] at once, so one
@@ -61,6 +67,8 @@ class TaskScheduler(
     private val chatPosting: ChatPosting,
     // shared with the turns people start: every turn's files are in one heap
     private val fileMemory: FileMemory,
+    // where a task's check runs; without one, a task that has a check is skipped
+    private val sandboxClient: SandboxClient? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
 
@@ -70,6 +78,9 @@ class TaskScheduler(
 
     // conversations with a worker on them; what falls due there meanwhile is found again by a later tick
     private val firing: MutableSet<ConversationScope> = ConcurrentHashMap.newKeySet()
+
+    // tasks whose chat was told that the sandbox is away, so an outage is told once and not at every slot
+    private val toldSandboxAway: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     private sealed interface FireOutcome {
 
@@ -182,17 +193,24 @@ class TaskScheduler(
         }
 
         val latenessMillis = now.toEpochMilli() - task.nextFireAt.toEpochMilli()
+        val missed = latenessMillis > MAX_LATENESS.inWholeMilliseconds
+        val check = if (missed) null else task.check?.let { runCheck(task, it) }
+
+        if (!missed && task.check != null && check == null) {
+            rescheduleAfterFire(task)
+            return
+        }
 
         var movedOn = false
 
         // reschedule even when every attempt fails, or a persistent error would re-run the agent on every
         // tick.
         val outcome =
-            if (latenessMillis > MAX_LATENESS.inWholeMilliseconds) {
+            if (missed) {
                 reportMissed(task, now)
             } else {
                 runCatching {
-                    fire(task) {
+                    fire(task, check) {
                         // a restart halfway through the delivery must not run the whole task again and post its
                         // beginning twice. a one-time task has no next slot to stand on, so it goes after
                         if (task.recurrence != Recurrence.Once) {
@@ -209,6 +227,45 @@ class TaskScheduler(
             }
 
         if (!parkedBy(task, outcome, postingAtStart) && !movedOn) rescheduleAfterFire(task)
+    }
+
+    // what the task's check left for a turn, or null when there is nothing to start one for: it printed nothing, or
+    // the sandbox was away, which the agent could do nothing about, so the chat is told instead. a script that failed does start one,
+    // since a broken check otherwise looks just like nothing new
+    private suspend fun runCheck(task: ScheduledTask, command: String): TurnInput.CheckRun? {
+        val result =
+            runCatching {
+                // the server ends the command at its limit; the margin is for a server that never says so, since
+                // the check holds one of the few places a fire has
+                withTimeoutOrNull(CHECK_TIMEOUT + CHECK_MARGIN) {
+                    sandboxClient?.sandboxOf(task.scope.user.personKey)?.runToEnd(command, CHECK_TIMEOUT, CHECK_OUTPUT_MAX_CHARS)
+                }
+            }
+                .onFailure {
+                    it.rethrowIfCancellation()
+                    log.warn { "task id=${task.id} check: the sandbox refused it reason=[${it.message?.collapseWhitespaceAndCap(CHECK_REASON_MAX_CHARS)}]" }
+                }
+                .getOrNull()
+
+        val failed =
+            when (result?.status) {
+                CommandStatus.COMPLETED -> result.exitCode?.takeIf { it != 0 }?.let { "exit code $it" }
+                CommandStatus.TIMED_OUT -> "stopped at its limit of ${CHECK_TIMEOUT.inWholeSeconds} seconds"
+
+                else -> {
+                    log.warn { "task id=${task.id} check: skipped, the sandbox did not run it status=[${result?.status}]" }
+                    if (toldSandboxAway.add(task.id)) notifyAbout(task, Messages.of(task.language).taskSandboxAwayNotice(task.id, task.title))
+                    return null
+                }
+            }
+
+        toldSandboxAway.remove(task.id)
+
+        log.info { "task id=${task.id} check: failed=[${failed.orEmpty()}] printed=${result.output.length} chars" }
+
+        if (failed == null && result.output.isEffectivelyBlank()) return null
+
+        return TurnInput.CheckRun(command, result.output, failed)
     }
 
     // the allowlist admits a listed group's every member, so somebody removed from it would keep reading it
@@ -308,9 +365,9 @@ class TaskScheduler(
 
     // what became of the answer, or of the notice standing in for it: a task that failed is still `Handled`.
     // [beforeDelivery] runs once there is an answer, ahead of sending it.
-    private suspend fun fire(task: ScheduledTask, beforeDelivery: suspend () -> Unit): DeliveryOutcome {
+    private suspend fun fire(task: ScheduledTask, check: TurnInput.CheckRun?, beforeDelivery: suspend () -> Unit): DeliveryOutcome {
         for (attempt in 1..MAX_ATTEMPTS) {
-            when (val fired = runAttempt(task, attempt, beforeDelivery)) {
+            when (val fired = runAttempt(task, attempt, check, beforeDelivery)) {
                 is FireOutcome.Delivered -> return fired.outcome
                 FireOutcome.Stopped -> return reportStopped(task)
 
@@ -354,13 +411,18 @@ class TaskScheduler(
 
     // one full run. `RunFailed` means nothing was delivered, so it is safe to repeat; a failed delivery is
     // not retried, since part of the answer may be in the chat.
-    private suspend fun runAttempt(task: ScheduledTask, attempt: Int, beforeDelivery: suspend () -> Unit): FireOutcome {
+    private suspend fun runAttempt(
+        task: ScheduledTask,
+        attempt: Int,
+        check: TurnInput.CheckRun?,
+        beforeDelivery: suspend () -> Unit,
+    ): FireOutcome {
         log.info {
             "firing task id=${task.id} ${task.scope} " +
                     "recurrence=[${task.recurrence.display}] attempt=$attempt/$MAX_ATTEMPTS"
         }
 
-        val request = scheduledAgentRequest(task, attempt, chatProfileFor(task))
+        val request = scheduledAgentRequest(task, attempt, chatProfileFor(task), check)
 
         // `/stop` cancels by conversation, and a fire shares the name with the user's own turns there;
         // without its own job the stop would reach the scheduler's loop and every later task.
@@ -455,6 +517,12 @@ class TaskScheduler(
         // people waiting for an answer
         const val MAX_PARALLEL_FIRES = 3
         val RETRY_BACKOFF = 30.seconds
+
+        // a check fetches a page or two; one that takes longer holds a place other tasks wait for
+        val CHECK_TIMEOUT = 2.minutes
+        val CHECK_MARGIN = 30.seconds
+        const val CHECK_OUTPUT_MAX_CHARS = 4_000
+        const val CHECK_REASON_MAX_CHARS = 200
     }
 }
 
@@ -469,9 +537,14 @@ internal suspend fun ScheduledTask.isHeldBy(requests: LeaveAloneRepository?, now
 }
 
 /** The turn a due task runs, with no incoming message behind it. */
-internal fun scheduledAgentRequest(task: ScheduledTask, attempt: Int, chatProfile: ChatProfile): AgentRequest =
+internal fun scheduledAgentRequest(
+    task: ScheduledTask,
+    attempt: Int,
+    chatProfile: ChatProfile,
+    check: TurnInput.CheckRun? = null,
+): AgentRequest =
     AgentRequest(
         context = task.toRequestContext(chatProfile),
-        input = TurnInput.ScheduledFire(task.title, task.recurrence.display, task.prompt, task.deliverPrivately, attempt),
+        input = TurnInput.ScheduledFire(task.title, task.recurrence.display, task.prompt, task.deliverPrivately, attempt, check),
         replyPrivately = task.deliverPrivately,
     )

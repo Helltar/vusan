@@ -250,7 +250,7 @@ class ToolCatalogFactory(
             tools(ToolGroup.TELEGRAM_CHANNELS, telegramChannel)
             tools(ToolGroup.YOUTUBE, youTubeTranscript)
 
-            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER))
+            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER, sandbox = sandboxClient != null))
 
             if (chat.reactions) tools(ReactionTools(context, outbox))
             tools(ToolGroup.YOUTUBE, YouTubeMusicTools(ytDlpClient, outbox))

@@ -69,6 +69,7 @@ class DatabaseMigrationTest {
                     it.execute("INSERT INTO group_log (chat_id, message_id, kind, text, sent_at) VALUES (-100, 2, 'text', 'summer', '2026-07-01 12:00:00.000')")
                     it.execute("INSERT INTO telegram_chat_sticker_sets (chat_id, set_name, last_seen_at) VALUES (-100, 'cats', '2026-12-01 12:00:00.000')")
                     it.execute("DROP INDEX group_log_sent_at")
+                    it.execute("ALTER TABLE scheduled_tasks DROP COLUMN check_command")
                 }
             }
             stampUserVersion(dbPath, 16)
@@ -139,6 +140,7 @@ class DatabaseMigrationTest {
                 16 to "6b24bab4200716548573abf8f6fae5d7d10b63344fe53b7b93d23799dfd6c907",
                 17 to "ae670921973c20661acf88d1c927503e6997e11a3ff1eb7baf99b2b0105c3f73",
                 18 to "0d1afd2b0db8789aca4718ca8a2d537e6bd5ed5fd45281958ee80909e43dd9de",
+                19 to "ab3f1222cd9b818ec994a4b337f9506da6b0e2a7d8a04bc61b470af2d0ec71d2",
             )
 
         assertEquals(released.keys, Schema.steps.keys, "a new step is pinned here by the change that ships it")

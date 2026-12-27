@@ -38,6 +38,7 @@ class TasksRepository {
                 it[selfInitiated] = task.selfInitiated
                 it[deliverPrivately] = task.deliverPrivately
                 it[pingOwner] = task.pingOwner
+                it[checkCommand] = task.check
             }.value
     }
 
@@ -141,6 +142,9 @@ class TasksRepository {
 
                 if (original.pingOwner != edited.pingOwner)
                     it[pingOwner] = edited.pingOwner
+
+                if (original.check != edited.check)
+                    it[checkCommand] = edited.check
             } > 0
     }
 
@@ -251,6 +255,7 @@ class TasksRepository {
             selfInitiated = this[ScheduledTasksTable.selfInitiated],
             deliverPrivately = this[ScheduledTasksTable.deliverPrivately],
             pingOwner = this[ScheduledTasksTable.pingOwner],
+            check = this[ScheduledTasksTable.checkCommand],
             nextFireAt = this[ScheduledTasksTable.nextFireAt],
             paused = this[ScheduledTasksTable.paused],
             language = Language.fromCode(this[ScheduledTasksTable.language]),

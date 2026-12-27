@@ -314,7 +314,8 @@ sealed interface TurnInput {
 
     /**
      * A scheduled task firing, with no message behind it. History keeps the task as its owner wrote it; the
-     * prompt adds how to run it, where its answer goes, and on a retry that the last attempt delivered nothing.
+     * prompt adds how to run it, where its answer goes, on a retry that the last attempt delivered nothing, and
+     * how the task's own [check] ended when that is what started this fire.
      */
     data class ScheduledFire(
         val title: String?,
@@ -322,22 +323,34 @@ sealed interface TurnInput {
         val task: String,
         val deliverPrivately: Boolean,
         val attempt: Int,
+        val check: CheckRun? = null,
     ) : TurnInput {
 
-        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
-            scheduledTaskBlock(
-                title,
-                recurrence,
-                buildString {
-                    appendLine("This is a scheduled task you set up earlier. Execute it now without asking for confirmation.")
-                    if (deliverPrivately) appendLine(PRIVATE_DELIVERY_HINT)
-                    append("Task: ").append(task)
-                    if (attempt > 1) append('\n').append(RETRY_HINT)
-                },
-            )
+        override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String {
+            val request =
+                scheduledTaskBlock(
+                    title,
+                    recurrence,
+                    buildString {
+                        appendLine("This is a scheduled task you set up earlier. Execute it now without asking for confirmation.")
+                        if (deliverPrivately) appendLine(PRIVATE_DELIVERY_HINT)
+                        check?.let { appendLine(it.hint()) }
+                        append("Task: ").append(task)
+                        if (attempt > 1) append('\n').append(RETRY_HINT)
+                    },
+                )
+
+            return check?.let { xmlBlock("check_output", it.output.ifBlank { "(nothing)" }.neutralizePromptBlocks()) + "\n\n" + request } ?: request
+        }
 
         override fun historyEntry(attachedFiles: List<AttachedFile>, sandbox: Boolean): String =
             scheduledTaskBlock(title, recurrence, task)
+    }
+
+    /** What a task's check left for the turn it started: what it printed, and how it broke off when it [failed]. */
+    data class CheckRun(val command: String, val output: String, val failed: String? = null) {
+
+        internal fun hint(): String = if (failed == null) CHECK_NEWS_HINT else "The check of this task, `$command`, failed: $failed. $CHECK_FAILED_HINT"
     }
 
     /** What a message says, by the shape it came in. */
@@ -398,6 +411,18 @@ private fun withAttachedFile(attachedFiles: List<AttachedFile>, sandbox: Boolean
 private const val PRIVATE_DELIVERY_HINT =
     "Everything this task sends goes to its owner's private chat, not to this chat. " +
             "That is already arranged, so send as usual."
+
+private const val CHECK_NEWS_HINT =
+    "The check set for this task has just run and printed what is in `<check_output>` above, which is why this fire runs at all. " +
+            "Work from it instead of finding out again whether there is anything new."
+
+private const val CHECK_FAILED_HINT =
+    "What it printed is in `<check_output>` above. This turn is for repairing the check, not for doing the task below. " +
+            "If the fault is not in the script but in something it depends on, and may pass by itself, there is nothing to repair: end with `staySilent`, and the next fire tries again. " +
+            "Otherwise correct its script in the sandbox and run it, keeping what it counts as news and not saving the state it compares with. " +
+            "It must exit 0 and print nothing when nothing is new, and exit with an error when it cannot find what it looks for: never make a failure pass for no news. " +
+            "Once it works, end with `staySilent` too. " +
+            "Write to the chat only when it cannot work without a decision of the person, in one short message without quoting what it printed, and not again if you already told them."
 
 private const val RETRY_HINT =
     "An earlier attempt at this task ended without delivering anything. " +

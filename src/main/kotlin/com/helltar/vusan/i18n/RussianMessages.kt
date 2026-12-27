@@ -231,6 +231,12 @@ internal object RussianMessages : Messages {
         return "⚠️ Задача #$id$label не выполнена: даже за несколько попыток ничего не вышло."
     }
 
+    override fun taskSandboxAwayNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏰ Задача #$id$label пропущена: песочница недоступна. Попробую снова по расписанию."
+    }
+
     override fun taskPrivateChatClosedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 

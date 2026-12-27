@@ -231,6 +231,12 @@ internal object EnglishMessages : Messages {
         return "⚠️ Task #$id$label went nowhere: couldn't finish it even after a few tries."
     }
 
+    override fun taskSandboxAwayNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏰ Skipped task #$id$label: the sandbox is unavailable. I'll try again on schedule."
+    }
+
     override fun taskPrivateChatClosedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 

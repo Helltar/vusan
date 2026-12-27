@@ -35,6 +35,9 @@ object ScheduledTasksTable : LongIdTable("scheduled_tasks") {
     // whether a fire in a group notifies the owner; see `ScheduledTask.pingOwner`.
     val pingOwner = bool("ping_owner").default(true)
 
+    // the command that decides whether a slot becomes a turn; see `ScheduledTask.check`.
+    val checkCommand = text("check_command").nullable()
+
     init {
         index(false, userId)
         index(false, paused, nextFireAt)

@@ -144,6 +144,7 @@ The server sets most limits and reports them in `GET /v1/info`. The bot adds a f
 | What a turn made, in `turns/`            | One file's limit per file, 200 MB per turn                     |
 | A file handed to a tool as `sandbox:`    | One file's limit, or 1 MB where it stands in for text          |
 | A path, a job or snapshot id             | 400 and 64 characters                                          |
+| A scheduled task's check                 | 500 characters of command, 2 minutes, 4,000 characters of output |
 | Home size, memory, CPU, processes        | The server's per-sandbox settings                              |
 
 One file's limit is the server's `maxFileBytes`, held to 100 MB: the bot holds a file it moves in

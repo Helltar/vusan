@@ -62,7 +62,7 @@ class FollowUpToolsTest {
         assertContains(tools.scheduleFollowUp("one more", at.plusHours(2).toString()), "limit 3")
 
         // the bot filling its own follow-up quota must not block what the user asks for
-        val taskTools = TaskTools(repo = repo, context = context, maxTasksPerUser = 5)
+        val taskTools = TaskTools(repo = repo, context = context, maxTasksPerUser = 5, sandbox = false)
         assertContains(taskTools.scheduleTask("send the news", "every 2h"), "Scheduled task id=")
     }
 

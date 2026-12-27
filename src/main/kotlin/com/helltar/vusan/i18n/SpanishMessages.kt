@@ -233,6 +233,12 @@ internal object SpanishMessages : Messages {
         return "⚠️ La tarea #$id$label no llegó a nada: no pude terminarla ni tras varios intentos."
     }
 
+    override fun taskSandboxAwayNotice(id: Long, title: String?): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏰ Me salté la tarea #$id$label: el sandbox no está disponible. Lo intentaré de nuevo según lo programado."
+    }
+
     override fun taskPrivateChatClosedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 

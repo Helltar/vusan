@@ -3,6 +3,7 @@ package com.helltar.vusan.tools.sandbox
 import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.common.asFileSize
 import com.helltar.vusan.common.collapseWhitespaceAndCap
+import com.helltar.vusan.common.limitTo
 import com.helltar.vusan.common.loadingFile
 import com.helltar.vusan.tools.ShelfSandbox
 import com.helltar.vusan.common.rethrowIfCancellation
@@ -27,6 +28,7 @@ import io.reified.regolith.sdk.RegolithException
 import io.reified.regolith.sdk.Sandbox
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -82,6 +84,22 @@ class SandboxClient(
             val exec = call { sandbox().startExec(request) }
 
             return read(exec.id, offset = 0, waitSeconds = FIRST_WAIT_SECONDS)
+        }
+
+        /**
+         * Runs [command] until it ends or the server stops it at [limit], and returns it with the first
+         * [maxChars] of its output: for a caller with no model behind it to come back for the rest.
+         */
+        suspend fun runToEnd(command: String, limit: Duration, maxChars: Int): CommandResult {
+            var result = exec(command, limit.inWholeSeconds.toInt())
+            val output = StringBuilder(result.output)
+
+            while (result.status == CommandStatus.RUNNING || (result.hasMore && output.length < maxChars)) {
+                result = read(result.jobId, result.nextOffset, FIRST_WAIT_SECONDS)
+                if (output.length < maxChars) output.append(result.output)
+            }
+
+            return result.copy(output = output.toString().limitTo(maxChars))
         }
 
         suspend fun readCommand(jobId: String, offset: Long, waitSeconds: Int): CommandResult = read(jobId, offset, waitSeconds)

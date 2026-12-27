@@ -44,7 +44,8 @@ rendered prompt, so no origin spells a tag of its own.
   it quotes, right before the request; `<attached_file>` or `<album>` for its files.
 - **A pressed choice** — `<inline_choice>` with `<selected_option>`.
 - **A widget press** — `<widget_request>`, with the widget's caption and data.
-- **A scheduled fire** — `<scheduled_task>`, with its recurrence and attempt.
+- **A scheduled fire** — `<scheduled_task>`, with its recurrence and attempt, after `<check_output>` when the
+  task's own check started it.
 
 One block appears in history alone: `<turn_outcome>`, which `AgentRunner` adds to a request whose turn failed or
 was stopped before it answered.

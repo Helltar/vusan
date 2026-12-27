@@ -12,15 +12,30 @@ import com.helltar.vusan.delivery.TurnDelivery
 import com.helltar.vusan.request.Language
 import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
+import com.helltar.vusan.llm.Part
 import com.helltar.vusan.llm.textReply
+import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AccessPolicy
 import com.helltar.vusan.request.ChatProfile
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testScope
+import com.helltar.vusan.infra.Http
+import com.helltar.vusan.tools.sandbox.SandboxClient
+import com.helltar.vusan.tools.sandbox.outputPage
+import com.helltar.vusan.tools.sandbox.sandboxInfo
+import com.helltar.vusan.tools.sandbox.serverInfo
+import com.helltar.vusan.tools.sandbox.started
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import java.net.ConnectException
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
@@ -29,6 +44,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.helltar.vusan.tasks.NewScheduledTask
 import com.helltar.vusan.tasks.Recurrence
 import com.helltar.vusan.tasks.TasksRepository
@@ -187,12 +204,118 @@ class TaskSchedulerFireTest {
         }
     }
 
+    @Test
+    fun `a check that prints nothing moves the task on without a turn`() {
+        val client = ScriptedLlmClient()
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandboxPrinting("")) {
+                eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(6 * 3600) }
+            }
+
+            assertTrue(client.requests.isEmpty())
+            assertTrue(delivery.turns.isEmpty() && delivery.notices.isEmpty())
+        }
+    }
+
+    @Test
+    fun `what a check prints starts the turn and reaches it`() {
+        val client = ScriptedLlmClient(textReply("the price fell"))
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandboxPrinting("price: 10")) {
+                eventually { synchronized(delivery.turns) { delivery.turns.isNotEmpty() } }
+            }
+
+            assertContains(client.requests.single().messages.last().toString(), "price: 10")
+            assertEquals("the price fell", delivery.turns.single().result.comment)
+        }
+    }
+
+    // a broken check otherwise looks just like nothing new
+    @Test
+    fun `a check that failed starts a turn to repair it, which may end quietly`() {
+        val client = ScriptedLlmClient(toolCallReply(Part.ToolCall("c1", "staySilent", buildJsonObject { put("reason", "repaired") })))
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, conversation ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            val sandbox = sandboxPrinting("KeyError: price", exitCode = 1)
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandbox) {
+                eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(6 * 3600) }
+            }
+
+            val asked = client.requests.single().messages.last().toString()
+            assertContains(asked, "KeyError: price")
+            assertContains(asked, "`python3 watch.py`, failed: exit code 1")
+            assertTrue(delivery.notices.isEmpty())
+            assertTrue(delivery.turns.all { it.result.outputs.isEmpty() && it.result.comment == null })
+            assertTrue(conversation.load(scope).interactions.isEmpty(), "nobody asked, so it is not part of the conversation")
+        }
+    }
+
+    // there is nothing in the script to repair, and no sandbox to repair it in
+    @Test
+    fun `a sandbox that does not answer skips the slot and tells the chat`() {
+        val client = ScriptedLlmClient()
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            val away = SandboxClient(Http.createClient(MockEngine { throw ConnectException("away") }), "http://sandbox", "test-token")
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = away) {
+                eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(6 * 3600) }
+            }
+
+            assertTrue(client.requests.isEmpty() && delivery.turns.isEmpty())
+            assertContains(delivery.notices.single(), "the sandbox is unavailable")
+        }
+    }
+
+    private fun sandboxPrinting(output: String, exitCode: Int = 0): SandboxClient {
+        val exec =
+            """{"id":"9b7f0d2c4e6a418d93f5c0b1a2d3e4f5","status":"finished","outcome":{"type":"exited","exitCode":$exitCode},""" +
+                    """"startedAt":"2026-09-13T12:00:00Z","finishedAt":"2026-09-13T12:00:01Z","outputEnd":${output.length},""" +
+                    """"outputTruncated":false,"stdinOpen":false}"""
+        val frames = if (output.isEmpty()) "[]" else """[{"kind":"stdout","text":"$output","end":${output.length}}]"""
+
+        val engine =
+            MockEngine { request ->
+                val path = request.url.encodedPath
+                val body =
+                    when {
+                        path.endsWith("/output") -> outputPage(frames, nextOffset = output.length.toLong(), complete = true, exec = exec)
+                        path.endsWith("/execs") -> started(exec)
+                        path == "/v1/sandboxes" -> sandboxInfo("100")
+                        path == "/v1/info" -> serverInfo()
+                        else -> error("Unexpected request $path")
+                    }
+
+                respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+
+        return SandboxClient(Http.createClient(engine), "http://sandbox", "test-token")
+    }
+
     private suspend fun runScheduler(
         runner: AgentRunner,
         tasks: TasksRepository,
         delivery: OutputDelivery,
         accessPolicy: AccessPolicy,
         hasLeft: Boolean = false,
+        sandbox: SandboxClient? = null,
         until: suspend () -> Unit,
     ) = coroutineScope {
         val scheduler =
@@ -205,6 +328,7 @@ class TaskSchedulerFireTest {
                 membership = { _, _ -> hasLeft },
                 chatPosting = ChatPosting(),
                 fileMemory = FileMemory(),
+                sandboxClient = sandbox,
                 clock = { now },
             )
 
@@ -226,6 +350,7 @@ class TaskSchedulerFireTest {
 
         val turns = mutableListOf<TurnDelivery>()
         val privateNotices = mutableListOf<UserRef>()
+        val notices = mutableListOf<String>()
 
         override suspend fun deliver(delivery: TurnDelivery): DeliveryOutcome {
             onDeliver()
@@ -236,7 +361,11 @@ class TaskSchedulerFireTest {
 
         override suspend fun deliverUnprompted(destination: Destination, outputs: List<BotOutput>, anchorMessageId: Int?) = outcome
 
-        override suspend fun notify(destination: Destination, text: String) = outcome
+        override suspend fun notify(destination: Destination, text: String): DeliveryOutcome {
+            notices += text
+
+            return outcome
+        }
 
         override suspend fun notifyPrivately(person: UserRef, text: String): DeliveryOutcome {
             privateNotices += person

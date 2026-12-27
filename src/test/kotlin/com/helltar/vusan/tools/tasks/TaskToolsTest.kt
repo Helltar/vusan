@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.runBlocking
@@ -261,8 +262,46 @@ class TaskToolsTest {
         assertFalse(tools.listTasks().contains("notifies="))
     }
 
-    private fun tools(context: RequestContext) =
-        TaskTools(repo = repo, context = context, maxTasksPerUser = 5)
+    @Test
+    fun `a check is kept with its task, listed, replaced and removed`() = runBlocking {
+        val tools = tools(requestContext(chatId = 100L, userId = 100L))
+
+        assertContains(tools.scheduleTask("send what changed", "every 15m", check = " python3 watch.py "), "only when its check prints something")
+        val id = repo.listForUser(testUser(100)).single().id
+        assertEquals("python3 watch.py", repo.findForUser(testUser(100), id)?.check)
+        assertContains(tools.listTasks(), "check=\"python3 watch.py\"")
+
+        assertContains(tools.editTask(id, title = "watch"), "check=set")
+        tools.editTask(id, check = "python3 watch2.py")
+        assertEquals("python3 watch2.py", repo.findForUser(testUser(100), id)?.check)
+
+        assertContains(tools.editTask(id, check = ""), "check=none")
+        assertNull(repo.findForUser(testUser(100), id)?.check)
+    }
+
+    // a one-time task whose check found nothing would be deleted without a word
+    @Test
+    fun `a one-time task takes no check`() = runBlocking {
+        val tools = tools(requestContext(chatId = 100L, userId = 100L))
+
+        assertContains(toolFailure { tools.scheduleTask("call mom", "once 2099-01-01T09:00", check = "true") }, "repeating schedule")
+
+        tools.scheduleTask("send what changed", "every 1h", check = "python3 watch.py")
+        val id = repo.listForUser(testUser(100)).single().id
+        assertContains(toolFailure { tools.editTask(id, schedule = "once 2099-01-01T09:00") }, "repeating schedule")
+        assertContains(tools.editTask(id, schedule = "once 2099-01-01T09:00", check = ""), "check=none")
+    }
+
+    @Test
+    fun `without a sandbox a check is refused`() = runBlocking {
+        val tools = tools(requestContext(chatId = 100L, userId = 100L), sandbox = false)
+
+        assertContains(toolFailure { tools.scheduleTask("send what changed", "every 1h", check = "true") }, "sandbox")
+        assertTrue(repo.listForUser(testUser(100)).isEmpty())
+    }
+
+    private fun tools(context: RequestContext, sandbox: Boolean = true) =
+        TaskTools(repo = repo, context = context, maxTasksPerUser = 5, sandbox = sandbox)
 
     private suspend fun createTask(
         chatId: Long,

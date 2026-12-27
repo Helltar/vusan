@@ -49,6 +49,15 @@ internal object TaskToolDescriptions {
                 "A one-time task answers the message that set it up, which notifies the user anyway, so this matters for repeating tasks. " +
                 "It changes nothing in a private chat."
 
+    const val SCHEDULE_CHECK =
+        "For a repeating task that waits for something to change (a page, a price, a schedule): a shell command run in the user's sandbox at every fire, before you. " +
+                "Exit code 0 with nothing printed, stderr included, ends the fire there, at no cost and with no message. " +
+                "Whatever it prints starts your turn on `prompt`, with that output in `<check_output>`. " +
+                "Any other exit code, or more than two minutes, starts your turn too, to repair the script. " +
+                "Write the script with `writeSandboxFile` so that it compares with what it saw last, prints only what is new and exits with an error when it cannot find what it looks for, and run it once before scheduling. " +
+                "Let `prompt` end by saving the new state, not the check itself, so a turn that failed is tried again at the next fire. " +
+                "Omit it when every fire has something to post, or when only you can tell whether something is new."
+
     const val LIST_TASKS =
         "List the user's scheduled tasks (id, next fire time, recurrence, status, title/prompt). " +
                 """Call when the user asks "what do I have scheduled" or before changing one. """ +
@@ -91,6 +100,10 @@ internal object TaskToolDescriptions {
         "Optional: `false` stops a group task's fires from notifying the user, `true` brings the notification back. " +
                 "Use it when the user asks not to be pinged by a task, or to be. " +
                 "Omit to preserve it."
+
+    const val EDIT_CHECK =
+        "Optional replacement for the command that decides whether a fire runs at all, under the rules of `check` in `scheduleTask`. " +
+                "Omit to preserve it; pass `\"\"` to remove it, so every fire runs."
 
     const val PAUSE_TASK =
         "Pause a scheduled task by its numeric id without deleting it. " +
