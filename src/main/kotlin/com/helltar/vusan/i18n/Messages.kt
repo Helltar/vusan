@@ -130,7 +130,10 @@ interface Messages {
 
     fun taskRecurrenceCron(expression: String): String
 
-    /** [deliversElsewhere] names where the task writes when that is not the chat the menu is shown in. */
+    /**
+     * [deliversElsewhere] names where the task writes when that is not the chat the menu is shown in, and
+     * [onlyOnNews] marks one whose own check decides whether it runs at all.
+     */
     fun taskMenuItem(
         id: Long,
         label: String,
@@ -138,6 +141,7 @@ interface Messages {
         recurrence: String,
         paused: Boolean,
         deliversElsewhere: TaskDeliveryElsewhere?,
+        onlyOnNews: Boolean,
     ): String
 
     fun taskMenuPauseButton(id: Long): String

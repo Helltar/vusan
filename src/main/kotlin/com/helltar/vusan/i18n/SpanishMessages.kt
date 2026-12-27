@@ -197,11 +197,13 @@ internal object SpanishMessages : Messages {
         recurrence: String,
         paused: Boolean,
         deliversElsewhere: TaskDeliveryElsewhere?,
+        onlyOnNews: Boolean,
     ): String =
         buildString {
             append("<b>#$id · $label</b>\n")
             append("🕒 $nextFire\n")
             append("🔁 $recurrence\n")
+            if (onlyOnNews) append("🔎 Escribe solo cuando hay novedades\n")
 
             when (deliversElsewhere) {
                 TaskDeliveryElsewhere.PRIVATE_CHAT -> append("✉️ Por privado\n")

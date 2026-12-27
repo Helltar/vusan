@@ -123,6 +123,25 @@ class TaskMenuHandlerTest {
         assertFalse(items.single { "#$groupId ·" in it }.contains("Sent"))
     }
 
+    // a task quiet for weeks otherwise looks broken
+    @Test
+    fun `the menu says which task writes only when something is new`() = runBlocking {
+        val watchId = createTask(userId = 100L, chatId = 100L, title = "new releases", recurrence = Recurrence.Every(6.hours), check = "python3 watch.py")
+        val dailyId = createTask(userId = 100L, chatId = 100L, title = "morning brief", recurrence = Recurrence.Every(24.hours))
+
+        handler.sendMenu(
+            target = Destination(ChatRef(100L)),
+            userId = 100L,
+            replyParameters = replyParameters(55),
+            chatIsPrivate = true,
+            messages = Messages.of(Language.ENGLISH),
+        )
+
+        val items = assertIs<SendMessage>(client.requests.single()).text.split("\n\n")
+        assertContains(items.single { "#$watchId ·" in it }, "🔎 Writes only when something is new\n🟢 Active")
+        assertFalse(items.single { "#$dailyId ·" in it }.contains("🔎"))
+    }
+
     // everything that arrives in the private chat looks the same there, wherever it was set up.
     @Test
     fun `the private menu marks only the task that writes to its group`() = runBlocking {
@@ -377,6 +396,7 @@ class TaskMenuHandlerTest {
         recurrence: Recurrence = Recurrence.Once,
         nextFireAt: Instant = Instant.parse("2026-07-28T12:00:00Z"),
         deliverPrivately: Boolean = false,
+        check: String? = null,
     ): Long =
         repo.create(
             NewScheduledTask(
@@ -393,6 +413,7 @@ class TaskMenuHandlerTest {
                 chatIsPrivate = chatId > 0L,
                 language = Language.ENGLISH,
                 deliverPrivately = deliverPrivately,
+                check = check,
             ),
         )
 

@@ -340,6 +340,7 @@ internal class TaskMenuHandler(
                             recurrence = task.recurrence.menuHtml(messages),
                             paused = task.paused,
                             deliversElsewhere = task.deliversElsewhere(currentChatOnly),
+                            onlyOnNews = task.check != null,
                         ),
                 )
 
