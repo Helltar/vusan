@@ -34,6 +34,9 @@ in the chat; for the same reason a recurring task moves to its next slot once it
 so a restart in the middle of the delivery does not run it again. Once the attempts are spent the chat gets a "failed"
 notice.
 
+A fire that ends in `staySilent` is not stored in the history: nobody asked, and a task that fires often would
+push its owner's own conversation out of it.
+
 A group task may deliver to its owner's private chat instead (`ScheduledTask.deliverPrivately`, set by
 `scheduleTask` or `editTask`): it still belongs to its chat — it runs in that conversation and fires only
 while the chat admits its owner — but the fire is an `AgentRequest` with `replyPrivately`, so the outbox

@@ -254,8 +254,10 @@ class AgentRunner(
             }
 
             // a declared silence is an answer, kept with its message so the next turn sees it was asked to be
-            // quiet. a turn that merely delivered nothing (a message not for it) leaves no trace
-            if (outbox.silence == null) return AgentResult(outputs = emptyList(), comment = null)
+            // quiet. a turn that merely delivered nothing (a message not for it) leaves no trace, and neither does
+            // a quiet scheduled fire: nobody asked, and a task that checks often would push the person's own
+            // conversation out of the history
+            if (outbox.silence == null || request.input is TurnInput.ScheduledFire) return AgentResult(outputs = emptyList(), comment = null)
         }
 
         val assistantText = assistantTextForHistory(outputs, comment)

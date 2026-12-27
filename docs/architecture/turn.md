@@ -167,7 +167,8 @@ The loop (`agent/AgentTurn.kt`) answers a bad call with a result the model reads
   model declares silence through `staySilent` (`MessageTools`) with a reason for the log, which `BotOutbox`
   accepts only while nothing is queued or in the chat. The turn ends with that batch, so no closing line
   follows, and the runner stores the call and its reason in the history, so the next message from that
-  person is read knowing the bot was asked to be quiet.
+  person is read knowing the bot was asked to be quiet. A silent scheduled fire is not stored
+  ([scheduled work](scheduling.md#task-scheduler)).
 - **A promise unkept** — a turn that announced its plan (`announcePlan`) and then ended without a single tool
   call after it is sent back to the work once (`PROMISE_NUDGE`): the user is waiting on exactly what it
   promised.

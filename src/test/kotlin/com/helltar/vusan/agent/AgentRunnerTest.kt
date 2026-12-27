@@ -4,7 +4,9 @@ import com.helltar.vusan.request.Language
 import com.helltar.vusan.i18n.Messages
 import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
+import com.helltar.vusan.llm.Part
 import com.helltar.vusan.llm.textReply
+import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.request.requestContext
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -18,12 +20,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class AgentRunnerTest {
 
     private val dm = requestContext(chatId = 7, userId = 7)
     private val group = requestContext(chatId = -100, userId = 7, isPrivate = false)
     private val messages = Messages.of(Language.DEFAULT)
+    private val silence = toolCallReply(Part.ToolCall("c1", "staySilent", buildJsonObject { put("reason", "nothing new") }))
 
     @Test
     fun `a turn returns its answer and stores the exchange`() =
@@ -64,6 +69,27 @@ class AgentRunnerTest {
             assertContains(entry.content, "<turn_outcome>")
         }
     }
+
+    // the next message is read knowing the bot was asked to be quiet
+    @Test
+    fun `a silence chosen on a person's message stays in history`() =
+        withAgentRunner(ScriptedLlmClient(silence)) { runner, conversation ->
+            runner.handle(agentRequest(dm, "be quiet"))
+
+            assertContains(conversation.load(dm.scope).interactions.single().turns.first().content, "be quiet")
+        }
+
+    // a task checking every half an hour filled its owner's whole history with "nothing new"
+    @Test
+    fun `a scheduled fire that chose silence leaves no trace in history`() =
+        withAgentRunner(ScriptedLlmClient(silence)) { runner, conversation ->
+            val fire = TurnInput.ScheduledFire("outages", "every 30m", "check the schedule", deliverPrivately = false, attempt = 1)
+            val result = runner.handleQueued(AgentRequest(context = dm, input = fire))
+
+            assertFalse(result.failed)
+            assertTrue(result.outputs.isEmpty())
+            assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+        }
 
     // replayed, the refused words would have every later turn refused with them
     @Test
