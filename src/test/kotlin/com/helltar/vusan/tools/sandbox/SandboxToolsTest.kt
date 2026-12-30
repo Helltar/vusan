@@ -320,6 +320,17 @@ class SandboxToolsTest {
         assertContains(toolFailure { tools(files = files).readSandboxFile("notes.txt", fromLine = 9) }, "no line 9")
     }
 
+    // told to continue from the line it could not show, the model would read it again and again
+    @Test
+    fun `a line longer than one read is said to be so, with a way past it`() = runBlocking {
+        val files = mapOf("bundle.js" to "short\n${"x".repeat(100_000)}\nlast\n".toByteArray())
+
+        val result = tools(files = files).readSandboxFile("bundle.js", fromLine = 2)
+
+        assertContains(result, "line 2 alone is longer")
+        assertContains(result, "go on from fromLine=3")
+    }
+
     @Test
     fun `an edit replaces one exact passage and writes the file back`() = runBlocking {
         val files = mapOf("index.html" to "<h1>Hi</h1>\n<p>old</p>\n".toByteArray())
