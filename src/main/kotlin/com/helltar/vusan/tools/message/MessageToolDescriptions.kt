@@ -62,7 +62,8 @@ internal object MessageToolDescriptions {
 
     const val STAY_SILENT =
         "Ends your turn without answering, on purpose: nothing is sent, not even a reaction. " +
-                "It is for a message that asks you to be quiet or not to write to its author, and for an insult you choose not to dignify. " +
+                "It is for a message that asks you to be quiet or not to write to its author, for an insult you choose not to dignify, " +
+                "and for a request that itself allows it, such as a scheduled task that found nothing new. " +
                 "A question you would rather skip, something you cannot do or doubt gets an answer instead, or a word on what is in the way. " +
                 "Call it before anything is sent: a call that only records something, such as `leaveAlone`, may come first, and once a message, a reaction or an announcement is on its way it is refused."
 

@@ -326,6 +326,10 @@ sealed interface TurnInput {
         val check: CheckRun? = null,
     ) : TurnInput {
 
+        /** Whether an earlier fire already wrote that this check does not work, and the history holds it. */
+        val repeatsFailure: Boolean
+            get() = check?.failed?.told == true
+
         override fun prompt(attachedFiles: List<AttachedFile>, sandbox: Boolean): String {
             val request =
                 scheduledTaskBlock(
@@ -335,6 +339,7 @@ sealed interface TurnInput {
                         appendLine("This is a scheduled task you set up earlier. Execute it now without asking for confirmation.")
                         if (deliverPrivately) appendLine(PRIVATE_DELIVERY_HINT)
                         check?.let { appendLine(it.hint()) }
+                        appendLine(SAY_WHAT_IS_BROKEN_HINT)
                         append("Task: ").append(task)
                         if (attempt > 1) append('\n').append(RETRY_HINT)
                     },
@@ -348,9 +353,23 @@ sealed interface TurnInput {
     }
 
     /** What a task's check left for the turn it started: what it printed, and how it broke off when it [failed]. */
-    data class CheckRun(val command: String, val output: String, val failed: String? = null) {
+    data class CheckRun(val command: String, val output: String, val failed: CheckFailure? = null) {
 
-        internal fun hint(): String = if (failed == null) CHECK_NEWS_HINT else "The check of this task, `$command`, failed: $failed. $CHECK_FAILED_HINT"
+        internal fun hint(): String =
+            if (failed == null) CHECK_NEWS_HINT else "The check of this task, `$command`, failed: ${failed.describe()} $CHECK_FAILED_HINT"
+    }
+
+    /**
+     * How a check broke off, [inARow] times now, the first of them at [since]. The history keeps only the first fire that
+     * [told] of it, so a turn learns from here alone how long it has been going on.
+     */
+    data class CheckFailure(val how: String, val inARow: Int, val since: String, val told: Boolean = false) {
+
+        init {
+            require(inARow >= 1) { "a failed check has failed at least once" }
+        }
+
+        internal fun describe(): String = if (inARow == 1) "$how." else "$how. It has now failed $inARow times in a row, since $since."
     }
 
     /** What a message says, by the shape it came in. */
@@ -417,13 +436,17 @@ private const val CHECK_NEWS_HINT =
             "Work from it instead of finding out again whether there is anything new."
 
 private const val CHECK_FAILED_HINT =
-    "What it printed is in `<check_output>` above. This turn is for repairing the check, not for doing the task below. " +
-            "If the fault is not in the script but in something it depends on, and may pass by itself, there is nothing to repair: end with `staySilent`, and the next fire tries again. " +
-            "Otherwise correct its script in the sandbox and run it, keeping what it counts as news and not saving the state it compares with. " +
+    "What it printed is in `<check_output>` above. Repair the check first, then go on with the task. " +
+            "When the fault is in its script, correct that in the sandbox and run it. Keep what it counts as news, and leave saving the state it compares with to the task. " +
             "It must exit 0 and print nothing when nothing is new, and exit with an error when it cannot find what it looks for: never make a failure pass for no news. " +
-            "When there is no room left on the disk, delete only caches and temporary files this task made; everything else is the person's, so tell them the disk is full and what takes the most, and ask what may go. " +
-            "Once it works, end with `staySilent` too. " +
-            "Write to the chat only when it cannot work without a decision of the person, in one short message without quoting what it printed, and not again if you already told them."
+            "When there is no room left on the disk, delete only caches and temporary files this task made. Everything else is the person's: if that is not enough, tell them the disk is full and what takes the most, and ask what may go. " +
+            "Once the check works, do the task below now with what it printed, or end with `staySilent` when it printed nothing. What it prints only because of your repair is not news: save it as seen, the way the task does, and end with `staySilent`. " +
+            "When you cannot make it work, or the fault lies outside the script, such as a site that refuses it, leave the task undone and do not end with `staySilent`. " +
+            "Write the person one short message instead: that this task is not working and why, in plain words without quoting what it printed, since when and how many times in a row if it is not the first, and that it tries again on schedule until they pause or delete it in `/tasks`."
+
+// a task's own text may ask for silence on an error, and nobody would learn that it stopped working
+private const val SAY_WHAT_IS_BROKEN_HINT =
+    "When something it needs does not work and you cannot get around that, say so in one short message, at every such fire, even if you said it before or the task asks for silence on an error: silence passes for no news."
 
 private const val RETRY_HINT =
     "An earlier attempt at this task ended without delivering anything. " +

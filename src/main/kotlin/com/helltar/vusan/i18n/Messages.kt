@@ -156,7 +156,10 @@ interface Messages {
 
     fun taskFailedNotice(id: Long, title: String?): String
 
-    /** A task whose check had no sandbox to run in; told once per outage. */
+    /** A task whose check does not work, failing since [since]; stands in for a turn that did not say so itself. */
+    fun taskCheckFailedNotice(id: Long, title: String?, since: String): String
+
+    /** A task whose check had no sandbox to run in; told at every fire skipped for it. */
     fun taskSandboxAwayNotice(id: Long, title: String?): String
 
     /** For the chat a task lives in, when what it sends privately has nowhere to go; the task is paused. */

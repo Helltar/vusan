@@ -257,7 +257,15 @@ class AgentRunner(
             // quiet. a turn that merely delivered nothing (a message not for it) leaves no trace, and neither does
             // a quiet scheduled fire: nobody asked, and a task that checks often would push the person's own
             // conversation out of the history
-            if (outbox.silence == null || request.input is TurnInput.ScheduledFire) return AgentResult(outputs = emptyList(), comment = null)
+            if (outbox.silence != null && request.input is TurnInput.ScheduledFire) return AgentResult(outputs = emptyList(), comment = null)
+
+            if (outbox.silence == null) {
+                // nobody waits for a scheduled fire to notice that it said nothing without meaning to
+                val failed = request.input is TurnInput.ScheduledFire
+                if (failed) storeUnfinished(request, turn, record, FAILED_OUTCOME)
+
+                return AgentResult(outputs = emptyList(), comment = null, failed = failed)
+            }
         }
 
         val assistantText = assistantTextForHistory(outputs, comment)
@@ -268,7 +276,9 @@ class AgentRunner(
                     "text=[${assistantText?.collapseWhitespaceAndCap(LOG_REPLY_MAX_CHARS).orEmpty()}]"
         }
 
-        store(turn, record, assistantText)
+        // a check that keeps failing is told of at every fire, and once is enough for the history: the rest would push the
+        // person's own conversation out
+        if ((request.input as? TurnInput.ScheduledFire)?.repeatsFailure != true) store(turn, record, assistantText)
 
         return AgentResult(outputs, comment, outbox.redirectToPrivate)
     }

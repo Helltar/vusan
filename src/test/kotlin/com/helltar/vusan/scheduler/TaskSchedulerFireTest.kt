@@ -34,13 +34,16 @@ import io.ktor.http.headersOf
 import java.net.ConnectException
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
@@ -55,6 +58,7 @@ class TaskSchedulerFireTest {
 
     private val now = Instant.parse("2026-07-28T08:00:00Z")
     private val scope = testScope(userId = 100, chatId = -200)
+    private val quiet = toolCallReply(Part.ToolCall("c1", "staySilent", buildJsonObject { put("reason", "nothing to say") }))
 
     private val newTask =
         NewScheduledTask(
@@ -201,6 +205,8 @@ class TaskSchedulerFireTest {
 
             assertEquals(1, client.requests.size)
             assertTrue(delivery.turns.isEmpty())
+            eventually { delivery.notices.isNotEmpty() }
+            assertContains(delivery.notices.single(), "couldn't finish it")
         }
     }
 
@@ -240,34 +246,150 @@ class TaskSchedulerFireTest {
         }
     }
 
-    // a broken check otherwise looks just like nothing new
     @Test
-    fun `a check that failed starts a turn to repair it, which may end quietly`() {
-        val client = ScriptedLlmClient(toolCallReply(Part.ToolCall("c1", "staySilent", buildJsonObject { put("reason", "repaired") })))
+    fun `a check repaired with nothing new to tell ends quietly`() {
+        val client = ScriptedLlmClient(quiet)
         val delivery = RecordingDelivery(DeliveryOutcome.Handled)
 
         withAgentRunner(client) { runner, conversation ->
             val tasks = TasksRepository()
             val id = tasks.create(newTask.copy(check = "python3 watch.py"))
 
-            val sandbox = sandboxPrinting("KeyError: price", exitCode = 1)
-            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandbox) {
-                eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(6 * 3600) }
-            }
+            // one conversation's tasks go in order, so once this one has moved the first is wholly done
+            val after = tasks.create(newTask.copy(check = "python3 watch.py", nextFireAt = now.plusMillis(1)))
+
+            val sandbox = sandboxRunning { if (client.requests.isEmpty()) 1 to "KeyError: price" else 0 to "" }
+            val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandbox, clock = { now.plusMillis(1) })
+            runScheduler(scheduler) { eventually { tasks.findForUser(scope.user, after)?.nextFireAt != now.plusMillis(1) } }
+
+            assertEquals(now.plusSeconds(6 * 3600), tasks.findForUser(scope.user, id)?.nextFireAt)
 
             val asked = client.requests.single().messages.last().toString()
             assertContains(asked, "KeyError: price")
-            assertContains(asked, "`python3 watch.py`, failed: exit code 1")
-            assertContains(asked, "everything else is the person's")
+            assertContains(asked, "`python3 watch.py`, failed: exit code 1.")
+            assertFalse("has now failed" in asked, "the first failure has no earlier ones to tell of")
             assertTrue(delivery.notices.isEmpty())
             assertTrue(delivery.turns.all { it.result.outputs.isEmpty() && it.result.comment == null })
             assertTrue(conversation.load(scope).interactions.isEmpty(), "nobody asked, so it is not part of the conversation")
         }
     }
 
+    @Test
+    fun `news a quiet repair left behind is posted at once, not at the next fire`() {
+        val client = ScriptedLlmClient(quiet, textReply("the price fell"))
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            val sandbox = sandboxRunning { if (client.requests.isEmpty()) 1 to "KeyError" else 0 to "price: 10" }
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = sandbox) {
+                eventually { synchronized(delivery.turns) { delivery.turns.any { it.result.comment != null } } }
+            }
+
+            assertContains(client.requests[1].messages.last().toString(), "price: 10")
+            assertEquals("the price fell", delivery.turns.last().result.comment)
+            assertTrue(delivery.notices.isEmpty())
+            assertEquals(now.plusSeconds(6 * 3600), tasks.findForUser(scope.user, id)?.nextFireAt)
+        }
+    }
+
+    // a turn that gives up quietly would leave its owner to take the silence for no news
+    @Test
+    fun `a check that stays broken is told of at every fire, also when the turn says nothing`() {
+        val client = ScriptedLlmClient(quiet, quiet, quiet)
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+        val exitCodes = listOf(1, 1, 0, 1)
+        var fire = 0
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner,
+                    tasks,
+                    delivery,
+                    AccessPolicy(allowed = setOf(scope.chat.id)),
+                    sandbox = sandboxRunning { exitCodes[fire] to "" },
+                    clock = { time },
+                )
+
+            repeat(exitCodes.size) {
+                fire = it
+                time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == exitCodes.take(it + 1).sum() }
+            }
+
+            val asked = client.requests.map { it.messages.last().toString() }
+            assertEquals(3, asked.size)
+            assertFalse("has now failed" in asked[0])
+            assertContains(asked[1], "It has now failed 2 times in a row, since 2026-07-28T11:00 Europe/Kyiv")
+            assertFalse("has now failed" in asked[2], "a check that passed ends the count")
+
+            assertEquals(3, delivery.notices.size)
+            assertContains(delivery.notices[1], "its check has been failing since 2026-07-28T11:00 Europe/Kyiv")
+        }
+    }
+
+    // told at every fire, it would push the person's own conversation out
+    @Test
+    fun `a turn that says the check is broken needs no notice, and only the first is kept in the history`() {
+        fun says(text: String) = toolCallReply(Part.ToolCall("c1", "sendMessage", buildJsonObject { put("text", text) }))
+        val client = ScriptedLlmClient(quiet, says("the site refuses me"), textReply(""), says("it still does"), textReply(""))
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, conversation ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            var time = now
+            val checks = AtomicInteger()
+            val scheduler =
+                scheduler(
+                    runner,
+                    tasks,
+                    delivery,
+                    AccessPolicy(allowed = setOf(scope.chat.id)),
+                    sandbox = sandboxRunning(onStart = { checks.incrementAndGet() }) { 1 to "403" },
+                    clock = { time },
+                )
+
+            time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == 1 }
+            // each fire runs the check before its turn and after it, and has remembered the telling by the second
+            time = fireOnce(scheduler, tasks, id, time) { checks.get() == 4 }
+            fireOnce(scheduler, tasks, id, time) { checks.get() == 6 }
+
+            assertEquals(1, delivery.notices.size)
+            assertEquals(2, delivery.turns.count { it.result.outputs.isNotEmpty() })
+            assertContains(conversation.load(scope).interactions.single().turns.last().content, "the site refuses me")
+        }
+    }
+
+    @Test
+    fun `a sandbox away with the owner's private chat closed pauses the task and tells its chat`() {
+        val client = ScriptedLlmClient()
+        val delivery = RecordingDelivery(DeliveryOutcome.PrivateChatClosed)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py", deliverPrivately = true))
+
+            val away = SandboxClient(Http.createClient(MockEngine { throw ConnectException("away") }), "http://sandbox", "test-token")
+            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = away) {
+                eventually { delivery.notices.isNotEmpty() }
+            }
+
+            assertEquals(true, tasks.findForUser(scope.user, id)?.paused)
+            assertContains(delivery.notices.single(), "is paused: I can't write to its owner privately")
+        }
+    }
+
     // there is nothing in the script to repair, and no sandbox to repair it in
     @Test
-    fun `a sandbox that does not answer skips the slot and tells the chat`() {
+    fun `a sandbox that does not answer skips the slot and tells the chat, each time`() {
         val client = ScriptedLlmClient()
         val delivery = RecordingDelivery(DeliveryOutcome.Handled)
 
@@ -276,25 +398,31 @@ class TaskSchedulerFireTest {
             val id = tasks.create(newTask.copy(check = "python3 watch.py"))
 
             val away = SandboxClient(Http.createClient(MockEngine { throw ConnectException("away") }), "http://sandbox", "test-token")
-            runScheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = away) {
-                eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(6 * 3600) }
-            }
+            var time = now
+            val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), sandbox = away, clock = { time })
+
+            repeat(2) { time = fireOnce(scheduler, tasks, id, time) }
 
             assertTrue(client.requests.isEmpty() && delivery.turns.isEmpty())
-            assertContains(delivery.notices.single(), "the sandbox is unavailable")
+            assertEquals(2, delivery.notices.size)
+            assertTrue(delivery.notices.all { "the sandbox is unavailable" in it })
         }
     }
 
-    private fun sandboxPrinting(output: String, exitCode: Int = 0): SandboxClient {
-        val exec =
-            """{"id":"9b7f0d2c4e6a418d93f5c0b1a2d3e4f5","status":"finished","outcome":{"type":"exited","exitCode":$exitCode},""" +
-                    """"startedAt":"2026-09-13T12:00:00Z","finishedAt":"2026-09-13T12:00:01Z","outputEnd":${output.length},""" +
-                    """"outputTruncated":false,"stdinOpen":false}"""
-        val frames = if (output.isEmpty()) "[]" else """[{"kind":"stdout","text":"$output","end":${output.length}}]"""
+    private fun sandboxPrinting(output: String): SandboxClient = sandboxRunning { 0 to output }
 
+    // [run] answers with the exit code and what the command printed
+    private fun sandboxRunning(onStart: () -> Unit = {}, run: () -> Pair<Int, String>): SandboxClient {
         val engine =
             MockEngine { request ->
+                val (exitCode, output) = run()
+                val exec =
+                    """{"id":"9b7f0d2c4e6a418d93f5c0b1a2d3e4f5","status":"finished","outcome":{"type":"exited","exitCode":$exitCode},""" +
+                            """"startedAt":"2026-09-13T12:00:00Z","finishedAt":"2026-09-13T12:00:01Z","outputEnd":${output.length},""" +
+                            """"outputTruncated":false,"stdinOpen":false}"""
+                val frames = if (output.isEmpty()) "[]" else """[{"kind":"stdout","text":"$output","end":${output.length}}]"""
                 val path = request.url.encodedPath
+                if (path.endsWith("/execs")) onStart()
                 val body =
                     when {
                         path.endsWith("/output") -> outputPage(frames, nextOffset = output.length.toLong(), complete = true, exec = exec)
@@ -318,29 +446,54 @@ class TaskSchedulerFireTest {
         hasLeft: Boolean = false,
         sandbox: SandboxClient? = null,
         until: suspend () -> Unit,
-    ) = coroutineScope {
-        val scheduler =
-            TaskScheduler(
-                repo = tasks,
-                agentRunner = runner,
-                delivery = delivery,
-                chatProfiles = { ChatProfile.NONE },
-                accessPolicy = accessPolicy,
-                membership = { _, _ -> hasLeft },
-                chatPosting = ChatPosting(),
-                fileMemory = FileMemory(),
-                sandboxClient = sandbox,
-                clock = { now },
-            )
+    ) = runScheduler(scheduler(runner, tasks, delivery, accessPolicy, hasLeft, sandbox), until)
 
+    private suspend fun runScheduler(scheduler: TaskScheduler, until: suspend () -> Unit) = coroutineScope {
         val job = scheduler.launchIn(this)
 
         try {
             until()
         } finally {
-            job.cancel()
+            job.cancelAndJoin()
         }
     }
+
+    // a tick comes at once on a launch and only half a minute later after that, so each slot is a launch of its own;
+    // answers with the slot the task moved to
+    private suspend fun fireOnce(
+        scheduler: TaskScheduler,
+        tasks: TasksRepository,
+        id: Long,
+        at: Instant,
+        settled: () -> Boolean = { true },
+    ): Instant {
+        val nextSlot = at.plusSeconds(6 * 3600)
+        runScheduler(scheduler) { eventually { settled() && tasks.findForUser(scope.user, id)?.nextFireAt == nextSlot } }
+
+        return nextSlot
+    }
+
+    private fun scheduler(
+        runner: AgentRunner,
+        tasks: TasksRepository,
+        delivery: OutputDelivery,
+        accessPolicy: AccessPolicy,
+        hasLeft: Boolean = false,
+        sandbox: SandboxClient? = null,
+        clock: () -> Instant = { now },
+    ) =
+        TaskScheduler(
+            repo = tasks,
+            agentRunner = runner,
+            delivery = delivery,
+            chatProfiles = { ChatProfile.NONE },
+            accessPolicy = accessPolicy,
+            membership = { _, _ -> hasLeft },
+            chatPosting = ChatPosting(),
+            fileMemory = FileMemory(),
+            sandboxClient = sandbox,
+            clock = clock,
+        )
 
     private suspend fun eventually(condition: suspend () -> Boolean) =
         withTimeout(10.seconds) {

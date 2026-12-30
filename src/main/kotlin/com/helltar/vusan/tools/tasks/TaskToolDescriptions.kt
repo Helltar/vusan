@@ -53,9 +53,9 @@ internal object TaskToolDescriptions {
         "For a repeating task that waits for something to change (a page, a price, a schedule): a shell command run in the user's sandbox at every fire, before you. " +
                 "Exit code 0 with nothing printed, stderr included, ends the fire there, at no cost and with no message. " +
                 "Whatever it prints starts your turn on `prompt`, with that output in `<check_output>`. " +
-                "Any other exit code, or more than two minutes, starts your turn too, to repair the script. " +
+                "Any other exit code, or more than two minutes, starts your turn too, to repair the script and then do `prompt`, or to tell the user what does not work. " +
                 "Write the script with `writeSandboxFile` so that it compares with what it saw last, prints only what is new and exits with an error when it cannot find what it looks for, and run it once before scheduling. " +
-                "Let `prompt` end by saving the new state, not the check itself, so a turn that failed is tried again at the next fire. " +
+                "Let `prompt` end by saving the new state, not the check itself, so a turn that failed is tried again at the next fire, and never let it ask for silence on an error. " +
                 "Omit it when every fire has something to post, or when only you can tell whether something is new."
 
     const val LIST_TASKS =

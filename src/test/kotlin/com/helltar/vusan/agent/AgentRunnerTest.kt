@@ -91,6 +91,17 @@ class AgentRunnerTest {
             assertTrue(conversation.load(dm.scope).interactions.isEmpty())
         }
 
+    // nobody waits for it to notice that it said nothing without meaning to
+    @Test
+    fun `a scheduled fire that ends blank has failed`() =
+        withAgentRunner(ScriptedLlmClient(textReply(""), textReply(""))) { runner, conversation ->
+            val fire = TurnInput.ScheduledFire("outages", "every 30m", "check the schedule", deliverPrivately = false, attempt = 1)
+            val result = runner.handleQueued(AgentRequest(context = dm, input = fire))
+
+            assertTrue(result.failed && !result.failedForGood)
+            assertTrue(conversation.load(dm.scope).interactions.isEmpty())
+        }
+
     // replayed, the refused words would have every later turn refused with them
     @Test
     fun `a request declined for its content is not stored`() {

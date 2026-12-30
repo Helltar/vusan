@@ -230,7 +230,13 @@ internal object EnglishMessages : Messages {
     override fun taskFailedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⚠️ Task #$id$label went nowhere: couldn't finish it even after a few tries."
+        return "⚠️ Task #$id$label went nowhere: couldn't finish it."
+    }
+
+    override fun taskCheckFailedNotice(id: Long, title: String?, since: String): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⚠️ Task #$id$label isn't working: its check has been failing since $since. I'll try again on schedule; you can pause it in /tasks."
     }
 
     override fun taskSandboxAwayNotice(id: Long, title: String?): String {

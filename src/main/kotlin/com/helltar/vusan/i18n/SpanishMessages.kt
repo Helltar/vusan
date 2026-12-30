@@ -232,7 +232,13 @@ internal object SpanishMessages : Messages {
     override fun taskFailedNotice(id: Long, title: String?): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⚠️ La tarea #$id$label no llegó a nada: no pude terminarla ni tras varios intentos."
+        return "⚠️ La tarea #$id$label no llegó a nada: no pude terminarla."
+    }
+
+    override fun taskCheckFailedNotice(id: Long, title: String?, since: String): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⚠️ La tarea #$id$label no funciona: su comprobación falla desde $since. Lo intentaré de nuevo según lo programado; puedes pausarla en /tasks."
     }
 
     override fun taskSandboxAwayNotice(id: Long, title: String?): String {

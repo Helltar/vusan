@@ -39,15 +39,23 @@ command the scheduler runs in the owner's sandbox (`SandboxClient.PersonSandbox.
 every other reason not to fire is ruled out. Exit code 0 with nothing printed moves the task to its next slot:
 no model call, no history. Printed output starts the turn, which reads it in `<check_output>` ahead of the task;
 a retry of that turn reuses it rather than running the check again. A script that fails (another exit code, or
-`CHECK_TIMEOUT`) starts a turn as well, with what it printed and the request to repair it, or to stay silent when
-the fault is outside it and may pass: a broken check looks just like nothing new, so somebody has to see it. When the sandbox
-did not run the command at all, the slot is skipped and the chat told so, once per outage (a restart forgets that it
-was told); the reason is in the log. The check's place in the queue is a
+`CHECK_TIMEOUT`) starts a turn as well, with what it printed and the request to repair it. Once it works, the same turn
+does the task, so a daily one does not lose its day; when it cannot be made to work, whatever the cause, the turn says
+so in the chat, at every such fire, since a broken check looks just like nothing new. The turn's word is not taken for
+it: `TaskScheduler.fireRepair` runs the check once more afterward, and after a turn that said nothing a check that
+still fails is told to the chat by a notice, and one that prints something starts the task's turn at once. The scheduler
+counts a check's failures in a row and the turn is told how many and since when (`TurnInput.CheckFailure`); the count
+is in memory alone, ended by a check that passes and started over by a changed command or a restart. When the sandbox
+did not run the command at all, the slot is skipped and the chat told so, each time; the reason is in the log. The
+check's place in the queue is a
 fire's, but it runs outside the conversation's turn, so `/stop` does not reach it; its time limit does. A one-time
 task takes no check: one that found nothing would be gone.
 
 A fire that ends in `staySilent` is not stored in the history: nobody asked, and a task that fires often would
-push its owner's own conversation out of it.
+push its owner's own conversation out of it. For the same reason, once a turn has said that a check does not work, the
+later fires that find it broken are not stored (`ScheduledFire.repeatsFailure`), the one that repairs it included. A
+fire that ends blank without `staySilent` has failed (`AgentResult.failed`) and is tried again: nobody is waiting to
+notice that nothing came.
 
 A group task may deliver to its owner's private chat instead (`ScheduledTask.deliverPrivately`, set by
 `scheduleTask` or `editTask`): it still belongs to its chat — it runs in that conversation and fires only
