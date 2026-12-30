@@ -17,7 +17,9 @@ import com.helltar.vusan.llm.textReply
 import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.request.AccessPolicy
+import com.helltar.vusan.request.ChatMembership
 import com.helltar.vusan.request.ChatProfile
+import com.helltar.vusan.request.ChatRef
 import com.helltar.vusan.request.UserRef
 import com.helltar.vusan.request.testScope
 import com.helltar.vusan.infra.Http
@@ -43,6 +45,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -122,7 +125,7 @@ class TaskSchedulerFireTest {
     // every later task would run a whole turn only to fail at the send
     @Test
     fun `a chat that turned out unreachable has its tasks paused`() {
-        val delivery = RecordingDelivery(DeliveryOutcome.Unreachable)
+        val delivery = RecordingDelivery(DeliveryOutcome.Unreachable())
 
         withAgentRunner(ScriptedLlmClient(textReply("here is the digest"))) { runner, _ ->
             val tasks = TasksRepository()
@@ -133,6 +136,178 @@ class TaskSchedulerFireTest {
             }
 
             assertEquals(now.plusSeconds(6 * 3600), tasks.findForUser(scope.user, id)?.nextFireAt, "it moved on before the delivery")
+        }
+    }
+
+    // no membership update says so: it was lost, or the group was opened to its members again
+    @Test
+    fun `a group found to take messages again has its tasks resumed`() {
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(ScriptedLlmClient()) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask)
+            tasks.pauseForChatAccess(scope.chat)
+
+            val membership = TestMembership(canPost = { true })
+            runScheduler(scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), membership = membership)) {
+                eventually { tasks.findForUser(scope.user, id)?.paused == false }
+            }
+
+            assertEquals(now.plusSeconds(6 * 3600), tasks.findForUser(scope.user, id)?.nextFireAt)
+        }
+    }
+
+    @Test
+    fun `a membership update that comes during the recheck outweighs its answer`() {
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(ScriptedLlmClient()) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask)
+            tasks.pauseForChatAccess(scope.chat)
+
+            val asked = CompletableDeferred<Unit>()
+            val answered = CompletableDeferred<Unit>()
+            val membership =
+                object : ChatMembership {
+                    override suspend fun hasLeft(chat: ChatRef, user: UserRef) = false
+
+                    override suspend fun canPost(chat: ChatRef): Boolean {
+                        asked.complete(Unit)
+                        answered.await()
+
+                        return true
+                    }
+                }
+            val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), membership = membership)
+
+            runScheduler(scheduler) {
+                asked.await()
+                scheduler.chatPostingChanged(scope.chat, canPost = false)
+                answered.complete(Unit)
+                delay(200.milliseconds)
+            }
+
+            assertTrue(tasks.isPausedForChatAccess(id))
+        }
+    }
+
+    // telegram may go on saying yes about a chat that refuses every send
+    @Test
+    fun `a chat that refuses a send after a recheck is left alone for hours and its owners are told once`() {
+        val client = ScriptedLlmClient(textReply("first"), textReply("second"), textReply("third"))
+        val delivery = RecordingDelivery(DeliveryOutcome.Unreachable())
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(recurrence = Recurrence.Every(1.hours)))
+            tasks.create(newTask.copy(deliverPrivately = true, nextFireAt = now.plusSeconds(7 * 24 * 3600)))
+
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)),
+                    clock = { time }, membership = TestMembership(canPost = { true }),
+                )
+
+            suspend fun fireAndPark(turns: Int) =
+                runScheduler(scheduler) { eventually { delivery.turns.size == turns && tasks.isPausedForChatAccess(id) } }
+
+            fireAndPark(turns = 1)
+            assertEquals(1, delivery.privateNotices.size)
+
+            // the recheck brings the tasks back, and the next slot is refused again
+            runScheduler(scheduler) { eventually { !tasks.isPausedForChatAccess(id) } }
+            time = now.plusSeconds(3600)
+            fireAndPark(turns = 2)
+
+            time = now.plusSeconds(3 * 3600)
+            runScheduler(scheduler) { delay(200.milliseconds) }
+            assertTrue(tasks.isPausedForChatAccess(id), "asked again too soon")
+
+            time = now.plusSeconds(8 * 3600)
+            runScheduler(scheduler) { eventually { !tasks.isPausedForChatAccess(id) } }
+
+            assertEquals(2, delivery.turns.size)
+            assertEquals(1, delivery.privateNotices.size)
+        }
+    }
+
+    // the recheck was right that time, so a later refusal is news: the group is asked about again within the hour
+    @Test
+    fun `a chat that took an answer after a recheck is not held back at its next refusal`() {
+        val delivery = RecordingDelivery(DeliveryOutcome.Unreachable())
+
+        withAgentRunner(ScriptedLlmClient(textReply("first"), textReply("second"), textReply("third"))) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(recurrence = Recurrence.Every(1.hours)))
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)),
+                    clock = { time }, membership = TestMembership(canPost = { true }),
+                )
+
+            runScheduler(scheduler) { eventually { tasks.isPausedForChatAccess(id) } }
+            runScheduler(scheduler) { eventually { !tasks.isPausedForChatAccess(id) } }
+
+            delivery.outcome = DeliveryOutcome.Handled
+            time = now.plusSeconds(3600)
+            runScheduler(scheduler) { eventually { delivery.turns.size == 2 } }
+            delay(200.milliseconds)
+
+            delivery.outcome = DeliveryOutcome.Unreachable()
+            time = now.plusSeconds(2 * 3600)
+            runScheduler(scheduler) { eventually { delivery.turns.size == 3 && tasks.isPausedForChatAccess(id) } }
+
+            time = now.plusSeconds(3 * 3600)
+            runScheduler(scheduler) { eventually { !tasks.isPausedForChatAccess(id) } }
+        }
+    }
+
+    @Test
+    fun `a one-time task whose answer the chat refused is not run again after the return, only reported if nobody saw it`() {
+        for ((begun, reported) in listOf(true to 0, false to 1)) {
+            val delivery = RecordingDelivery(DeliveryOutcome.Unreachable(begun))
+
+            withAgentRunner(ScriptedLlmClient(textReply("the reminder"))) { runner, _ ->
+                val tasks = TasksRepository()
+                val id = tasks.create(newTask.copy(recurrence = Recurrence.Once))
+                val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)))
+
+                runScheduler(scheduler) {
+                    eventually { if (begun) tasks.findForUser(scope.user, id) == null else tasks.isPausedForChatAccess(id) }
+                }
+
+                scheduler.chatPostingChanged(scope.chat, canPost = true)
+                runScheduler(scheduler) { if (begun) delay(200.milliseconds) else eventually { delivery.notices.isNotEmpty() } }
+
+                assertEquals(1, delivery.turns.size)
+                assertEquals(reported, delivery.notices.size)
+            }
+        }
+    }
+
+    // both elapsed while the bot was out of the group: the person hears of the task they set, not of the bot's own idea
+    @Test
+    fun `one-time tasks that elapsed without access are gone after the return and only the person's is reported`() {
+        val client = ScriptedLlmClient()
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val elapsed = newTask.copy(recurrence = Recurrence.Once, nextFireAt = now.minusSeconds(7200))
+            tasks.create(elapsed)
+            tasks.create(elapsed.copy(selfInitiated = true, title = "exam"))
+            tasks.pauseForChatAccess(scope.chat)
+
+            val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)))
+            scheduler.chatPostingChanged(scope.chat, canPost = true)
+            runScheduler(scheduler) { eventually { tasks.listForUser(scope.user).isEmpty() } }
+
+            assertContains(delivery.notices.single(), "digest")
+            assertTrue(client.requests.isEmpty())
         }
     }
 
@@ -545,6 +720,7 @@ class TaskSchedulerFireTest {
         hasLeft: Boolean = false,
         sandbox: SandboxClient? = null,
         clock: () -> Instant = { now },
+        membership: ChatMembership = TestMembership(hasLeft),
     ) =
         TaskScheduler(
             repo = tasks,
@@ -552,7 +728,7 @@ class TaskSchedulerFireTest {
             delivery = delivery,
             chatProfiles = { ChatProfile.NONE },
             accessPolicy = accessPolicy,
-            membership = { _, _ -> hasLeft },
+            membership = membership,
             chatPosting = ChatPosting(),
             fileMemory = FileMemory(),
             sandboxClient = sandbox,
@@ -564,7 +740,12 @@ class TaskSchedulerFireTest {
             while (!condition()) delay(10.milliseconds)
         }
 
-    private class RecordingDelivery(private val outcome: DeliveryOutcome, private val onDeliver: suspend () -> Unit = {}) : OutputDelivery {
+    private class TestMembership(private val hasLeft: Boolean = false, private val canPost: () -> Boolean = { false }) : ChatMembership {
+        override suspend fun hasLeft(chat: ChatRef, user: UserRef) = hasLeft
+        override suspend fun canPost(chat: ChatRef) = canPost.invoke()
+    }
+
+    private class RecordingDelivery(@Volatile var outcome: DeliveryOutcome, private val onDeliver: suspend () -> Unit = {}) : OutputDelivery {
 
         val turns = mutableListOf<TurnDelivery>()
         val privateNotices = mutableListOf<UserRef>()

@@ -42,14 +42,31 @@ class TasksRepository {
             }.value
     }
 
-    // user tasks and the bot's own follow-ups have separate limits, so the bot never eats the user's quota.
-    // [selfInitiated] null counts both, the task menu's total.
+    // [selfInitiated] null counts both.
     suspend fun countForUser(owner: UserRef, selfInitiated: Boolean? = null): Int = dbRead {
         var condition = ownedBy(owner)
 
         selfInitiated?.let { condition = condition and (ScheduledTasksTable.selfInitiated eq it) }
 
         ScheduledTasksTable.selectAll().where { condition }.count().toInt()
+    }
+
+    /**
+     * The bot's own follow-ups still to come for [owner] after [now], which have a limit apart from the user's tasks.
+     * One that is paused or past its time is not counted: its chat may never take the bot back, and it would hold
+     * its place for good.
+     */
+    suspend fun countPendingFollowUps(owner: UserRef, now: Instant): Int = dbRead {
+        ScheduledTasksTable
+            .selectAll()
+            .where {
+                ownedBy(owner) and
+                        (ScheduledTasksTable.selfInitiated eq true) and
+                        (ScheduledTasksTable.paused eq false) and
+                        (ScheduledTasksTable.nextFireAt greater now)
+            }
+            .count()
+            .toInt()
     }
 
     suspend fun listForUser(owner: UserRef, chat: ChatRef? = null): List<ScheduledTask> = dbRead {
@@ -164,7 +181,10 @@ class TasksRepository {
         notify
     }
 
-    /** Restores only tasks suspended by loss of access, moving recurring tasks past missed slots. */
+    /**
+     * Restores only tasks suspended by loss of access, moving recurring tasks past missed slots. An elapsed
+     * one-time task has no later slot and comes back overdue, for the scheduler to run late or report as missed.
+     */
     suspend fun resumeAfterChatAccess(chat: ChatRef, now: Instant) = dbTransaction {
         val suspended = inChat(chat) and (ScheduledTasksTable.pausedForChatAccess eq true)
 
@@ -173,17 +193,21 @@ class TasksRepository {
             .where { suspended }
             .mapNotNull { it.readTaskOrNull() }
             .forEach { task ->
-                val next = task.nextFireAfterResume(now)
-
                 ScheduledTasksTable.update({ ScheduledTasksTable.id eq task.id }) {
                     it[pausedForChatAccess] = false
-                    // an elapsed one-time task needs a new time from its owner.
-                    if (next != null) {
-                        it[nextFireAt] = next
-                        it[paused] = false
-                    }
+                    it[paused] = false
+                    it[nextFireAt] = task.nextFireAfterResume(now) ?: task.nextFireAt
                 }
             }
+    }
+
+    /** The groups with tasks suspended by loss of access. */
+    suspend fun groupsWithoutAccess(): List<ChatRef> = dbRead {
+        ScheduledTasksTable
+            .select(ScheduledTasksTable.chatId)
+            .where { (ScheduledTasksTable.pausedForChatAccess eq true) and (ScheduledTasksTable.chatIsPrivate eq false) }
+            .withDistinct()
+            .map { ChatRef(it[ScheduledTasksTable.chatId]) }
     }
 
     suspend fun isPausedForChatAccess(id: Long): Boolean = dbRead {

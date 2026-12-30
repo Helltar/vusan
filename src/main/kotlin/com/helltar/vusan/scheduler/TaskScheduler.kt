@@ -31,6 +31,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import com.helltar.vusan.request.ConversationScope
@@ -60,7 +61,8 @@ class TaskScheduler(
     // no default: an empty policy allows nobody, and a scheduler silently firing nothing is worse than one
     // that refuses to build.
     private val accessPolicy: AccessPolicy,
-    // whether a task's owner is still in its group; no default either, or a missing check would go unnoticed
+    // whether a task's owner is still in its group, and the bot; no default either, or a missing check would go
+    // unnoticed
     private val membership: ChatMembership,
     // who asked not to be written to: a follow-up of the bot's own would break that
     private val leaveAlone: LeaveAloneRepository? = null,
@@ -73,6 +75,17 @@ class TaskScheduler(
 ) {
 
     private val postingLock = Mutex()
+
+    // when a send last proved a chat closed, and the chats a recheck brought back that have taken nothing since. in
+    // memory alone, like the two below: a restart costs one more try
+    private val refusedAt = ConcurrentHashMap<ChatRef, Instant>()
+    private val unprovenChats: MutableSet<ChatRef> = ConcurrentHashMap.newKeySet()
+
+    // tasks whose owner heard of a pause after a refused send: a group closed for every night would tell them nightly
+    private val toldOfRefusal: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    // one-time tasks that had their turn while the chat refused it, by the slot it was for
+    private val unheardFires = ConcurrentHashMap<Long, Instant>()
 
     private val fires = Semaphore(MAX_PARALLEL_FIRES)
 
@@ -120,12 +133,20 @@ class TaskScheduler(
             }
 
             supervisorScope {
+                launch {
+                    repeatEvery(ACCESS_RECHECK_INTERVAL, { log.error(it) { "recheck of suspended chats failed" } }) {
+                        recheckSuspendedGroups()
+                    }
+                }
+
                 repeatEvery(POLL_INTERVAL, { log.error(it) { "task scheduler tick failed" } }) { tick(clock()) }
             }
         }
 
     suspend fun chatPostingChanged(chat: ChatRef, canPost: Boolean): List<ScheduledTask> = postingLock.withLock {
         chatPosting.update(chat, canPost)
+        refusedAt.remove(chat)
+        unprovenChats.remove(chat)
         log.info { "posting rights updated: chat=[$chat] canPost=[$canPost]" }
 
         if (canPost) {
@@ -133,6 +154,30 @@ class TaskScheduler(
             emptyList()
         } else {
             repo.pauseForChatAccess(chat)
+        }
+    }
+
+    // telegram does not announce every return: an update older than a day is gone when the bot comes back up, and
+    // a group opened to its members again is no change of the bot's own membership.
+    private suspend fun recheckSuspendedGroups() {
+        for (chat in repo.groupsWithoutAccess()) {
+            val postingAtStart = chatPosting[chat]
+            val refusal = refusedAt[chat]
+
+            // the last yes was proved wrong by a send, and another would buy one more turn nobody reads
+            if (chat in unprovenChats && refusal != null && clock() < refusal.plusMillis(REFUSED_RECHECK_PAUSE.inWholeMilliseconds)) continue
+
+            if (!membership.canPost(chat)) continue
+
+            postingLock.withLock {
+                // an update or a refused send that came meanwhile is newer than the answer
+                if (chatPosting[chat] === postingAtStart && refusedAt[chat] == refusal) {
+                    log.info { "chat=[$chat] takes the bot's messages again; resuming its scheduled tasks" }
+                    chatPosting.update(chat, canPost = true)
+                    unprovenChats += chat
+                    repo.resumeAfterChatAccess(chat, clock())
+                }
+            }
         }
     }
 
@@ -213,7 +258,9 @@ class TaskScheduler(
         }
 
         val latenessMillis = now.toEpochMilli() - task.nextFireAt.toEpochMilli()
-        val missed = latenessMillis > MAX_LATENESS.inWholeMilliseconds
+        // one that already had its turn is not run again: the history holds an answer nobody saw, and its tools may
+        // have changed things
+        val missed = unheardFires.remove(task.id, task.nextFireAt) || latenessMillis > MAX_LATENESS.inWholeMilliseconds
 
         var movedOn = false
 
@@ -246,7 +293,13 @@ class TaskScheduler(
                     }
             }
 
-        if (!parkedBy(task, outcome, postingAtStart) && !movedOn) rescheduleAfterFire(task)
+        if (outcome == DeliveryOutcome.Handled && !task.deliverPrivately) unprovenChats.remove(chat)
+
+        if (parkedBy(task, outcome, postingAtStart)) {
+            if (task.recurrence == Recurrence.Once) unheardFires[task.id] = task.nextFireAt
+        } else if (!movedOn) {
+            rescheduleAfterFire(task)
+        }
     }
 
     private suspend fun checkAndFire(task: ScheduledTask, beforeDelivery: suspend () -> Unit): DeliveryOutcome {
@@ -383,9 +436,10 @@ class TaskScheduler(
         when (outcome) {
             DeliveryOutcome.Handled -> false
 
-            DeliveryOutcome.Unreachable -> {
+            is DeliveryOutcome.Unreachable -> {
                 parkTasksOfUnreachableChat(task.scope.chat, postingAtStart)
-                true
+                // one that nobody saw stays overdue, to be reported as missed once the chat is back
+                !outcome.begun
             }
 
             DeliveryOutcome.PrivateChatClosed -> parkedByClosedPrivateChat(task)
@@ -440,8 +494,11 @@ class TaskScheduler(
 
         log.warn {
             "task id=${task.id} missed (scheduledFor=$scheduledLabel, " +
-                    "late by ${(now.toEpochMilli() - task.nextFireAt.toEpochMilli()) / 1000}s); user offline window"
+                    "late by ${(now.toEpochMilli() - task.nextFireAt.toEpochMilli()) / 1000}s)"
         }
+
+        // nobody set it, so nobody is waiting to hear that it did not come
+        if (task.selfInitiated) return DeliveryOutcome.Handled
 
         return notifyAbout(task, Messages.of(task.language).taskMissedNotice(task.id, task.title, scheduledLabel))
     }
@@ -501,10 +558,11 @@ class TaskScheduler(
             if (chatPosting[chat] !== postingAtStart) return
 
             log.warn { "chat=[$chat] is unreachable; pausing its scheduled tasks" }
+            refusedAt[chat] = clock()
             repo.pauseForChatAccess(chat)
         }
 
-        notifyPausedTasks(paused)
+        notifyPausedTasks(paused.filter { toldOfRefusal.add(it.id) })
     }
 
     // one full run. `RunFailed` means nothing was delivered, so it is safe to repeat; a failed delivery is
@@ -579,7 +637,10 @@ class TaskScheduler(
     private suspend fun reportStopped(task: ScheduledTask): DeliveryOutcome {
         log.info { "task id=${task.id} was stopped by its owner" }
 
-        return notifyAbout(task, Messages.of(task.language).turnStoppedNotice)
+        val outcome = notifyAbout(task, Messages.of(task.language).turnStoppedNotice)
+
+        // their stop ends a one-time task whether or not the chat could be told
+        return if (outcome.isUnreachable) DeliveryOutcome.Unreachable(begun = true) else outcome
     }
 
     // by the clock as it stands now: a fire may outlast its own interval, and a slot already past would fire at once
@@ -602,6 +663,12 @@ class TaskScheduler(
 
         // a 30s tick is one cheap query and fine-grained enough for a reminder set for the next minute
         val POLL_INTERVAL = 30.seconds
+
+        // a safety net under the membership updates, which bring a chat back at once
+        val ACCESS_RECHECK_INTERVAL = 60.minutes
+
+        // how long a chat that refused a send after a recheck let it back is not asked about again
+        val REFUSED_RECHECK_PAUSE = 6.hours
 
         // how late a due task may still run. an hour covers a restart or short outage; later ones are
         // announced as missed rather than run out of place.

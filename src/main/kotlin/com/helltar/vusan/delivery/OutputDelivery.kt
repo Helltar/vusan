@@ -54,8 +54,11 @@ sealed interface DeliveryOutcome {
     /** Delivery ran; individual items may still have been refused for their content. */
     data object Handled : DeliveryOutcome
 
-    /** The destination is gone: the bot was removed, blocked or lost its right to post. */
-    data object Unreachable : DeliveryOutcome
+    /**
+     * The destination is gone: the bot was removed, blocked or lost its right to post. [begun] when an item of
+     * the answer arrived before that, so it was seen in part.
+     */
+    data class Unreachable(val begun: Boolean = false) : DeliveryOutcome
 
     /**
      * The person's private chat takes nothing from the bot: never opened, or blocked. What was meant for it

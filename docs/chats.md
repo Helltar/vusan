@@ -32,7 +32,8 @@ The agent schedules tasks in three forms:
 How they run:
 
 - **How many** — ten per person. The agent's own follow-ups ("ask how the exam went") have a limit
-  of their own, three per person, and appear in `/tasks` where they can be canceled.
+  of their own, three per person, and appear in `/tasks` where they can be canceled. Paused ones do not count
+  toward it.
 - **Watching for a change** — a repeating task can have a check: a small script in its owner's
   [sandbox](sandbox.md) that runs first, for up to two minutes. While it finds nothing new, Vusan is not
   started at all and the chat hears nothing; `/tasks` marks such a task with 🔎. Ask for it with something like "tell me when this page
@@ -54,9 +55,11 @@ How they run:
   fires only while the group has access. If the owner has not opened a private chat with Vusan, the
   task pauses at its next run and the group is told once.
 - **Removal from a group** — when Vusan loses posting access, it pauses the group's active tasks. It
-  privately tells the owners of tasks configured for private delivery. When posting access returns,
-  the tasks suspended for that reason resume automatically. Recurring tasks skip missed runs, and an
-  elapsed one-time reminder stays paused until its owner gives it a new time and resumes it.
+  privately tells the owners of tasks configured for private delivery. When posting access returns, the
+  tasks suspended for that reason resume automatically, at once, or after an hourly check of the group
+  if Telegram never announced the return. Recurring tasks skip missed runs. A one-time reminder still
+  runs up to an hour late, and past that, or when the group refused its answer, it is reported missed; a
+  check-in Vusan planned by itself is then dropped without a word.
 - **Whose task it is** — in a group, a recurring task's posts stand alone with a button under them naming
   its owner; pressing it tells anyone whose task it is and when it runs next, and gives the owner
   the buttons to pause or cancel it. A one-time reminder replies to the message that set it up. A

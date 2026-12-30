@@ -228,7 +228,7 @@ internal object SpanishMessages : Messages {
     override fun taskMissedNotice(id: Long, title: String?, scheduledFor: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⏰ Me salté la tarea #$id$label programada para $scheduledFor: estaba sin conexión."
+        return "⏰ Me salté la tarea #$id$label programada para $scheduledFor: no estaba disponible."
     }
 
     override fun taskFailedNotice(id: Long, title: String?): String {

@@ -227,7 +227,7 @@ internal object UkrainianMessages : Messages {
     override fun taskMissedNotice(id: Long, title: String?, scheduledFor: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⏰ Завдання #$id$label, заплановане на $scheduledFor, пропущено: мене не було онлайн."
+        return "⏰ Завдання #$id$label, заплановане на $scheduledFor, пропущено: мене не було на місці."
     }
 
     override fun taskFailedNotice(id: Long, title: String?): String {

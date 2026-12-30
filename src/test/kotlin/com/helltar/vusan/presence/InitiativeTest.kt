@@ -80,7 +80,7 @@ class InitiativeTest {
     @Test
     fun `initiative skips a removed chat and tries again when posting rights return`() = runBlocking {
         val posting = ChatPosting()
-        val delivery = FakeDelivery(DeliveryOutcome.Unreachable)
+        val delivery = FakeDelivery(DeliveryOutcome.Unreachable())
         val mind = FakeMind(InitiativeDecision.React(target = 3, emoji = "❤"))
         val initiative = initiative(mind, delivery, chatPosting = posting)
 
@@ -101,7 +101,7 @@ class InitiativeTest {
     @Test
     fun `an unreachable send started before a rejoin does not suspend initiative again`() = runBlocking {
         val posting = ChatPosting()
-        val delivery = FakeDelivery(DeliveryOutcome.Unreachable) {
+        val delivery = FakeDelivery(DeliveryOutcome.Unreachable()) {
             posting.update(CHAT, canPost = false)
             posting.update(CHAT, canPost = true)
         }
@@ -504,7 +504,7 @@ class InitiativeTest {
 
     @Test
     fun `a chat that turned the bot away is left alone afterward`() = runBlocking {
-        val delivery = FakeDelivery(outcome = DeliveryOutcome.Unreachable)
+        val delivery = FakeDelivery(outcome = DeliveryOutcome.Unreachable())
         val mind = FakeMind(InitiativeDecision.Say("the ferry is the better plan"))
         val initiative = initiative(mind, delivery)
 

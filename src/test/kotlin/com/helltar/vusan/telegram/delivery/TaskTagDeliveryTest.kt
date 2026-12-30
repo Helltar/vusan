@@ -282,7 +282,7 @@ class TaskTagDeliveryTest {
 
         val outcome = deliver(client, AgentResult(outputs = listOf(album()), comment = null), recurring)
 
-        assertEquals(DeliveryOutcome.Unreachable, outcome)
+        assertEquals(DeliveryOutcome.Unreachable(begun = true), outcome)
     }
 
     // the mention is parsed as HTML, so the link is HTML, and a display name is user text

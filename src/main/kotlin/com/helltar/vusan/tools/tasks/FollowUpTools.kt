@@ -60,7 +60,7 @@ class FollowUpTools(
                 is ScheduleParse.Ok -> parsed
             }
 
-        val pendingCount = repo.countForUser(owner, selfInitiated = true)
+        val pendingCount = repo.countPendingFollowUps(owner, Instant.now())
 
         if (pendingCount >= maxFollowUpsPerUser) {
             return@suspendToolGuard "You already owe this user $pendingCount follow-ups (limit $maxFollowUpsPerUser). " +

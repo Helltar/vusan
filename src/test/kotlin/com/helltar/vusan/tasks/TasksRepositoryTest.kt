@@ -132,7 +132,7 @@ class TasksRepositoryTest {
     }
 
     @Test
-    fun `regaining access restores only suspended tasks with a remaining slot`() = runBlocking {
+    fun `regaining access restores suspended tasks and leaves an elapsed one-time one overdue`() = runBlocking {
         val scope = testScope(userId = 100, chatId = -500)
         val template = newTask(scope, "digest")
         val returnedAt = template.nextFireAt.plusSeconds(5400)
@@ -150,11 +150,41 @@ class TasksRepositoryTest {
         repo.resumeAfterChatAccess(scope.chat, returnedAt)
 
         val tasks = repo.listForUser(scope.user).associateBy { it.id }
-        assertEquals(setOf(recurring, upcoming), tasks.values.filterNot { it.paused }.map { it.id }.toSet())
+        assertEquals(setOf(recurring, upcoming, expired), tasks.values.filterNot { it.paused }.map { it.id }.toSet())
         assertEquals(future, tasks.getValue(recurring).nextFireAt)
         assertEquals(future, tasks.getValue(upcoming).nextFireAt)
+        assertEquals(listOf(expired), repo.findDue(returnedAt).map { it.id })
         assertFalse(repo.isPausedForChatAccess(recurring))
         assertFalse(repo.isPausedForChatAccess(expired))
+    }
+
+    @Test
+    fun `only groups with suspended tasks are listed as without access`() = runBlocking {
+        val template = newTask(testScope(userId = 100, chatId = -500), "digest")
+        repeat(2) { repo.create(template) }
+        repo.create(template.copy(scope = testScope(userId = 100, chatId = -600)))
+        repo.create(template.copy(scope = testScope(userId = 100, chatId = 100), chatIsPrivate = true))
+
+        repo.pauseForChatAccess(testChat(-500))
+        repo.pauseForChatAccess(testChat(100))
+
+        assertEquals(listOf(testChat(-500)), repo.groupsWithoutAccess())
+    }
+
+    @Test
+    fun `a paused follow-up holds no place among the pending ones`() = runBlocking {
+        val template = newTask(testScope(userId = 100, chatId = -500), "ask about the exam").copy(selfInitiated = true)
+        val before = template.nextFireAt.minusSeconds(60)
+        repo.create(template)
+        repo.create(template.copy(scope = testScope(userId = 100, chatId = -600)))
+        repo.create(newTask(testScope(userId = 100, chatId = -600), "digest"))
+
+        assertEquals(2, repo.countPendingFollowUps(testUser(100), before))
+
+        repo.pauseForChatAccess(testChat(-500))
+
+        assertEquals(1, repo.countPendingFollowUps(testUser(100), before))
+        assertEquals(0, repo.countPendingFollowUps(testUser(100), template.nextFireAt), "nor does one past its time")
     }
 
     // a fire can outlast the membership update that pauses its chat: a one-time task that went out is done,

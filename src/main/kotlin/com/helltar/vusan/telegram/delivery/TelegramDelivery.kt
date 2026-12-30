@@ -170,13 +170,15 @@ class TelegramDelivery(
         val privateBlocked: Boolean,
         // a message reached the chat itself, not only the private one; a turn that chose silence sends nothing
         val arrivedInChat: Boolean,
+        // something may have been seen, wherever it went
+        val begun: Boolean,
     ) {
 
         // `replyUnavailable` is about one anchor, so it never reaches the caller: it says nothing about the
         // next send. a chat that is gone outranks a closed private one, since it stops every task there.
         fun asOutcome(): DeliveryOutcome =
             when {
-                chatUnreachable -> DeliveryOutcome.Unreachable
+                chatUnreachable -> DeliveryOutcome.Unreachable(begun)
                 privateBlocked -> DeliveryOutcome.PrivateChatClosed
                 else -> DeliveryOutcome.Handled
             }
@@ -223,7 +225,9 @@ class TelegramDelivery(
                     (attribution.anchorMessageId == null || outcome.replyUnavailable)
 
         if (mentionAfter && outcome.arrivedInChat && !outcome.chatUnreachable) {
-            return notify(delivery.destination, attribution.mention).takeIf { it.isUnreachable } ?: outcome.asOutcome()
+            val mentioned = notify(delivery.destination, attribution.mention)
+
+            return if (mentioned.isUnreachable) DeliveryOutcome.Unreachable(begun = true) else outcome.asOutcome()
         }
 
         return outcome.asOutcome()
@@ -335,7 +339,7 @@ class TelegramDelivery(
             error.rethrowIfCancellation()
             log.warn(error) { "failed to send notice to chat=${target.chat.id}" }
 
-            if (error.isChatUnreachable()) DeliveryOutcome.Unreachable else DeliveryOutcome.Handled
+            if (error.isChatUnreachable()) DeliveryOutcome.Unreachable() else DeliveryOutcome.Handled
         }
     }
 
@@ -382,6 +386,7 @@ class TelegramDelivery(
         private var privateBlocked = false
         private var sentAnything = false
         private var arrivedInChat = false
+        private var begun = false
         private var keyboardLanded = false
         private var captionArrived = false
 
@@ -399,13 +404,16 @@ class TelegramDelivery(
 
             sendMissingTag()
 
-            return DispatchOutcome(replyUnavailable, chatUnreachable, privateBlocked, arrivedInChat)
+            return DispatchOutcome(replyUnavailable, chatUnreachable, privateBlocked, arrivedInChat, begun)
         }
 
         private suspend fun sendOutputs() {
             for ((index, item) in result.outputs.withIndex()) {
                 // already posted mid-run (an announced plan) and recorded then; sending it again would repeat it.
-                if (item.delivered) continue
+                if (item.delivered) {
+                    begun = true
+                    continue
+                }
 
                 val caption = comment?.takeIf { index == plan.captionIndex }
 
@@ -478,6 +486,8 @@ class TelegramDelivery(
             if (outcome == ItemDeliveryOutcome.ReplyMissing && chosenAnchor == null) replyUnavailable = true
 
             val landed = if (outcome == ItemDeliveryOutcome.ReplyMissing) shownUnanchored else shown
+
+            if (outcome in ARRIVED) begun = true
 
             // a reaction is no message: nothing stands above a tag sent after it
             if (outcome in ARRIVED && !routedToPrivate && output !is BotOutput.Reaction) arrivedInChat = true

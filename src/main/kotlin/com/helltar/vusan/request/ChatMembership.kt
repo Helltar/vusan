@@ -1,11 +1,14 @@
 package com.helltar.vusan.request
 
 /**
- * Whether a person is still in a group. What runs there on their behalf without a message of theirs asks
- * first, since nobody else would notice that they are gone.
+ * Who is still in a group, asked of Telegram on the spot: a person something runs there for without a message of
+ * theirs, since nobody else would notice that they are gone, and the bot itself.
  */
-fun interface ChatMembership {
+interface ChatMembership {
 
     /** `true` only when Telegram says [user] is no longer in [chat]; an unanswered question is not a leave. */
     suspend fun hasLeft(chat: ChatRef, user: UserRef): Boolean
+
+    /** `true` only when Telegram says the bot may write in the group [chat]; an unanswered question is not a yes. */
+    suspend fun canPost(chat: ChatRef): Boolean
 }

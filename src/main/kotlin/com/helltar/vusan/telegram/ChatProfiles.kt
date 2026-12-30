@@ -53,6 +53,18 @@ class ChatProfiles(
             else -> false
         }
 
+    override suspend fun canPost(chat: ChatRef): Boolean {
+        // asked about a chat that refused the bot, so what was read of it before may no longer hold
+        forget(chat.id)
+
+        val member = memberOf(chat.id, botId) ?: return false
+        if (!member.allowsPosting()) return false
+        if (member is ChatMemberOwner || member is ChatMemberAdministrator) return true
+
+        // a group closed to its plain members refuses the bot too, though its own membership says nothing of it
+        return chatInfoOf(chat.id)?.permissions?.canSendMessages == true
+    }
+
     private data class Cached(val profile: ChatProfile, val readAt: Instant)
 
     suspend fun of(chatId: Long): ChatProfile {
@@ -74,8 +86,7 @@ class ChatProfiles(
 
     // the profile, and whether both lookups answered
     private suspend fun read(chatId: Long): Pair<ChatProfile, Boolean> {
-        val chat = call(chatId, "getChat") { executeAsync(GetChat.builder().chatId(chatId).build()) }
-
+        val chat = chatInfoOf(chatId)
         val membership = memberOf(chatId, botId)
 
         val profile =
@@ -88,6 +99,9 @@ class ChatProfiles(
 
         return profile to (chat != null && membership != null)
     }
+
+    private suspend fun chatInfoOf(chatId: Long): ChatFullInfo? =
+        call(chatId, "getChat") { executeAsync(GetChat.builder().chatId(chatId).build()) }
 
     private suspend fun memberOf(chatId: Long, userId: Long): ChatMember? =
         call(chatId, "getChatMember") { executeAsync(GetChatMember.builder().chatId(chatId).userId(userId).build()) }

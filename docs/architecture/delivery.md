@@ -200,10 +200,11 @@ A chat that refuses the bot rather than the payload (kicked, left, blocked, dele
 `TelegramErrors.isChatUnreachable`) is answered differently from every other rejection: no fallback can help,
 so the send cascade stops instead of buying one more rejection per degradation step, the rest of the queued
 outputs are abandoned, and the delivery port answers `DeliveryOutcome.Unreachable` so `TaskScheduler` can park
-the chat's tasks; a task's tag message or a follow-up's mention refused that way says so too. That outcome type
-deliberately has no `Partial`: an item refused for its own content is
-retried through the fallback chain and can still land in another shape, so delivery cannot honestly report
-one, and a caller branching on it would be branching on a lie.
+the chat's tasks; a task's tag message or a follow-up's mention refused that way says so too. `begun` on it
+says that an item had arrived first, so a one-time task is over rather than reported missed. That outcome type
+deliberately has no `Partial`: an item refused for its own content is retried through the fallback chain and
+can still land in another shape, so delivery cannot honestly report one, and a caller branching on it would be
+branching on a lie.
 
 A refusal of one output kind ("not enough rights to send photos", or `VOICE_MESSAGES_FORBIDDEN` from a
 recipient who takes voice and video messages only from contacts) is deliberately *not* this, and keeps its

@@ -226,7 +226,7 @@ internal object EnglishMessages : Messages {
     override fun taskMissedNotice(id: Long, title: String?, scheduledFor: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⏰ Skipped task #$id$label scheduled for $scheduledFor: I was offline."
+        return "⏰ Skipped task #$id$label scheduled for $scheduledFor: I was away."
     }
 
     override fun taskFailedNotice(id: Long, title: String?): String {

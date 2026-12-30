@@ -24,15 +24,17 @@ A follow-up the bot set itself (`selfInitiated`), in a group or a private chat, 
 while its person's request to be left alone holds (`LeaveAloneRepository`): it is the one fire that writes to
 them unasked, and a task they asked for fires as usual.
 
-Tasks overdue beyond `TaskScheduler.MAX_LATENESS` (e.g. after downtime) get a "missed" notice and are
-advanced, or removed when nothing is left to fire, rather than fired. A failed run (`AgentResult.failed`, or a
-thrown error) delivers nothing, so it is repeated up to `MAX_ATTEMPTS` times with a short backoff, the retry
-prompt telling the agent that the earlier attempt delivered nothing and that what its tools changed stands; a
-failure the next attempt would meet again (`AgentResult.failedForGood`: a refusal, a dead sign-in, a spent
-allowance) is not repeated. A failed *delivery* is never repeated either, since part of the answer may already be
-in the chat; for the same reason a recurring task moves to its next slot once it has an answer, before sending it,
-so a restart in the middle of the delivery does not run it again. Once the attempts are spent the chat gets a "failed"
-notice.
+Tasks overdue beyond `TaskScheduler.MAX_LATENESS` (after downtime, or for a one-time task after time out of the chat)
+get a "missed" notice and are advanced, or removed when nothing is left to fire, rather than fired. A follow-up of the
+bot's own goes without the notice, since nobody is waiting for it. A failed run (`AgentResult.failed`, or a thrown
+error) delivers nothing, so it is repeated up to `MAX_ATTEMPTS` times with a short backoff, the retry prompt telling
+the agent that the earlier attempt delivered nothing and that what its tools changed stands; a failure the next
+attempt would meet again (`AgentResult.failedForGood`: a refusal, a dead sign-in, a spent allowance) is not repeated.
+A failed *delivery* is never repeated either, since part of the answer may already be in the chat, and a one-time task
+whose chat turned the bot away before anything arrived (`DeliveryOutcome.Unreachable.begun`) is reported missed after
+the return rather than run again; for the same reason a recurring task moves to its next slot once it has an answer,
+before sending it, so a restart in the middle of the delivery does not run it again. Once the attempts are spent the
+chat gets a "failed" notice.
 
 A repeating task may carry a check (`ScheduledTask.check`, the `check` of `scheduleTask` and `editTask`): a
 command the scheduler runs in the owner's sandbox (`SandboxClient.PersonSandbox.runToEnd`) before any turn, once
@@ -92,8 +94,16 @@ trigger the pause. An outcome from before the latest membership update cannot pu
 scheduler sends a private notice only for each newly suspended group task whose output was configured for
 private delivery. Suspended tasks stay visible in `/tasks` and count toward the per-user limit. When posting
 rights return, `resumeAfterChatAccess` restores those tasks automatically, keeping future times and advancing
-recurring schedules past elapsed slots. An expired one-time task stays paused until its owner gives it a new
-time and resumes it.
+recurring schedules past elapsed slots. An expired one-time task comes back overdue, so the next tick runs it late or
+reports it missed like any other.
+
+Not every return is announced: Telegram keeps an update for a day, and a group opened to its plain members again is no
+change of the bot's own membership. So on the way up and every hour (`ACCESS_RECHECK_INTERVAL`) the scheduler asks
+Telegram about each group with suspended tasks (`ChatMembership.canPost`), and a yes counts as a membership update
+unless a real one, or a refused send, came while it asked. When the group has taken nothing since such a yes and
+refuses a send, it is not asked about for `REFUSED_RECHECK_PAUSE`, so a wrong yes cannot buy a turn every hour. An
+owner is told once of a pause after a refused send, not at every one. All of this is in memory alone. Private chats
+are left out, having no membership to ask about.
 
 A group task whose owner is no longer in the group (`request/ChatMembership`, asked of Telegram at every fire) is
 paused and its owner told in private, or dropped when it is a follow-up of the bot's own: the allowlist admits a listed group's every member, and somebody removed
@@ -144,12 +154,13 @@ pruned ([group flows](groups.md)).
 
 ## Self-initiated follow-ups
 
-`scheduleFollowUp` (`tools/tasks/FollowUpTools`) lets the agent set itself a single
-future turn when the conversation gives it a reason to come back ("ask how the exam went"). It is the one scheduling
-tool that stays visible while the rest wait behind the `scheduled_tasks` group: nobody asks to be checked on, so a
-tool the model would first have to load for something nobody asked for is a tool it never calls. The system prompt
-names it as the one action that needs no request. It is the same scheduler, store, and delivery path as
-`scheduleTask`, narrowed: one-time only, a limit of its own (`MAX_FOLLOW_UPS_PER_USER`) so the agent cannot spend the
-user's task quota, and a `self_initiated` flag on the row. In a group it fires anchored to the message that prompted
-it, with no button: the bot picking up a conversation is not a task anyone set. Only when that message is gone is the
-person mentioned, as a bare `@name` after the answer, which is what notifies them. The user sees and cancels them through `/tasks` like any other task.
+`scheduleFollowUp` (`tools/tasks/FollowUpTools`) lets the agent set itself a single future turn when the conversation
+gives it a reason to come back ("ask how the exam went"). It is the one scheduling tool that stays visible while the
+rest wait behind the `scheduled_tasks` group: nobody asks to be checked on, so a tool the model would first have to
+load for something nobody asked for is a tool it never calls. The system prompt names it as the one action that needs
+no request. It is the same scheduler, store, and delivery path as `scheduleTask`, narrowed: one-time only, a limit of
+its own (`MAX_FOLLOW_UPS_PER_USER`) so the agent cannot spend the user's task quota (one that is paused or past its
+time is not counted, since its chat may never take the bot back), and a `self_initiated` flag on the row. In a group
+it fires anchored to the message that prompted it, with no button: the bot picking up a conversation is not a task
+anyone set. Only when that message is gone is the person mentioned, as a bare `@name` after the answer, which is what
+notifies them. The user sees and cancels them through `/tasks` like any other task.

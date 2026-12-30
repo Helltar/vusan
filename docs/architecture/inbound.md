@@ -52,7 +52,9 @@ one at a time per person and widget, and never from a forwarded copy, which has 
 A `my_chat_member` update — the bot's own membership changing, which Telegram delivers by default — carries no
 message and goes to `telegram/BotMembership.kt`. The runner clears the chat profile cache and applies posting
 changes in update order so a quick rejoin can resume the chat's tasks and initiative. Private notices run
-separately from the update loop. The update is in the default `allowed_updates` set.
+separately from the update loop. The update is in the default `allowed_updates` set. For a group with
+suspended tasks, a return no update announced is found by the scheduler's [hourly
+recheck](scheduling.md#task-scheduler).
 
 ### Edits
 
