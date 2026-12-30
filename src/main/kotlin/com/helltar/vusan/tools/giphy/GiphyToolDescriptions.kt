@@ -16,12 +16,11 @@ internal object GiphyToolDescriptions {
 
     const val SEND_GIF =
         "Sends one GIF that `searchGifs` returned in this turn. " +
-                "Each GIF can be sent once per turn. " +
-                "After calling this tool, write a short natural comment for the user; the GIF will be sent automatically."
+                "Each GIF can be sent once per turn."
 
     const val ID =
         "The candidate's id, exactly as `searchGifs` returned it."
 
     const val SPOILER =
-        "`true` sends the GIF under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 }

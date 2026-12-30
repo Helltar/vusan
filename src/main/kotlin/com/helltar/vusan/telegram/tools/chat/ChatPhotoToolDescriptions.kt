@@ -9,6 +9,5 @@ internal object ChatPhotoToolDescriptions {
                 "A group without a photo is reported back to you."
 
     const val SEND =
-        "Whether the photo goes to the chat; `true` by default. " +
-                "`false` keeps it for a later call instead, which takes it by the label the result names, so the chat does not get a copy of its own avatar."
+        "`true`, the default, sends it; `false` keeps it under its label for a later call instead, so the chat does not get a copy of its own avatar."
 }

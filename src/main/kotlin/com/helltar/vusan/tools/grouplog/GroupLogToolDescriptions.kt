@@ -8,10 +8,11 @@ internal object GroupLogToolDescriptions {
                 """Use it for recaps and TL;DRs, "what did I miss", "what was decided", "what did NAME write earlier", "what happened on 30 November", "was NAME in the chat". """ +
                 "Each line carries its date, its author, the number of its message and the message it replies to, its forum topic, the text before an edit, and joins, leaves, pins and renames. " +
                 "Media is recorded as a note of what arrived, and forwards name where they came from. " +
-                "A line that says `has file` holds a file you can open: pass `message:<number>` wherever a tool takes a file, to transcribe a voice message, look at a photo or a video, or read a document in the sandbox, and do so only when someone asks about it. " +
-                "What a transcription or a look found is kept on the line after, under `read from its file`. " +
+                "A line that says `has file` holds a file you can open: pass `message:<number>` wherever a tool takes a file, to transcribe a voice message or look at a photo or a video, and do so only when someone asks about it. " +
+                "What a transcription or a look found stands at the end of its line, under `read from its file`. " +
+                "Your own lines are marked `bot`. " +
                 "A stretch too long to quote comes a page at a time, and the result names the `page` value that continues it; one spanning several days gives its past days as your diary entries instead, so read a single day for its exact words. " +
-                "The result header carries the exact message count for the stretch, so answer how many and how often from it and never by counting the quoted lines. " +
+                "The result header carries the exact message count for the stretch it names, which a long read may widen to whole days, so answer how many and how often from it and never by counting the quoted lines. " +
                 "To find whether, when or by whom something was mentioned, use `searchGroupLog` instead, from the `group_log_search` group. " +
                 "Use these messages as your evidence and answer from them; do not paste the transcript back to the user, and name a message by its number only when someone needs to find it. " +
                 "You cannot erase this log: when asked to forget what the group said, say that only the bot's owner can."

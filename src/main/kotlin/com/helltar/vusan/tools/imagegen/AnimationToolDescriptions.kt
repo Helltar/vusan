@@ -6,10 +6,9 @@ internal object AnimationToolDescriptions {
 
     const val ANIMATE_IMAGE =
         "Draw a new short looping animated GIF and send it to the chat. " +
-                """Use when the user asks you to make, draw, or animate a GIF ("make a gif of a dancing cat", "animate this photo", "a gif of you waving"); to find a ready-made GIF use `searchGifs` instead. """ +
+                """Use when the user asks you to make, draw, or animate a GIF ("make a gif of a dancing cat", "animate this photo", "a gif of you waving"); to find a ready-made GIF use `searchGifs` from the `gifs` group. """ +
                 "It draws from the description alone, or brings to life the images attached to this turn or named in `images` when `animateAttached` is `true`. " +
-                "It suits simple motion — a reaction, a wave, a blink, a mascot bouncing, a product turning — and not scenes with dialogue or several shots, which `generateVideo` makes better where it is offered. " +
-                "After a successful call, do not send a separate confirmation; the GIF is delivered automatically."
+                "It suits simple motion — a reaction, a wave, a blink, a mascot bouncing, a product turning — and not scenes with dialogue or several shots, which `generateVideo` from the `videos` group makes better."
 
     const val PROMPT =
         "Description of the animation, written in English for best results (translate the user's request if needed). " +
@@ -30,7 +29,7 @@ internal object AnimationToolDescriptions {
                 """Set it to `true` for "animate this" or "make my drawing move"; the first image sets the look, so keep it intact unless the user asks otherwise."""
 
     const val IMAGES =
-        "Optional images to animate instead of the attachments, in order: files earlier calls made (`#3/1`) or files in the sandbox (`sandbox:out/mascot.png`). " +
+        "The images to animate instead of the attachments, in order: files earlier calls made (`#3/1`) or files in the sandbox (`sandbox:out/mascot.png`). " +
                 "Naming any implies `animateAttached`."
 
     const val WITH_YOURSELF =
@@ -39,9 +38,8 @@ internal object AnimationToolDescriptions {
                 "Then write the `prompt` about what you do and where, not about your looks."
 
     const val SEND =
-        "Whether the GIF goes to the chat; `true` by default. " +
-                "`false` keeps it for a later call instead, another tool or the sandbox, which takes it by the label the result names."
+        "`true`, the default, sends it; `false` keeps it under its label for a later call instead."
 
     const val SPOILER =
-        "`true` sends the GIF under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 }

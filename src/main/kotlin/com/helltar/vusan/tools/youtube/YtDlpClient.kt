@@ -145,8 +145,8 @@ class YtDlpClient(
 
         if (allFormatUnavailable) {
             return YtDlpResult.Failure(
-                "yt-dlp found no available formats for any of ${candidates.size} " +
-                        "YouTube candidates on this server. Check the server yt-dlp version and YouTube cookies.",
+                "YouTube offered no format that can be downloaded for any of ${candidates.size} candidates. " +
+                        "Tell the user so; only the bot's operator can fix it.",
             )
         }
 

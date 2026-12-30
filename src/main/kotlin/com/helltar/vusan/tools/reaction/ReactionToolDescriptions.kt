@@ -3,26 +3,18 @@ package com.helltar.vusan.tools.reaction
 internal object ReactionToolDescriptions {
 
     const val SET_REACTION =
-        """Sets a reaction (an emoji "like") on a message in the current chat. """ +
-                "Use this instead of `sendMessage` when a short emotional acknowledgment is more natural than a textual reply (jokes, cute photos, mild surprise, agreement, sympathy) — a reaction does not produce a message in the chat, it only attaches an emoji to the target message. " +
-                "Target resolution: by default the reaction goes on the user's own current message. " +
-                """Set `targetRepliedMessage` to `true` when the user is replying to someone and wants that earlier message reacted to (e.g. the user replies to someone's joke and writes "react to it"). """ +
-                "Pass `messageId` explicitly only when the user gives you the id of a specific message to react to (it overrides `targetRepliedMessage`). " +
-                "Use sparingly — do not stack a reaction on top of a substantive textual reply unless the user clearly asks for both. " +
-                "Only the chat's free reaction set is accepted — the common ones such as `👍`, `❤`, `🔥`, `😁`, `🤔`, `😢`, `🎉`, `🙏`, `👀` are in it; an emoji outside it is refused with the full list."
+        "Puts one emoji on a message, when a short emotional acknowledgment is more natural than words: a joke, a cute photo, mild surprise, agreement, sympathy. " +
+                "It goes on the user's current message unless a parameter names another. " +
+                "Do not add one to a substantive text answer unless the user asks for both. " +
+                "Only Telegram's free reactions work, `👍`, `❤`, `🔥`, `😁`, `🤔`, `😢`, `🎉`, `🙏`, `👀` among them; another emoji is refused with the full list."
 
-    const val EMOJI =
-        "Exactly one emoji from the chat's free reaction set. " +
-                "Pass the raw emoji character, not its name or shortcode."
+    const val EMOJI = "One emoji character, not its name or shortcode."
 
     const val TARGET_REPLIED_MESSAGE =
-        "Set to `true` when the user is replying to someone else's message and the reaction should land on that earlier replied-to message, not on the user's current message. " +
-                "Default `false` — the reaction lands on the user's own current message. " +
-                "Ignored when `messageId` is supplied. " +
-                "Fails if there is no `<reply_context>` in the current turn, so do not set it when the user is not replying to anything."
+        "`true` puts it on the message the user is replying to, when they want that one reacted to. " +
+                "Fails when they are replying to nothing, or to a message of yours."
 
     const val MESSAGE_ID =
-        "Optional explicit message id to react to. " +
-                "Pass it exactly as it appears in the message metadata, and only when the user tells you which message to react to. " +
-                "Overrides `targetRepliedMessage` and the default user-message target."
+        "The number of another message, as a group log line shows it after `message`. " +
+                "Overrides `targetRepliedMessage`."
 }

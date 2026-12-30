@@ -9,7 +9,7 @@ internal object TelegramChannelToolDescriptions {
                 "Each post comes back with its date, view and reaction counts, media kinds, links, " +
                 "and a description of its images when they carry the content. " +
                 "Use these posts as your evidence and answer from them; do not paste the listing back to the user. " +
-                "The header carries the exact post count, so answer how many and how often from it and never by counting the entries below it. " +
+                "The header carries the exact count of the posts read and how far back they reach, so answer how many and how often from it and never by counting the entries below it. " +
                 "Works with public channels available at `https://t.me/s/<username>`; private channels and invite links are not supported."
 
     const val CHANNEL =
@@ -23,10 +23,11 @@ internal object TelegramChannelToolDescriptions {
     const val QUERY =
         "Search the channel instead of reading it in order, for example `roadmap` or `release`. " +
                 "Use when the request is about whether or when a channel wrote about something. " +
-                "Combines with `window` to search inside a period. Leave empty to read every post."
+                "Combines with `window` to search inside a period. " +
+                "Leave empty to read without a search."
 
     const val MAX_POSTS =
-        "How many posts to read at most. " +
+        "How many posts to read at most, up to `200`. " +
                 "Leave `0` to decide automatically: the newest 12 without a `window`, and whatever the `window` holds with one. " +
                 "Set it only to deliberately cap a busy channel."
 
@@ -36,5 +37,5 @@ internal object TelegramChannelToolDescriptions {
                 "Set `false` when only the wording matters and the pictures are decoration, which makes a long window much cheaper."
 
     const val IMAGE_FOCUS =
-        "Optional focus for image vision, for example: project quality, UI screenshots, gameplay, visible text, design, product state."
+        "Focus for image vision, for example: project quality, UI screenshots, gameplay, visible text, design, product state."
 }

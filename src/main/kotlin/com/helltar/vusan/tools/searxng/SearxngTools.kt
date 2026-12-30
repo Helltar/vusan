@@ -6,6 +6,7 @@ import com.helltar.vusan.tools.Arg
 import com.helltar.vusan.tools.Tool
 import com.helltar.vusan.tools.ToolSet
 import com.helltar.vusan.common.limitTo
+import com.helltar.vusan.common.xmlBlock
 import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.tools.images.FoundImage
 import com.helltar.vusan.tools.images.ImageDownloadClient
@@ -64,44 +65,46 @@ class SearxngTools(
             return@suspendToolGuard """No results found for "$query"."""
         }
 
-        buildString {
-            appendLine("""Web search results for "$query":""")
+        """Web search results for "$query":""" + "\n" +
+            xmlBlock(
+                "search_results",
+                buildString {
+                    response.answers.forEach { answer ->
+                        answer.answer.trim().takeIf { it.isNotBlank() }?.let {
+                            append("Direct answer: ")
+                            appendLine(it.limitTo(MAX_ANSWER_CHARS))
+                        }
+                    }
 
-            response.answers.forEach { answer ->
-                answer.answer.trim().takeIf { it.isNotBlank() }?.let {
-                    append("Direct answer: ")
-                    appendLine(it.limitTo(MAX_ANSWER_CHARS))
-                }
-            }
+                    response.infoboxes.firstOrNull()?.let { infobox ->
+                        infobox.content.trim().takeIf { it.isNotBlank() }?.let {
+                            append(infobox.infobox.trim().ifBlank { "Summary" })
+                            append(": ")
+                            appendLine(it.limitTo(MAX_ANSWER_CHARS))
+                        }
+                    }
 
-            response.infoboxes.firstOrNull()?.let { infobox ->
-                infobox.content.trim().takeIf { it.isNotBlank() }?.let {
-                    append(infobox.infobox.trim().ifBlank { "Summary" })
-                    append(": ")
-                    appendLine(it.limitTo(MAX_ANSWER_CHARS))
-                }
-            }
+                    results.forEachIndexed { i, result ->
+                        append(i + 1)
+                        append(". ")
+                        appendLine(result.title)
+                        append("   URL: ")
+                        appendLine(result.url)
 
-            results.forEachIndexed { i, result ->
-                append(i + 1)
-                append(". ")
-                appendLine(result.title)
-                append("   URL: ")
-                appendLine(result.url)
+                        result.publishedDate?.let {
+                            append("   Published: ")
+                            appendLine(it)
+                        }
 
-                result.publishedDate?.let {
-                    append("   Published: ")
-                    appendLine(it)
-                }
+                        val snippet = result.content.trim().limitTo(MAX_SNIPPET_CHARS)
 
-                val snippet = result.content.trim().limitTo(MAX_SNIPPET_CHARS)
-
-                if (snippet.isNotBlank()) {
-                    append("   ")
-                    appendLine(snippet)
-                }
-            }
-        }.trim().limitTo(MAX_SEARCH_OUTPUT_CHARS)
+                        if (snippet.isNotBlank()) {
+                            append("   ")
+                            appendLine(snippet)
+                        }
+                    }
+                }.trim().limitTo(MAX_SEARCH_OUTPUT_CHARS),
+            )
     }
 
     @Tool(SearxngToolDescriptions.SEARCH_IMAGES)

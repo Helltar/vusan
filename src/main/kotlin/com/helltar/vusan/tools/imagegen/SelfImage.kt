@@ -43,7 +43,7 @@ internal suspend fun resolveSelfImage(
  */
 internal fun selfPortraitPrompt(scene: String, appearance: String?): String =
     buildString {
-        append("Draw a completely new photo of the person in the reference image. ")
+        append("Make a completely new picture of the person in the reference image, in the style the description asks for, or a photo when it names none. ")
         append("Treat the reference as a likeness sheet rather than a frame to copy: keep their face shape, features, hair, and build, unmistakably the same person, and take nothing else from it. ")
         append("Head angle, gaze, expression, pose, framing, clothing, lighting, and background all come from the description below, never from the reference.")
         appearance?.let { append("\n\n$it") }

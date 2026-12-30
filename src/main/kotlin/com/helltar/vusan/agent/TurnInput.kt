@@ -126,7 +126,10 @@ internal fun attachedFileContextBlock(file: AttachedFile, sandbox: Boolean): Str
                     }
 
                 AttachedFileKind.OTHER ->
-                    if (sandbox) {
+                    if (file.mimeType?.startsWith("audio/") == true) {
+                        if (sandbox) append(SANDBOX_COPY_NOTE)
+                        append("It is a recording: call `transcribeAudio`, where it is offered, for what is said in it.")
+                    } else if (sandbox) {
                         append(SANDBOX_COPY_NOTE)
                         append("Read it there with `runCommand` instead of asking the user to resend it.")
                     } else {
@@ -160,7 +163,7 @@ internal fun albumContextBlock(
             }
 
             // the sender picked every one of these names.
-            val names = attachedFiles.joinToString(", ") { "`${it.name.neutralizePromptBlocks()}`" }
+            val names = attachedFiles.withIndex().joinToString(", ") { (index, file) -> "`${file.name.neutralizePromptBlocks()}` (`#0/${index + 1}`)" }
 
             if (attachedFiles.size < itemCount)
                 append("Only ${attachedFiles.size} of them are attached, and the rest cannot be opened: $names. ")
@@ -176,7 +179,7 @@ internal fun albumContextBlock(
                 )
 
             if (attachedVisuals > 1)
-                append("`describeImage` and `describeVideo` see only the first item; mention this if the request depends on how the others look.")
+                append("`describeImage` and `describeVideo` look at one item per call, the first unless `file` names another: `#0/2` is the second.")
         }.trim(),
     )
 }
@@ -244,7 +247,7 @@ internal fun widgetRequestInput(
     internal const val MEDIA_ONLY_PROMPT =
         "User sent this with no caption, so the media itself is their whole message. " +
                 "Reply the way a person would at this point in the conversation. " +
-                "Look at it (`describeImage`, `describeVideo`) or process it (`runCommand`) only when your answer depends on what is inside, " +
+                "Open or process it only when your answer depends on what is inside, " +
                 "and do not narrate what you saw unless the user asked what is in it."
 
     // a gif is a reaction, like a sticker, not something to review.
@@ -440,7 +443,7 @@ private const val CHECK_FAILED_HINT =
             "When the fault is in its script, correct that in the sandbox and run it. Keep what it counts as news, and leave saving the state it compares with to the task. " +
             "It must exit 0 and print nothing when nothing is new, and exit with an error when it cannot find what it looks for: never make a failure pass for no news. " +
             "When there is no room left on the disk, delete only caches and temporary files this task made. Everything else is the person's: if that is not enough, tell them the disk is full and what takes the most, and ask what may go. " +
-            "Once the check works, do the task below now with what it printed, or end with `staySilent` when it printed nothing. What it prints only because of your repair is not news: save it as seen, the way the task does, and end with `staySilent`. " +
+            "Once the check works, do the task below now for what is new since the state it had saved. What it prints only because your repair changed or reset that state is not news: save it as seen, the way the task does. When nothing else is new, end with `staySilent`. " +
             "When you cannot make it work, or the fault lies outside the script, such as a site that refuses it, leave the task undone and do not end with `staySilent`. " +
             "Write the person one short message instead: that this task is not working and why, in plain words without quoting what it printed, since when and how many times in a row if it is not the first, and that it tries again on schedule until they pause or delete it in `/tasks`."
 

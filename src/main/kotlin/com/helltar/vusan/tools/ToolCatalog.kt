@@ -17,7 +17,7 @@ enum class ToolGroup(val summary: String) {
     SCHEDULED_TASKS("run something later, once or on a repeating schedule, and list, pause, edit or cancel what is scheduled"),
     SANDBOX_MANAGEMENT("save the sandbox as a snapshot to go back to, restore or delete one, see how long its files are kept, restart it, or wipe it clean for good"),
     WEB_PUBLISHING("put a page, game or small app built in the sandbox on the internet at its own address, and keep it online longer"),
-    POLLS("create a poll or a quiz in the chat and follow who answered what"),
+    POLLS("create a poll or a quiz in the chat"),
     GIFS("find and send a ready-made GIF and, where the deployment has them, a meme picture or a short clip"),
     DRAWN_GIFS("draw a new animated GIF from a description or from pictures, with the bot in it if asked"),
     TELEGRAM_CHANNELS("recap a public channel by day or week, search its posts, and read the pictures in them"),
@@ -27,7 +27,7 @@ enum class ToolGroup(val summary: String) {
     CHAT_SETTINGS("change this group's photo, title or description"),
     FORUM_TOPICS("open a new forum topic in this group, with a first message if wanted, and rename, close or reopen one"),
     GROUP_LOG_SEARCH("search everything this group has said for words: who mentioned something, when, or the message someone means"),
-    WIDGETS("put a live card, chart, calculator, game or self-counting poll right in the chat as a small HTML page, and change what it shows later");
+    WIDGETS("put a live card, chart, calculator, game or self-counting poll into a private chat as a small HTML page, and change what it shows later");
 
     val groupName: String = name.lowercase()
 }

@@ -6,9 +6,10 @@ internal object SandboxToolDescriptions {
         "Runs `bash` on this person's own persistent Linux machine: a real shell, with a home directory that keeps everything between messages, days and chats. " +
                 "Reach for it whenever a request is work rather than conversation — building or fixing a project, converting or inspecting a file, crunching numbers, producing a document, checking that something actually runs. " +
                 "It is not a scratch pad: installed dependencies, virtual environments, cloned repositories and downloaded tools stay where you left them, so a project can be picked up weeks later. " +
-                "Never assume what is installed — check, and install what the task needs into the home directory when you can. " +
-                "There is no `sudo` and the system image is read-only, so a missing system package is something to report rather than work around. " +
-                "The home is a fixed-size disk: `No space left on device` means it is full, and the fix is to delete what is no longer needed. " +
+                "Never assume what is installed: check. " +
+                "There is no `sudo` and the system image is read-only: put what is missing into the home directory, and report it only when it can live nowhere but in the system. " +
+                "The home is a fixed-size disk. " +
+                "When it is full (`No space left on device`), delete only caches and what you made for this task, and ask before removing anything else, since the files are the person's. " +
                 "The machine reaches the public internet for downloads and package installs, and nothing private. " +
                 "Each command is a fresh shell started at the home, and nothing is sourced before it, `~/.profile` included: put `cd project && ...` and any environment setup into the command itself. " +
                 "A long command returns a job ID and keeps running; collect it with `readSandboxCommand` rather than waiting. " +
@@ -24,14 +25,14 @@ internal object SandboxToolDescriptions {
     const val READ_COMMAND =
         "Reads a sandbox command's status and the next part of its combined stdout and stderr. " +
                 "Use after `runCommand` returns a running job, or to retrieve output that did not fit. " +
-                "Use the returned `nextOffset` for the next read to avoid repeating output. " +
+                "Pass the `offset=` a result ends with to continue where it stopped. " +
                 "An empty `jobId` lists recent commands in this sandbox."
 
     const val READ_JOB_ID =
         "The job ID to read, or an empty string to list recent commands."
 
     const val OFFSET =
-        "Byte offset from the previous result's `nextOffset`; defaults to `0`."
+        "Byte offset to continue from, taken from the previous result's `offset=`; defaults to `0`."
 
     const val WAIT_SECONDS =
         "Seconds to wait for a running command, from `0` to `20`; defaults to `10`."
@@ -55,7 +56,7 @@ internal object SandboxToolDescriptions {
 
     const val WRITE_CONTENT =
         "The complete file contents, not a patch or fragment. " +
-                "A label (`#4`) instead writes the whole text that earlier result holds."
+                "A label instead writes the whole text it names: an earlier result (`#4`) or a text file (`#0/1`, `#3/1`)."
 
     const val READ_FILE =
         "Reads a UTF-8 text file from the sandbox, with line numbers, optionally one range of lines. " +
@@ -100,7 +101,7 @@ internal object SandboxToolDescriptions {
         "Paths relative to the home, for example `project/result.zip`."
 
     const val SEND_AS =
-        "Optional: `document`, `animation` or empty. " +
+        "`document`, `animation` or empty. " +
                 "Leave it empty for images and videos, which already go out as photos and videos by extension. " +
                 "`document` sends every file of the call as a plain file, only when the user asked for the file itself or for the uncompressed original. " +
                 "A screenshot, chart or any other picture meant to be looked at goes out as a photo, however much text it holds. " +

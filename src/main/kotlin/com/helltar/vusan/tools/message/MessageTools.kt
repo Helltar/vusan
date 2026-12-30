@@ -10,7 +10,7 @@ import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.tools.requireToolText
 import com.helltar.vusan.tools.suspendToolGuard
 
-private const val MAX_MESSAGE_CHARS = 4000
+internal const val MAX_MESSAGE_CHARS = 4000
 
 // telegram caps a rich message at 32768 UTF-8 characters (Bot API 10.1).
 private const val MAX_RICH_MESSAGE_CHARS = 32768
@@ -20,7 +20,7 @@ private const val MAX_RICH_MESSAGE_CHARS = 32768
 private const val MAX_ANNOUNCEMENT_CHARS = 500
 
 // interim messages are for results worth reading early; more is the turn narrating itself
-private const val MAX_INTERIM_MESSAGES = 3
+internal const val MAX_INTERIM_MESSAGES = 3
 
 // a phrase for the log line, like an initiative look's reason
 internal const val MAX_SILENCE_REASON_CHARS = 160
@@ -48,8 +48,8 @@ class MessageTools(
         val anchor = replyTo?.also { require(it > 0) { "`replyTo` is a message number, as a group log line shows it" } }
 
         if (outbox.enqueueText(trimmed, replyTo = anchor)) {
-            "Delivered" + anchor?.let { " as a reply to message $it" }.orEmpty() + ". The user has received this message. " +
-                "Only call sendMessage again if you have a distinct additional message to send for this user request."
+            "Queued" + anchor?.let { " as a reply to message $it" }.orEmpty() + ": it goes out when your turn ends. " +
+                "Call `sendMessage` again only for a distinct additional message."
         } else {
             "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +
                 "Do not call sendMessage again; finish your turn now."
@@ -65,7 +65,7 @@ class MessageTools(
         val trimmed = markdown.requireToolText("Rich message", MAX_RICH_MESSAGE_CHARS)
 
         if (outbox.enqueueRichMessage(trimmed)) {
-            "Delivered. The user has received this rich message. Do not repeat the same content with sendMessage."
+            "Queued: it goes out when your turn ends. Do not repeat the same content with `sendMessage`."
         } else {
             "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +
                 "Do not send more; finish your turn now."

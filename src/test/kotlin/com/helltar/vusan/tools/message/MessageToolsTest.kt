@@ -21,7 +21,7 @@ class MessageToolsTest {
 
         val result = tools.sendMessage("   Hello, world!   ")
 
-        assertTrue(result.startsWith("Delivered"))
+        assertTrue(result.startsWith("Queued"))
         val text = assertIs<BotOutput.Text>(outbox.pending.single().output)
         assertEquals("Hello, world!", text.text)
     }
@@ -35,7 +35,7 @@ class MessageToolsTest {
         val result = MessageTools(outbox).sendMessage("this one", replyTo = 40)
 
         assertEquals(40, outbox.pending.single().replyTo)
-        assertTrue(result.startsWith("Delivered as a reply to message 40."), result)
+        assertTrue(result.startsWith("Queued as a reply to message 40:"), result)
     }
 
     @Test
@@ -142,7 +142,7 @@ class MessageToolsTest {
         // full-size messages cannot coalesce, so each takes its own bubble up to the cap.
         val fullSize = "a".repeat(BotOutbox.MAX_TEXT_MESSAGE_CHARS)
         repeat(BotOutbox.MAX_TEXT_MESSAGES) {
-            assertTrue(tools.sendMessage(fullSize).startsWith("Delivered"))
+            assertTrue(tools.sendMessage(fullSize).startsWith("Queued"))
         }
 
         val overflow = tools.sendMessage(fullSize)
@@ -161,7 +161,7 @@ class MessageToolsTest {
 
         val result = tools.sendRichMessage("  # Title\n\n- one\n- two  ")
 
-        assertTrue(result.startsWith("Delivered"))
+        assertTrue(result.startsWith("Queued"))
         val rich = assertIs<BotOutput.RichMessage>(outbox.pending.single().output)
         assertEquals("# Title\n\n- one\n- two", rich.markdown)
     }
@@ -173,7 +173,7 @@ class MessageToolsTest {
 
         val fullSize = "a".repeat(BotOutbox.MAX_TEXT_MESSAGE_CHARS)
         repeat(BotOutbox.MAX_TEXT_MESSAGES) {
-            assertTrue(tools.sendMessage(fullSize).startsWith("Delivered"))
+            assertTrue(tools.sendMessage(fullSize).startsWith("Queued"))
         }
 
         assertTrue(tools.sendRichMessage("# late").startsWith("Message limit reached"))

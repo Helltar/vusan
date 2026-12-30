@@ -32,30 +32,28 @@ internal object ExaToolDescriptions {
                 "The pictures come from the pages found for the query, so name what the photo should show rather than a topic. " +
                 "Multiple results are sent as one album. " +
                 "Each call sends its own album, so a second call gives the user a second album rather than a longer one. " +
-                "Do not use for animated GIFs (use `searchGifs` instead). " +
-                "This tool does not report what is in each photo, so do not describe their contents as if you had seen them."
+                "For animated GIFs use `searchGifs` from the `gifs` group. " +
+                "This tool does not report what is in each photo, so look with `describeImage` before describing one."
 
     const val SEARCH_IMAGES_QUERY =
         "What the picture shows, as a descriptive phrase, e.g. `BMW X6 front view`, `Eiffel Tower at night`, `red panda in a tree`."
 
     const val SEARCH_IMAGES_MAX_RESULTS =
         "How many images to send, from 1 to 10. " +
-                "Prefer 3 to 5. " +
-                "When 2 or more images are sent they go as a single media group."
+                "Prefer 3 to 5."
 
     const val SEARCH_IMAGES_SEND =
-        "Whether the images go to the chat; `true` by default. " +
-                "`false` keeps them for a later call instead, another tool or the sandbox, which takes each by the label the result names."
+        "`true`, the default, sends them; `false` keeps them under their labels for a later call instead."
 
     const val SEARCH_IMAGES_SPOILER =
-        "`true` sends the images under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs them until tapped, for a reveal, a punchline or what the user asked to hide."
 
     const val EXTRACT_PAGE_CONTENT =
         "Fetch and extract the full text content of a web page by URL into your own context. " +
                 "This is the default page reader — use it to read a search result in full, to answer or summarize a page the user linked, or to quote it. " +
                 "When it fails, comes back empty or cuts a long page short, `readPage` reads the same address directly and continues a long page in parts. " +
                 "This tool sends nothing to the user. " +
-                "Use `downloadFile` instead when the user asks to download, save, or receive the link itself, and for archives, images, and other files that are not documents."
+                "Use `downloadFile` from the `file_transfers` group instead when the user asks to download, save, or receive the link itself, and for archives, images, and other files that are not documents."
 
     const val EXTRACT_PAGE_URL =
         "The full URL of the page to extract content from, e.g. `https://example.com/article`."

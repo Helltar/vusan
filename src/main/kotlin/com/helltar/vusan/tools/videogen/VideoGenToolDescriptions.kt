@@ -13,7 +13,7 @@ internal object VideoGenToolDescriptions {
 
     const val START_FRAME =
         "A picture the video opens on and brings to life, by label; the video takes its shape. " +
-                "Leave it out for a video made from the description alone."
+                "An attached photo has to be named here too (`#0/1`): left out, the video is made from the description alone."
 
     const val END_FRAME = "A picture the video ends on, by label."
 
@@ -27,14 +27,14 @@ internal object VideoGenToolDescriptions {
         "The frame: `16:9` (the default), `9:16`, `1:1`, `4:3`, `3:4`, `3:2`, `2:3`, `21:9` or `5:2`. " +
                 "A start frame decides it instead."
 
-    const val SECONDS = "Length in seconds, from `1` to `15`."
+    const val SECONDS = "Length in seconds, from `1` to `15`; `6` by default."
 
     const val SOUND = "`false` for a silent video; it has sound by default."
 
     const val SEND = "`false` keeps the video for a later call, such as `extendVideo`, without sending it."
 
     const val SPOILER =
-        "`true` sends the video under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 
     const val EDIT_VIDEO =
         "Change an existing video as described and send the result: restyle it, change the weather or the time of day, add or remove something. " +
@@ -43,13 +43,13 @@ internal object VideoGenToolDescriptions {
     const val EDIT_PROMPT = "The change to make."
 
     const val EDIT_SOURCE =
-        "The video to change, by label: one from the chat, or one made earlier in this turn. " +
+        "The video to change, by label (`#0/1`, `#3/1`) or as `sandbox:<path>`. " +
                 "The video attached to the request when left out."
 
     const val EDIT_SEND = "`false` keeps the result for a later call without sending it."
 
     const val EDIT_SPOILER =
-        "`true` sends the result under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 
     const val EXTEND_VIDEO =
         "Continue a video from its last frame and send the original and the continuation as one video. " +
@@ -58,13 +58,13 @@ internal object VideoGenToolDescriptions {
     const val EXTEND_PROMPT = "What happens next."
 
     const val EXTEND_SOURCE =
-        "The video to continue, by label: one from the chat, or one made earlier in this turn. " +
+        "The video to continue, by label (`#0/1`, `#3/1`) or as `sandbox:<path>`. " +
                 "The video attached to the request when left out."
 
-    const val EXTEND_SECONDS = "Seconds to add, from `2` to `10`."
+    const val EXTEND_SECONDS = "Seconds to add, from `2` to `10`; `6` by default."
 
     const val EXTEND_SEND = "`false` keeps the result for a later call without sending it."
 
     const val EXTEND_SPOILER =
-        "`true` sends the result under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 }

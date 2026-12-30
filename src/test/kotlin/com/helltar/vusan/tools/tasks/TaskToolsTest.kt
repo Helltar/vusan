@@ -266,7 +266,7 @@ class TaskToolsTest {
     fun `a check is kept with its task, listed, replaced and removed`() = runBlocking {
         val tools = tools(requestContext(chatId = 100L, userId = 100L))
 
-        assertContains(tools.scheduleTask("send what changed", "every 15m", check = " python3 watch.py "), "only when its check prints something")
+        assertContains(tools.scheduleTask("send what changed", "every 15m", check = " python3 watch.py "), "with a check before each fire")
         val id = repo.listForUser(testUser(100)).single().id
         assertEquals("python3 watch.py", repo.findForUser(testUser(100), id)?.check)
         assertContains(tools.listTasks(), "check=\"python3 watch.py\"")

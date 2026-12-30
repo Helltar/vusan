@@ -19,7 +19,7 @@ internal object WidgetToolDescriptions {
                 "Also takes a label (`#3`) or `sandbox:<path>` naming the HTML, which then arrives as written."
 
     const val CAPTION =
-        "Required plain text shown under the widget and in the chat list, and all that a client without widgets shows, so say what the widget is in a few words. " +
+        "Plain text shown under the widget and in the chat list, and all that a client without widgets shows, so say what the widget is in a few words. " +
                 "No HTML."
 
     const val REQUESTS =
@@ -31,17 +31,17 @@ internal object WidgetToolDescriptions {
                 "`false` by default."
 
     const val CHAT_DATA =
-        "Optional first chat state, the widget's `chatData`: text of at most $MAX_WIDGET_STATE_BYTES bytes, usually JSON, seen in this message only."
+        "First chat state, the widget's `chatData`: text of at most $MAX_WIDGET_STATE_BYTES bytes, usually JSON, seen in this message only."
 
     const val PUBLIC_DATA =
-        "Optional first shared state, the widget's `publicData`: text of at most $MAX_WIDGET_STATE_BYTES bytes, usually JSON, seen wherever the widget is shown. " +
+        "First shared state, the widget's `publicData`: text of at most $MAX_WIDGET_STATE_BYTES bytes, usually JSON, seen wherever the widget is shown. " +
                 "A `tally` widget starts with empty counts when this is left empty."
 
     const val WIDTH =
-        "Optional width in CSS pixels, from 200 up to the bubble's maximum; `0`, the default, takes the bubble's width."
+        "Width in CSS pixels, from 200 up to the bubble's maximum; `0`, the default, takes the bubble's width."
 
     const val HEIGHT =
-        "Optional height in CSS pixels; `0`, the default, follows the content up to 600."
+        "Height in CSS pixels; `0`, the default, follows the content up to 600."
 
     const val SET_WIDGET_STATE =
         "Changes what one of your widgets in this chat shows, silently, without a new message: its chat state, its shared state, or both. " +
@@ -49,31 +49,31 @@ internal object WidgetToolDescriptions {
                 "The widget gets the new state as `chatDataChanged` or `publicDataChanged` and redraws; a field you leave out stays as it is, and an empty string clears it."
 
     const val STATE_MESSAGE_ID =
-        "Required message id of the widget, from `<widget_request>` or `listWidgets`."
+        "Message id of the widget, from `<widget_request>` or `listWidgets`."
 
     const val NEW_CHAT_DATA =
-        "Optional new chat state, at most $MAX_WIDGET_STATE_BYTES bytes; leave it out to keep the current one, or pass an empty string to clear it."
+        "New chat state, at most $MAX_WIDGET_STATE_BYTES bytes; leave it out to keep the current one, or pass an empty string to clear it."
 
     const val NEW_PUBLIC_DATA =
-        "Optional new shared state, at most $MAX_WIDGET_STATE_BYTES bytes; leave it out to keep the current one, or pass an empty string to clear it. " +
+        "New shared state, at most $MAX_WIDGET_STATE_BYTES bytes; leave it out to keep the current one, or pass an empty string to clear it. " +
                 "A `tally` widget's shared state is its counts, which only the presses change. " +
                 "For a shared widget it changes in every message showing it."
 
     const val REFRESH_SECONDS =
-        "Optional, for a shared widget whose code calls `watchPublicData`: how often clients showing it check for a new shared state, from $MIN_WIDGET_REFRESH_SECONDS to $MAX_WIDGET_REFRESH_SECONDS seconds; telegram's default is 30."
+        "For a shared widget whose code calls `watchPublicData`: how often clients showing it check for a new shared state, from $MIN_WIDGET_REFRESH_SECONDS to $MAX_WIDGET_REFRESH_SECONDS seconds; Telegram's default is 30."
 
     const val SEND_WIDGET_AGAIN =
         "Posts one of your shared widgets in this chat again, as a new message showing the same widget and the same shared state, with a chat state of its own. " +
                 "Use it to bring a poll, a leaderboard or a live card back to the bottom of the chat; an unshared widget cannot be posted again, so send a new one instead."
 
     const val AGAIN_MESSAGE_ID =
-        "Required message id of the shared widget, from `listWidgets`."
+        "Message id of the shared widget, from `listWidgets`."
 
     const val AGAIN_CAPTION =
-        "Optional plain-text caption for the new message; empty keeps the widget's own."
+        "Plain-text caption for the new message; empty keeps the widget's own."
 
     const val AGAIN_CHAT_DATA =
-        "Optional chat state for the new message, at most $MAX_WIDGET_STATE_BYTES bytes."
+        "Chat state for the new message, at most $MAX_WIDGET_STATE_BYTES bytes."
 
     const val LIST_WIDGETS =
         "Lists your latest widgets in this chat, newest first: message id, caption, how presses are handled, whether it is shared, and the state it shows now. " +

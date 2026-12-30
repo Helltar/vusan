@@ -201,9 +201,9 @@ class TurnInputTest {
             )
 
         assertContains(block, "an album of 3 item(s): 3 photo(s), 0 video(s), 0 other file(s)")
-        assertContains(block, "All of them are attached: `p0.jpg`, `p1.jpg`, `p2.jpg`")
+        assertContains(block, "All of them are attached: `p0.jpg` (`#0/1`), `p1.jpg` (`#0/2`), `p2.jpg` (`#0/3`)")
         assertContains(block, "`editImage` works on all 3 images together")
-        assertContains(block, "`describeImage` and `describeVideo` see only the first item")
+        assertContains(block, "`describeImage` and `describeVideo` look at one item per call, the first unless `file` names another")
     }
 
     // told only the first file was attached, the model said the second "did not open".
@@ -219,7 +219,7 @@ class TurnInputTest {
             )
 
         assertContains(block, "0 photo(s), 0 video(s), 2 other file(s)")
-        assertContains(block, "All of them are attached: `report.txt`, `totals.csv`")
+        assertContains(block, "All of them are attached: `report.txt` (`#0/1`), `totals.csv` (`#0/2`)")
         assertContains(block, "copies every attached item into the turn's own directory under `turns/`")
         assertFalse(block.contains("`editImage`"))
         assertFalse(block.contains("`describeImage`"))
@@ -236,9 +236,9 @@ class TurnInputTest {
                 sandbox = true,
             )
 
-        assertContains(block, "Only 1 of them are attached, and the rest cannot be opened: `first.jpg`")
+        assertContains(block, "Only 1 of them are attached, and the rest cannot be opened: `first.jpg` (`#0/1`)")
         assertFalse(block.contains("`editImage`"))
-        assertFalse(block.contains("see only the first item"))
+        assertFalse(block.contains("look at one item per call"))
     }
 
     @Test
@@ -258,6 +258,10 @@ class TurnInputTest {
         assertFalse("turns/" in file)
         assertFalse("runCommand" in file)
         assertContains(file, "cannot be opened here")
+
+        val recording = attachedFileContextBlock(document("talk.mp3", mimeType = "audio/mpeg"), sandbox = false)
+        assertContains(recording, "`transcribeAudio`")
+        assertFalse("cannot be opened here" in recording)
         assertFalse("turns/" in album)
     }
 
@@ -294,11 +298,11 @@ class TurnInputTest {
             loadBytes = { ByteArray(0) },
         )
 
-    private fun document(name: String) =
+    private fun document(name: String, mimeType: String = "text/plain") =
         AttachedFile(
             name = name,
             fileSizeBytes = 10L,
-            mimeType = "text/plain",
+            mimeType = mimeType,
             kind = AttachedFileKind.OTHER,
             loadBytes = { ByteArray(0) },
         )

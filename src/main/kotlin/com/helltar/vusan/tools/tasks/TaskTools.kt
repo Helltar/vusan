@@ -90,7 +90,7 @@ class TaskTools(
         "Scheduled task id=$id, fires=${formatFire(plan.firstFire, tz)} (${plan.recurrence.display})" +
                 "${if (task.deliverPrivately) ", delivers to the user's private chat" else ""}" +
                 "${if (task.pingsOwner) "" else ", without notifying the user"}" +
-                "${if (task.check == null) "" else ", only when its check prints something"}."
+                "${if (task.check == null) "" else ", with a check before each fire"}."
     }
 
     @Tool(TaskToolDescriptions.LIST_TASKS, readOnly = true)

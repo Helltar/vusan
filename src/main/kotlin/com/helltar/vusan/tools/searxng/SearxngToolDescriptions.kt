@@ -37,21 +37,19 @@ internal object SearxngToolDescriptions {
                 """Use when the user asks to show, send, or find a picture/photo of something — for example "show me a photo of the Eiffel Tower", "send a BMW X6 picture", "find a red panda photo". """ +
                 "Multiple results are sent as one album. " +
                 "Each call sends its own album, so a second call gives the user a second album rather than a longer one. " +
-                "Do not use for animated GIFs (use `searchGifs` instead). " +
-                "This tool does not report what is in each photo, so do not describe their contents as if you had seen them."
+                "For animated GIFs use `searchGifs` from the `gifs` group. " +
+                "This tool does not report what is in each photo, so look with `describeImage` before describing one."
 
     const val SEARCH_IMAGES_QUERY =
         "Image search query — a concise descriptive phrase, e.g. `BMW X6`, `Eiffel Tower at night`, `red panda`."
 
     const val SEARCH_IMAGES_MAX_RESULTS =
-        "How many images to return, from 1 to 10. " +
-                "Prefer 3 to 5. " +
-                "When 2 or more images are returned they are sent as a single media group."
+        "How many images to send, from 1 to 10. " +
+                "Prefer 3 to 5."
 
     const val SEARCH_IMAGES_SEND =
-        "Whether the images go to the chat; `true` by default. " +
-                "`false` keeps them for a later call instead, another tool or the sandbox, which takes each by the label the result names."
+        "`true`, the default, sends them; `false` keeps them under their labels for a later call instead."
 
     const val SEARCH_IMAGES_SPOILER =
-        "`true` sends the images under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs them until tapped, for a reveal, a punchline or what the user asked to hide."
 }

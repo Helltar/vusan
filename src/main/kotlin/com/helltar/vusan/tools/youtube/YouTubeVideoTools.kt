@@ -36,7 +36,7 @@ class YouTubeVideoTools(private val client: YtDlpClient, private val outbox: Bot
                 """Video for "$query" is too large to send to the chat even at the lowest quality (~$mb MB, limit is ${client.videoMaxFileSizeMb} MB)."""
             }
 
-            is YtDlpResult.AuthRequired -> error("YouTube is asking yt-dlp to sign in. Configure `YT_DLP_COOKIES_FILE` in the bot environment.")
+            is YtDlpResult.AuthRequired -> error("YouTube asks this server to sign in, so nothing can be fetched from it now. Tell the user so; only the bot's operator can fix it.")
             is YtDlpResult.Failure -> error("Failed to fetch video: ${result.reason}")
 
             is YtDlpResult.Success -> {

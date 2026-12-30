@@ -3,7 +3,7 @@ package com.helltar.vusan.tools.tasks
 internal object TaskToolDescriptions {
 
     const val SCHEDULE_TASK =
-        "Schedule a future task you (the bot) will execute autonomously at the given time. " +
+        "Schedule a task for you to carry out later. " +
                 """Use this whenever the user says "remind me", "send X tomorrow", "every Thursday at 9", "in 15 minutes", "first of every month", etc. """ +
                 """At fire time the `prompt` is replayed back to you as a new turn — write it as a clear imperative describing what to do ("send a capybara photo and a brief summary of fresh tech news"), not as a question or a meta-note ("remind me to ..."). """ +
                 "The user keeps interacting normally while tasks run in the background."
@@ -12,7 +12,8 @@ internal object TaskToolDescriptions {
         "Imperative task to execute when it fires, in the user's language. " +
                 "Multiple actions are fine — they will be run via tool calls just like a normal turn. " +
                 "Examples: `send fresh tech news`, `send 3 capybara photos and tell me a joke about them`. " +
-                "Don't write `remind me to ...` — write what should actually happen."
+                "Don't write `remind me to ...` — write what should actually happen. " +
+                "Up to $MAX_TASK_PROMPT_CHARS characters."
 
     const val SCHEDULE_SPEC =
         "When the task fires. " +
@@ -24,7 +25,7 @@ internal object TaskToolDescriptions {
             "- `cron <UNIX 5-field expr>` — `minute hour day-of-month month day-of-week`, for anything tied to clock times or specific days. " +
             "day-of-week: `0`/`7`=Sunday, `1`=Monday … `6`=Saturday. " +
             "Examples: `cron 0 9 * * *` (daily 09:00), `cron 0 18 * * 1-5` (weekdays 18:00), `cron 0 9 * * 1,3,5` (Mon/Wed/Fri 09:00), `cron 0 0 1,15 * *` (1st & 15th at midnight), `cron 0 9 * * 4` (every Thursday 09:00). " +
-            "Cron times are evaluated in the task's timezone."
+            "Cron times are evaluated in the task's timezone, and fires at least 15 minutes apart."
 
     const val SCHEDULE_TIMEZONE =
         "IANA timezone name like `Europe/Kyiv` or `America/New_York`. " +
@@ -50,7 +51,7 @@ internal object TaskToolDescriptions {
                 "It changes nothing in a private chat."
 
     const val SCHEDULE_CHECK =
-        "For a repeating task that waits for something to change (a page, a price, a schedule): a shell command run in the user's sandbox at every fire, before you. " +
+        "For a repeating task that waits for something to change (a page, a price, a schedule): a shell command of at most $MAX_TASK_CHECK_CHARS characters, run in the user's sandbox at every fire, before you. " +
                 "Exit code 0 with nothing printed, stderr included, ends the fire there, at no cost and with no message. " +
                 "Whatever it prints starts your turn on `prompt`, with that output in `<check_output>`. " +
                 "Any other exit code, or more than two minutes, starts your turn too, to repair the script and then do `prompt`, or to tell the user what does not work. " +
@@ -73,36 +74,36 @@ internal object TaskToolDescriptions {
     const val EDIT_ID = "Numeric id of the scheduled task to edit."
 
     const val EDIT_PROMPT =
-        "Optional replacement action for the task to execute when it fires. " +
+        "Replacement action for the task to execute when it fires. " +
                 "Write it as a clear imperative in the user's language. " +
                 "Omit to preserve the current action."
 
     const val EDIT_SCHEDULE =
-        "Optional replacement schedule in one of these forms: `once <ISO local datetime>`, `every <interval>`, or `cron <UNIX 5-field expr>`. " +
-                "Omit to preserve the current recurrence and next fire time."
+        "Replacement schedule in one of these forms: `once <ISO local datetime>`, `every <interval>`, or `cron <UNIX 5-field expr>`. " +
+                "Omit to preserve the current recurrence."
 
     const val EDIT_TIMEZONE =
-        "Optional replacement IANA timezone such as `Europe/Kyiv`. " +
+        "Replacement IANA timezone such as `Europe/Kyiv`. " +
                 "When supplied with `schedule`, it interprets that schedule in the new timezone. " +
                 "Without `schedule`, a cron task is recalculated in the new timezone while `once`/`every` keep their next instant. " +
                 "Omit to preserve the current timezone."
 
     const val EDIT_TITLE =
-        "Optional replacement short human label. " +
+        "Replacement short human label. " +
                 "Omit to preserve the current title; pass `\"\"` to remove it."
 
     const val EDIT_DELIVER_PRIVATELY =
-        "Optional: `true` sends what the task produces to the user's private chat with the bot from now on, `false` returns it to the chat the task was made in. " +
+        "`true` sends what the task produces to the user's private chat with the bot from now on, `false` returns it to the chat the task was made in. " +
                 "Use it when the user asks to move an existing task's results to DMs or back, instead of rewriting `prompt`. " +
                 "Omit to preserve where the task delivers."
 
     const val EDIT_PING_OWNER =
-        "Optional: `false` stops a group task's fires from notifying the user, `true` brings the notification back. " +
+        "`false` stops a group task's fires from notifying the user, `true` brings the notification back. " +
                 "Use it when the user asks not to be pinged by a task, or to be. " +
                 "Omit to preserve it."
 
     const val EDIT_CHECK =
-        "Optional replacement for the command that decides whether a fire runs at all, under the rules of `check` in `scheduleTask`. " +
+        "Replacement for the command that decides whether a fire runs at all, under the rules of `check` in `scheduleTask`. " +
                 "Omit to preserve it; pass `\"\"` to remove it, so every fire runs."
 
     const val PAUSE_TASK =

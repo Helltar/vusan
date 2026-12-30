@@ -25,7 +25,7 @@ class YouTubeTranscriptTools(private val client: YouTubeTranscriptClient) : Tool
                 """No usable subtitles found for "$query". The video offers no subtitle track at all, so there is nothing to read."""
 
             is YtDlpResult.TooLarge -> """Subtitles for "$query" are too large to read."""
-            is YtDlpResult.AuthRequired -> error("YouTube is asking yt-dlp to sign in. Configure `YT_DLP_COOKIES_FILE` in the bot environment.")
+            is YtDlpResult.AuthRequired -> error("YouTube asks this server to sign in, so nothing can be fetched from it now. Tell the user so; only the bot's operator can fix it.")
             is YtDlpResult.Failure -> error("Failed to fetch subtitles: ${result.reason}")
             is YtDlpResult.Success -> result.value.render()
         }

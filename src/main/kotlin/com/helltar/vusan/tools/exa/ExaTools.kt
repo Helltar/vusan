@@ -62,28 +62,30 @@ class ExaTools(
             return@suspendToolGuard """No results found for "$query"."""
         }
 
-        buildString {
-            appendLine("""Web search results for "$query":""")
+        """Web search results for "$query":""" + "\n" +
+            xmlBlock(
+                "search_results",
+                buildString {
+                    response.results.forEachIndexed { i, result ->
+                        append(i + 1)
+                        append(". ")
+                        appendLine(result.title?.collapseWhitespaceAndCap(MAX_TITLE_CHARS) ?: result.url)
+                        append("   URL: ")
+                        appendLine(result.url)
 
-            response.results.forEachIndexed { i, result ->
-                append(i + 1)
-                append(". ")
-                appendLine(result.title?.collapseWhitespaceAndCap(MAX_TITLE_CHARS) ?: result.url)
-                append("   URL: ")
-                appendLine(result.url)
+                        result.publishedDate?.let {
+                            append("   Published: ")
+                            appendLine(it)
+                        }
 
-                result.publishedDate?.let {
-                    append("   Published: ")
-                    appendLine(it)
-                }
-
-                // the excerpts keep the page's markdown layout, which is noise in a list of results
-                result.highlights.joinToString(" … ").collapseWhitespaceAndCap(MAX_HIGHLIGHT_CHARS)?.let {
-                    append("   ")
-                    appendLine(it)
-                }
-            }
-        }.trim().limitTo(MAX_SEARCH_OUTPUT_CHARS)
+                        // the excerpts keep the page's markdown layout, which is noise in a list of results
+                        result.highlights.joinToString(" … ").collapseWhitespaceAndCap(MAX_HIGHLIGHT_CHARS)?.let {
+                            append("   ")
+                            appendLine(it)
+                        }
+                    }
+                }.trim().limitTo(MAX_SEARCH_OUTPUT_CHARS),
+            )
     }
 
     @Tool(ExaToolDescriptions.SEARCH_IMAGES)

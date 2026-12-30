@@ -7,12 +7,10 @@ internal object ImageGenToolDescriptions {
     const val GENERATE_IMAGE =
         "Generate a brand-new image from a text description and send it to the chat as a photo. " +
                 """Use when the user asks to draw, paint, generate, imagine, or make a picture/image of something ("draw a cat in space", "generate a logo", "make me a wallpaper"). """ +
-                "This creates original AI art — it does NOT search the web: use `searchImages` when the user wants a real photo of a real thing, and `runCommand` for charts or plots from data. " +
+                "For a real photo of a real thing use `searchImages` where it is offered, or `pageImages` on a page that shows it, and for charts or plots from data use `runCommand`. " +
                 "Write a vivid, detailed `prompt`; the model follows detailed prompts far better than terse ones. " +
                 "Set `selfPortrait` to `true` when the picture is of you, so it shows your own face instead of an invented one. " +
-                "The resulting image is AI-generated. " +
-                "After a successful call, do not send a separate confirmation; the image is delivered automatically. " +
-                "Use `sendMessage` only if the user explicitly asked for accompanying text or if the tool fails."
+                "Words that belong with the picture are your plain closing text, which becomes its caption; do not announce that it was made."
 
     const val PROMPT =
         "Detailed description of the image to generate, written in English for best results (translate the user's request if needed). " +
@@ -21,10 +19,7 @@ internal object ImageGenToolDescriptions {
 
     const val ORIENTATION =
         "Aspect ratio of the image. " +
-                "Use `square` (default, 1:1), `portrait` (2:3) for posters or full-body characters, " +
-                "`landscape` (3:2) for scenery and group scenes, " +
-                "`story` (9:16) for phone wallpapers and stories, or `banner` (16:9) for desktop wallpapers and covers. " +
-                "An image model that cannot draw `story` or `banner` uses `portrait` or `landscape` instead."
+                "Use `square` (default, 1:1), `portrait` (2:3) for posters or full-body characters, `landscape` (3:2) for scenery and group scenes, `story` (9:16) for phone wallpapers and stories, or `banner` (16:9) for desktop wallpapers and covers."
 
     const val SELF_PORTRAIT =
         "Whether the picture shows you. " +
@@ -35,11 +30,10 @@ internal object ImageGenToolDescriptions {
                 "Leave it `false` (the default) for every picture that is not of you."
 
     const val SEND =
-        "Whether the picture goes to the chat; `true` by default. " +
-                "`false` keeps it for a later call instead, another tool or the sandbox, which takes it by the label the result names."
+        "`true`, the default, sends it; `false` keeps it under its label for a later call instead."
 
     const val SPOILER =
-        "`true` sends the picture under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 
     const val EDIT_IMAGE =
         "Edit the image or images attached to this turn (a photo the user sent, an album of them, or a replied-to image), or the ones `images` names, and send the result as one photo. " +
@@ -47,8 +41,7 @@ internal object ImageGenToolDescriptions {
                 """When several images are attached it edits them into a single picture, so it is also the tool for "merge these", "put us in one photo", "add this logo to that poster", or a collage. """ +
                 "This requires an image: if none is attached or was made this turn, ask the user to send or reply to one instead of calling this tool. " +
                 "To create a brand-new picture from scratch use `generateImage`; to answer questions about what is visible use `describeImage`; for data-driven charts use `runCommand`. " +
-                "After a successful call, do not send a separate confirmation; the edited image is delivered automatically. " +
-                "Use `sendMessage` only if the user explicitly asked for accompanying text or if the tool fails."
+                "Words that belong with the picture are your plain closing text, which becomes its caption; do not announce that it was made."
 
     const val EDIT_PROMPT =
         "Description of the change to apply to the attached image, written in English for best results (translate the user's request if needed). " +
@@ -70,12 +63,11 @@ internal object ImageGenToolDescriptions {
                 "Leave it `false` (the default) for an ordinary edit of the user's own images."
 
     const val EDIT_IMAGES =
-        "Optional images to edit instead of the attachments, in order: files earlier calls made (`#3/1`) or files in the sandbox (`sandbox:out/poster.png`)."
+        "The images to edit instead of the attachments, in order: items of an album (`#0/2`), files earlier calls made (`#3/1`) or files in the sandbox (`sandbox:out/poster.png`)."
 
     const val EDIT_SEND =
-        "Whether the edited picture goes to the chat; `true` by default. " +
-                "`false` keeps it for a later call instead, another tool or the sandbox, which takes it by the label the result names."
+        "`true`, the default, sends it; `false` keeps it under its label for a later call instead."
 
     const val EDIT_SPOILER =
-        "`true` sends the edited picture under a spoiler blur that lifts when tapped, for a reveal, a punchline or whatever the user asked to hide."
+        "`true` blurs it until tapped, for a reveal, a punchline or what the user asked to hide."
 }

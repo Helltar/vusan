@@ -3,9 +3,7 @@ package com.helltar.vusan.tools.catalog
 internal object CatalogToolDescriptions {
 
     const val LOAD_TOOLS =
-        "Loads the tools of one or more capability groups so that you can call them. " +
-                "`<tool_groups>` lists every group this chat has and what each one covers; the tools behind a group are not offered to you until you load it. " +
-                "Load a group the moment the request needs it, then call its tools in the same turn — never tell the user that a listed capability is unavailable. " +
+        "Loads the tools of one or more groups listed in `<tool_groups>`, to call in this same turn. " +
                 "Loading a group twice is harmless."
 
     const val GROUPS =
