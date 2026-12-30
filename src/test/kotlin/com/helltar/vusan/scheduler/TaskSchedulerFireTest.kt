@@ -334,6 +334,70 @@ class TaskSchedulerFireTest {
         }
     }
 
+    @Test
+    fun `a check broken three fires in a row pauses its task, which counts from the start once resumed`() {
+        val client = ScriptedLlmClient(quiet, quiet, quiet, quiet)
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(check = "python3 watch.py"))
+
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner,
+                    tasks,
+                    delivery,
+                    AccessPolicy(allowed = setOf(scope.chat.id)),
+                    sandbox = sandboxRunning { 1 to "403" },
+                    clock = { time },
+                )
+
+            repeat(3) { time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == it + 1 } }
+
+            assertEquals(true, tasks.findForUser(scope.user, id)?.paused)
+            assertContains(delivery.notices[1], "its check has been failing since")
+            assertContains(delivery.notices[2], "is paused after 3 failures in a row")
+
+            tasks.resumeForUser(scope.user, id, time)
+            fireOnce(scheduler, tasks, id, time) { delivery.notices.size == 4 }
+
+            assertEquals(false, tasks.findForUser(scope.user, id)?.paused)
+            assertFalse("has now failed" in client.requests[3].messages.last().toString())
+        }
+    }
+
+    @Test
+    fun `a task the model declines three times is paused, one that met an outage is not`() {
+        fun pausedAfterThree(error: LlmException): Pair<Boolean?, List<String>> {
+            val client = ScriptedLlmClient().apply { failWith = error }
+            val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+            var paused: Boolean? = null
+
+            withAgentRunner(client) { runner, _ ->
+                val tasks = TasksRepository()
+                val id = tasks.create(newTask)
+
+                var time = now
+                val scheduler = scheduler(runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)), clock = { time })
+                repeat(3) { time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == it + 1 } }
+
+                paused = tasks.findForUser(scope.user, id)?.paused
+            }
+
+            return paused to delivery.notices
+        }
+
+        val (declinedPaused, declinedNotices) = pausedAfterThree(LlmException("test", 400, "content_policy_violation"))
+        assertEquals(true, declinedPaused)
+        assertContains(declinedNotices.last(), "is paused after 3 failures in a row")
+
+        val (outagePaused, outageNotices) = pausedAfterThree(LlmException("test", 401, "invalid_api_key"))
+        assertEquals(false, outagePaused)
+        assertContains(outageNotices.last(), "couldn't finish it")
+    }
+
     // told at every fire, it would push the person's own conversation out
     @Test
     fun `a turn that says the check is broken needs no notice, and only the first is kept in the history`() {
@@ -360,9 +424,9 @@ class TaskSchedulerFireTest {
             time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == 1 }
             // each fire runs the check before its turn and after it, and has remembered the telling by the second
             time = fireOnce(scheduler, tasks, id, time) { checks.get() == 4 }
-            fireOnce(scheduler, tasks, id, time) { checks.get() == 6 }
+            fireOnce(scheduler, tasks, id, time) { delivery.notices.size == 2 }
 
-            assertEquals(1, delivery.notices.size)
+            assertContains(delivery.notices.last(), "is paused after 3 failures in a row")
             assertEquals(2, delivery.turns.count { it.result.outputs.isNotEmpty() })
             assertContains(conversation.load(scope).interactions.single().turns.last().content, "the site refuses me")
         }

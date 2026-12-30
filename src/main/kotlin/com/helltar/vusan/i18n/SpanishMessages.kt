@@ -18,6 +18,8 @@ internal object SpanishMessages : Messages {
 
     override val contentPolicyReply = "Eso no pasó, plantéalo de otra forma"
 
+    override val answerCutShortNotice = "⚠️ Algo falló antes de terminar, así que esta respuesta puede estar incompleta."
+
     override val formattingAsFileNotice =
         "Telegram no pudo mostrar el formato, así que aquí va la respuesta completa como archivo"
 
@@ -238,7 +240,13 @@ internal object SpanishMessages : Messages {
     override fun taskCheckFailedNotice(id: Long, title: String?, since: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⚠️ La tarea #$id$label no funciona: su comprobación falla desde $since. Lo intentaré de nuevo según lo programado; puedes pausarla en /tasks."
+        return "⚠️ La tarea #$id$label no funciona: su comprobación falla desde $since."
+    }
+
+    override fun taskPausedAfterFailuresNotice(id: Long, title: String?, times: Int): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ La tarea #$id$label está en pausa tras $times fallos seguidos. Si algo en ella está mal, cámbiala; puedes reanudarla en /tasks."
     }
 
     override fun taskSandboxAwayNotice(id: Long, title: String?): String {

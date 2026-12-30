@@ -18,6 +18,8 @@ internal object EnglishMessages : Messages {
 
     override val contentPolicyReply = "That one didn't go through, try wording it differently"
 
+    override val answerCutShortNotice = "⚠️ Something broke before I finished, so this answer may be incomplete."
+
     override val formattingAsFileNotice = "Telegram couldn't show the formatting, so here's the full reply as a file"
 
     override val privateBlockedNotice = "I tried to DM you but can't. Open my chat, press /start, then ask again"
@@ -236,7 +238,13 @@ internal object EnglishMessages : Messages {
     override fun taskCheckFailedNotice(id: Long, title: String?, since: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⚠️ Task #$id$label isn't working: its check has been failing since $since. I'll try again on schedule; you can pause it in /tasks."
+        return "⚠️ Task #$id$label isn't working: its check has been failing since $since."
+    }
+
+    override fun taskPausedAfterFailuresNotice(id: Long, title: String?, times: Int): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ Task #$id$label is paused after $times failures in a row. Change it if something in it is wrong, then resume it in /tasks."
     }
 
     override fun taskSandboxAwayNotice(id: Long, title: String?): String {

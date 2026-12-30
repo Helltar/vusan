@@ -6,6 +6,7 @@ import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.Part
 import com.helltar.vusan.llm.textReply
+import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.request.requestContext
 import kotlin.test.Test
@@ -90,6 +91,21 @@ class AgentRunnerTest {
             assertTrue(result.outputs.isEmpty())
             assertTrue(conversation.load(dm.scope).interactions.isEmpty())
         }
+
+    @Test
+    fun `an answer the model broke off after is delivered with a word that it may be incomplete`() {
+        val said = toolCallReply(Part.ToolCall("c1", "sendMessage", buildJsonObject { put("text", "the first half") }))
+
+        // the script has no second reply, so the next call throws
+        withAgentRunner(ScriptedLlmClient(said)) { runner, _ ->
+            val result = runner.handle(agentRequest(dm))
+
+            assertFalse(result.failed)
+            val text = (result.outputs.single().output as BotOutput.Text).text
+            assertContains(text, "the first half")
+            assertContains(text, "may be incomplete")
+        }
+    }
 
     // nobody waits for it to notice that it said nothing without meaning to
     @Test

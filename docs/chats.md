@@ -37,8 +37,8 @@ How they run:
   [sandbox](sandbox.md) that runs first, for up to two minutes. While it finds nothing new, Vusan is not
   started at all and the chat hears nothing; `/tasks` marks such a task with 🔎. Ask for it with something like "tell me when this page
   changes". If the script breaks, Vusan repairs it and goes on with the task in the same run. If it cannot,
-  because the site refuses it for example, it says so at every run until the script works again or the
-  person pauses or deletes the task. If the sandbox is unavailable, the run is skipped and the chat is told, each time.
+  because the site refuses it for example, it says so at every run, and after three failures in a row the
+  task is paused until the person resumes it in `/tasks`. If the sandbox is unavailable, the run is skipped and the chat is told, each time.
 - **Missed runs** — a task that could not fire within an hour of its time, because Vusan was offline,
   is not run late: the chat gets a missed notice and the schedule moves on.
 - **Access** — a task whose owner and chat both lost access does not fire. A recurring one skips

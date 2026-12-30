@@ -85,6 +85,9 @@ class TaskScheduler(
     /** A [command] failing since [since], [times] fires in a row; [told] once a turn wrote so and its history holds it. */
     private data class FailingCheck(val command: String, val since: Instant, val times: Int, val told: Boolean = false)
 
+    // repeating tasks the model declines, how many fires in a row
+    private val declinedTasks = ConcurrentHashMap<Long, Int>()
+
     private sealed interface Checked {
 
         data object NothingNew : Checked
@@ -103,8 +106,8 @@ class TaskScheduler(
 
         data class Delivered(val outcome: DeliveryOutcome, val said: Said) : FireOutcome
 
-        /** Nothing was delivered; [lasting] when running it again would fail the same way. */
-        data class RunFailed(val lasting: Boolean) : FireOutcome
+        /** Nothing was delivered; [lasting] when running it again would fail the same way, [declined] for its content. */
+        data class RunFailed(val lasting: Boolean, val declined: Boolean = false) : FireOutcome
 
         data object Stopped : FireOutcome
     }
@@ -284,6 +287,8 @@ class TaskScheduler(
         val currentCommand = current.check ?: return fired.outcome
         val checked = runCheck(current, currentCommand)
 
+        if (checked is Checked.Failed && failing.times >= MAX_FAILURES_IN_A_ROW) return pauseAfterFailures(current, failing.times)
+
         if (fired.said == Said.ANSWER) return fired.outcome
 
         return when (checked) {
@@ -292,6 +297,20 @@ class TaskScheduler(
             is Checked.News -> fire(current, TurnInput.CheckRun(currentCommand, checked.output), beforeDelivery).outcome
             is Checked.Failed -> notifyAbout(current, Messages.of(current.language).taskCheckFailedNotice(current.id, current.title, since))
         }
+    }
+
+    // only for a fault of the task's own, a broken check or a request the model declines: an outage of the model, the
+    // sandbox or the bot passes by itself, and would leave everybody resuming their tasks by hand
+    private suspend fun pauseAfterFailures(task: ScheduledTask, times: Int): DeliveryOutcome {
+        // resumed, it starts counting over
+        failingChecks.remove(task.id)
+        declinedTasks.remove(task.id)
+
+        if (!repo.pauseForUser(task.scope.user, task.id)) return DeliveryOutcome.Handled
+
+        log.info { "task id=${task.id} paused: $times failures in a row" }
+
+        return notifyAbout(task, Messages.of(task.language).taskPausedAfterFailuresNotice(task.id, task.title, times))
     }
 
     private suspend fun notifySandboxAway(task: ScheduledTask): DeliveryOutcome =
@@ -432,14 +451,18 @@ class TaskScheduler(
     private suspend fun fire(task: ScheduledTask, check: TurnInput.CheckRun?, beforeDelivery: suspend () -> Unit): FireOutcome.Delivered {
         for (attempt in 1..MAX_ATTEMPTS) {
             when (val fired = runAttempt(task, attempt, check, beforeDelivery)) {
-                is FireOutcome.Delivered -> return fired
+                is FireOutcome.Delivered -> {
+                    declinedTasks.remove(task.id)
+                    return fired
+                }
+
                 FireOutcome.Stopped -> return FireOutcome.Delivered(reportStopped(task), Said.NOTICE)
 
                 is FireOutcome.RunFailed ->
                     if (fired.lasting) {
                         log.error { "task id=${task.id} failed for a reason another attempt would meet again; nothing was delivered" }
 
-                        return FireOutcome.Delivered(notifyFailed(task), Said.NOTICE)
+                        return FireOutcome.Delivered(if (fired.declined) notifyDeclined(task) else notifyFailed(task), Said.NOTICE)
                     }
             }
 
@@ -458,6 +481,14 @@ class TaskScheduler(
         log.error { "task id=${task.id} failed on all $MAX_ATTEMPTS attempts; nothing was delivered" }
 
         return FireOutcome.Delivered(notifyFailed(task), Said.NOTICE)
+    }
+
+    private suspend fun notifyDeclined(task: ScheduledTask): DeliveryOutcome {
+        if (task.recurrence == Recurrence.Once) return notifyFailed(task)
+
+        val times = declinedTasks.merge(task.id, 1, Int::plus) ?: 1
+
+        return if (times < MAX_FAILURES_IN_A_ROW) notifyFailed(task) else pauseAfterFailures(task, times)
     }
 
     private suspend fun notifyFailed(task: ScheduledTask): DeliveryOutcome =
@@ -508,7 +539,7 @@ class TaskScheduler(
                 .getOrNull()
                 ?: return FireOutcome.RunFailed(lasting = false)
 
-        if (result.failed) return FireOutcome.RunFailed(lasting = result.failedForGood)
+        if (result.failed) return FireOutcome.RunFailed(lasting = result.failedForGood, declined = result.declined)
 
         beforeDelivery()
 
@@ -579,6 +610,9 @@ class TaskScheduler(
         // a failed run delivered nothing, so a retry cannot duplicate output. few attempts and a short
         // backoff (30s, 60s), since a failing one holds its place and its conversation's other tasks.
         const val MAX_ATTEMPTS = 3
+
+        // fires a task may fail in a row through a fault of its own before it is paused
+        const val MAX_FAILURES_IN_A_ROW = 3
 
         // everyone's morning digests fall due in the same minute; the rest of `MAX_CONCURRENT_TURNS` stays with
         // people waiting for an answer

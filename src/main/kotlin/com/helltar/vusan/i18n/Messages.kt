@@ -13,6 +13,10 @@ interface Messages {
     val overloadedReply: String
     val signInRequiredReply: String
     val contentPolicyReply: String
+
+    /** Closes an answer the turn broke off in the middle of, which may already be whole. */
+    val answerCutShortNotice: String
+
     val formattingAsFileNotice: String
     val privateBlockedNotice: String
     val conversationClearedReply: String
@@ -158,6 +162,9 @@ interface Messages {
 
     /** A task whose check does not work, failing since [since]; stands in for a turn that did not say so itself. */
     fun taskCheckFailedNotice(id: Long, title: String?, since: String): String
+
+    /** A repeating task switched off after failing [times] fires in a row for a reason of its own. */
+    fun taskPausedAfterFailuresNotice(id: Long, title: String?, times: Int): String
 
     /** A task whose check had no sandbox to run in; told at every fire skipped for it. */
     fun taskSandboxAwayNotice(id: Long, title: String?): String

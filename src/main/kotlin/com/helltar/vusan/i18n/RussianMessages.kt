@@ -18,6 +18,8 @@ internal object RussianMessages : Messages {
 
     override val contentPolicyReply = "Это не пропустило, сформулируй иначе"
 
+    override val answerCutShortNotice = "⚠️ Случился сбой, прежде чем всё было готово, так что ответ может быть неполным."
+
     override val formattingAsFileNotice = "Телеграм не показал форматирование, поэтому полный ответ файлом"
 
     override val privateBlockedNotice =
@@ -236,7 +238,13 @@ internal object RussianMessages : Messages {
     override fun taskCheckFailedNotice(id: Long, title: String?, since: String): String {
         val label = title?.let { " «$it»" } ?: ""
 
-        return "⚠️ Задача #$id$label не работает: её проверка даёт сбой с $since. Попробую снова по расписанию, а поставить её на паузу можно в /tasks."
+        return "⚠️ Задача #$id$label не работает: её проверка даёт сбой с $since."
+    }
+
+    override fun taskPausedAfterFailuresNotice(id: Long, title: String?, times: Int): String {
+        val label = title?.let { " «$it»" } ?: ""
+
+        return "⏸ Задача #$id$label на паузе после $times сбоев подряд. Если в ней что-то не так, измени её, а возобновить можно в /tasks."
     }
 
     override fun taskSandboxAwayNotice(id: Long, title: String?): String {

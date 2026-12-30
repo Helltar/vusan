@@ -14,4 +14,6 @@ data class AgentResult(
     // it failed for a reason the same request would meet again: declined for its content, a dead sign-in, a spent
     // allowance.
     val failedForGood: Boolean = false,
+    // of those, the model or its provider turned the request down for its content: only other words would help
+    val declined: Boolean = false,
 )

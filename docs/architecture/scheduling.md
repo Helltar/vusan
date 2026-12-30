@@ -51,6 +51,11 @@ check's place in the queue is a
 fire's, but it runs outside the conversation's turn, so `/stop` does not reach it; its time limit does. A one-time
 task takes no check: one that found nothing would be gone.
 
+A repeating task is paused after `MAX_FAILURES_IN_A_ROW` (three) failed fires in a row, and its chat told so, when the
+fault is its own: a check that stays broken, or a request the model declines for its content (`AgentResult.declined`).
+An outage of the model, the sandbox or the bot never pauses one, since it passes by itself and would leave everybody
+resuming tasks by hand. These counts are in memory alone, and a resumed task starts from the beginning.
+
 A fire that ends in `staySilent` is not stored in the history: nobody asked, and a task that fires often would
 push its owner's own conversation out of it. For the same reason, once a turn has said that a check does not work, the
 later fires that find it broken are not stored (`ScheduledFire.repeatsFailure`), the one that repairs it included. A

@@ -197,7 +197,8 @@ Persisting inside the lock is what makes a concurrent `/clear` safe: no caller c
 history that was just wiped.
 
 A run that dies with outputs already queued is collected all the same: the queued answer is delivered and
-stored instead of being replaced by the canned failure reply, and the turn does not count as failed — so a
+stored instead of being replaced by the canned failure reply, with a line after it that it may be incomplete
+(`Messages.answerCutShortNotice`), and the turn does not count as failed — so a
 scheduled task keeps what it produced rather than paying for the whole run again on a retry. A failure with an
 empty outbox still answers with the canned reply (`AgentResult.failed`).
 

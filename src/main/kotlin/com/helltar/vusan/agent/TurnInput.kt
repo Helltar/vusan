@@ -445,7 +445,8 @@ private const val CHECK_FAILED_HINT =
             "When there is no room left on the disk, delete only caches and temporary files this task made. Everything else is the person's: if that is not enough, tell them the disk is full and what takes the most, and ask what may go. " +
             "Once the check works, do the task below now for what is new since the state it had saved. What it prints only because your repair changed or reset that state is not news: save it as seen, the way the task does. When nothing else is new, end with `staySilent`. " +
             "When you cannot make it work, or the fault lies outside the script, such as a site that refuses it, leave the task undone and do not end with `staySilent`. " +
-            "Write the person one short message instead: that this task is not working and why, in plain words without quoting what it printed, since when and how many times in a row if it is not the first, and that it tries again on schedule until they pause or delete it in `/tasks`."
+            "Write the person one short message instead: that this task is not working, why, in plain words without quoting what it printed, and since when and how many times in a row if it is not the first. " +
+            "Say nothing of when it tries again or how to pause it."
 
 // a task's own text may ask for silence on an error, and nobody would learn that it stopped working
 private const val SAY_WHAT_IS_BROKEN_HINT =

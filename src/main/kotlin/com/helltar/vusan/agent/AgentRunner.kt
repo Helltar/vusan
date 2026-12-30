@@ -220,7 +220,7 @@ class AgentRunner(
                     // later prompt it stood in
                     if (!failure.requestAtFault) storeUnfinished(request, turn, record, FAILED_OUTCOME)
 
-                    return AgentResult(outputs = outbox.pending, comment = failure.reply, failed = true, failedForGood = failure.lasting)
+                    return AgentResult(outputs = outbox.pending, comment = failure.reply, failed = true, failedForGood = failure.lasting, declined = failure.declined)
                 }
 
                 // an answer is already queued or in the chat: keep it instead of the canned failure, and
@@ -230,6 +230,9 @@ class AgentRunner(
                     "agent.run failed after partial delivery for chat=${context.chat.id} user=${context.sender.id}; " +
                             "finishing with what it already answered, ${outbox.pending.size} output(s) still queued"
                 }
+
+                // what is queued may be all of it or half, which nobody here can tell
+                outbox.enqueueText(Messages.of(context.language).answerCutShortNotice)
 
                 ""
             }
@@ -504,7 +507,7 @@ class AgentRunner(
         // a refusal is an answer, not an error, so there is no provider error to read
         generateSequence(e) { it.cause }.filterIsInstance<ModelRefusal>().firstOrNull()?.let { refusal ->
             log.warn { "model declined the request for chat=${context.chat.id} user=${context.sender.id}: reason=[${refusal.reason.orEmpty()}]" }
-            return TurnFailure(messages.contentPolicyReply, requestAtFault = true, lasting = true)
+            return TurnFailure(messages.contentPolicyReply, requestAtFault = true, lasting = true, declined = true)
         }
 
         val failure = e.llmFailure()
@@ -529,12 +532,17 @@ class AgentRunner(
                     failure is LlmFailure.SignInRequired ||
                     failure is LlmFailure.ModelNotInPlan
 
-        return TurnFailure(messages.failureReply(failure), requestAtFault, lasting)
+        return TurnFailure(messages.failureReply(failure), requestAtFault, lasting, declined = failure is LlmFailure.ContentRefused)
     }
 
     // [requestAtFault] when the words themselves were turned down, [lasting] when another attempt would end the
     // same way
-    private class TurnFailure(val reply: String, val requestAtFault: Boolean = false, val lasting: Boolean = false)
+    private class TurnFailure(
+        val reply: String,
+        val requestAtFault: Boolean = false,
+        val lasting: Boolean = false,
+        val declined: Boolean = false,
+    )
 
     private companion object {
         val log = KotlinLogging.logger {}
