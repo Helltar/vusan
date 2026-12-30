@@ -53,8 +53,8 @@ class TasksRepository {
 
     /**
      * The bot's own follow-ups still to come for [owner] after [now], which have a limit apart from the user's tasks.
-     * One that is paused or past its time is not counted: its chat may never take the bot back, and it would hold
-     * its place for good.
+     * One suspended by loss of access or past its time is not counted: its chat may never take the bot back, and it
+     * would hold its place for good. One the person paused is, or pausing would be a way around the limit.
      */
     suspend fun countPendingFollowUps(owner: UserRef, now: Instant): Int = dbRead {
         ScheduledTasksTable
@@ -62,7 +62,7 @@ class TasksRepository {
             .where {
                 ownedBy(owner) and
                         (ScheduledTasksTable.selfInitiated eq true) and
-                        (ScheduledTasksTable.paused eq false) and
+                        (ScheduledTasksTable.pausedForChatAccess eq false) and
                         (ScheduledTasksTable.nextFireAt greater now)
             }
             .count()

@@ -159,8 +159,8 @@ gives it a reason to come back ("ask how the exam went"). It is the one scheduli
 rest wait behind the `scheduled_tasks` group: nobody asks to be checked on, so a tool the model would first have to
 load for something nobody asked for is a tool it never calls. The system prompt names it as the one action that needs
 no request. It is the same scheduler, store, and delivery path as `scheduleTask`, narrowed: one-time only, a limit of
-its own (`MAX_FOLLOW_UPS_PER_USER`) so the agent cannot spend the user's task quota (one that is paused or past its
-time is not counted, since its chat may never take the bot back), and a `self_initiated` flag on the row. In a group
-it fires anchored to the message that prompted it, with no button: the bot picking up a conversation is not a task
-anyone set. Only when that message is gone is the person mentioned, as a bare `@name` after the answer, which is what
-notifies them. The user sees and cancels them through `/tasks` like any other task.
+its own (`MAX_FOLLOW_UPS_PER_USER`) so the agent cannot spend the user's task quota (one suspended by loss of access
+or past its time is not counted, since its chat may never take the bot back), and a `self_initiated` flag on the row.
+In a group it fires anchored to the message that prompted it, with no button: the bot picking up a conversation is not
+a task anyone set. Only when that message is gone is the person mentioned, as a bare `@name` after the answer, which
+is what notifies them. The user sees and cancels them through `/tasks` like any other task.

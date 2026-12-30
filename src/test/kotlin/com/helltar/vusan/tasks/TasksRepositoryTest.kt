@@ -172,12 +172,13 @@ class TasksRepositoryTest {
     }
 
     @Test
-    fun `a paused follow-up holds no place among the pending ones`() = runBlocking {
+    fun `a follow-up holds its place while paused by its person, not while its chat is lost or once its time is past`() = runBlocking {
         val template = newTask(testScope(userId = 100, chatId = -500), "ask about the exam").copy(selfInitiated = true)
         val before = template.nextFireAt.minusSeconds(60)
         repo.create(template)
-        repo.create(template.copy(scope = testScope(userId = 100, chatId = -600)))
+        val elsewhere = repo.create(template.copy(scope = testScope(userId = 100, chatId = -600)))
         repo.create(newTask(testScope(userId = 100, chatId = -600), "digest"))
+        assertTrue(repo.pauseForUser(testUser(100), elsewhere))
 
         assertEquals(2, repo.countPendingFollowUps(testUser(100), before))
 
