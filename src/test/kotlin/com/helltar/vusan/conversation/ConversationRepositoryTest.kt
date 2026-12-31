@@ -155,6 +155,20 @@ class ConversationRepositoryTest {
         assertEquals(1, history.load(GROUP).stats.storedInteractions)
     }
 
+    @Test
+    fun `a checkpoint moves past messages even while there is no recap`() = runBlocking {
+        val history = ConversationRepository()
+        history.appendInteraction(DM, exchange("first", "one"))
+        history.appendInteraction(DM, exchange("second", "two"))
+        val first = history.load(DM).interactions.first()
+
+        assertTrue(history.storeSummary(DM, 0L, first.lastMessageId, content = null))
+
+        val after = history.load(DM)
+        assertNull(after.summary)
+        assertEquals("second", after.interactions.single().turns.first().content)
+    }
+
     // a turn prunes its own conversation, so what is left is the person who stopped writing.
     @Test
     fun `the retention pass reaches conversations nobody came back to`() = runBlocking {

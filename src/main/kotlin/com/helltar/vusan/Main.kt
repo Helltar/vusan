@@ -265,8 +265,8 @@ private suspend fun runBot() = coroutineScope {
         val contextWindowTokens =
             listOfNotNull(llm.statedWindow(config.llmProvider), config.llmFallback?.let { fallback?.statedWindow(it) }).min()
         val contextWindowPolicy = ContextWindowPolicy(llm.model.copy(contextWindowTokens = contextWindowTokens))
-        // a diary entry retells a group's talk, and one vendor's filter declining it is no reason to skip a
-        // day while a fallback stands by
+        // a diary entry and a history recap retell what people said, and one vendor's filter declining it is
+        // no reason to skip either while a fallback stands by
         val summaryOptions = llm.compactionOptions.copy(fallBackOnRefusal = true)
 
         // the diary reads the group log, so it exists only with one
@@ -308,7 +308,7 @@ private suspend fun runBot() = coroutineScope {
             )
 
         val conversationCompactor =
-            LlmConversationCompactor(client, llm.model, llm.compactionOptions, contextWindowPolicy)
+            LlmConversationCompactor(client, llm.model, summaryOptions, contextWindowPolicy)
 
         // the diary and the initiative read a group's transcript unasked, so neither looks into a chat the
         // allowlist dropped.

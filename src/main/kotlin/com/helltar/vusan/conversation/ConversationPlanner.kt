@@ -92,7 +92,7 @@ class ConversationPlanner(
 
         log.info {
             "history recap stored: $scope interactions=${compacted.interactionCount} " +
-                    "throughMessage=${compacted.throughMessageId} chars=${compacted.summary.length}"
+                    "throughMessage=${compacted.throughMessageId} chars=${compacted.summary?.length ?: 0}"
         }
 
         return true

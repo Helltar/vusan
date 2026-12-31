@@ -81,7 +81,14 @@ class FallbackLlmClient(
 
                 // counted from the failure: a call may take minutes to fail, longer than a passing outage lasts
                 val failedAt = clock.instant()
-                val outage = e.providerOutage(failedAt) ?: throw e
+                val outage = e.providerOutage(failedAt)
+
+                if (outage == null) {
+                    // some providers decline by failing the call rather than by a reply that says so
+                    if (!request.options.fallBackOnRefusal || e.llmFailure(failedAt) != LlmFailure.ContentRefused) throw e
+
+                    return onFallbackAfterRefusal(request, e.message?.collapseWhitespaceAndCap(LOG_REASON_MAX_CHARS))
+                }
 
                 primaryOutage = outage
 
@@ -97,11 +104,8 @@ class FallbackLlmClient(
             }
 
         // a refusal says nothing about the primary being out, so the next call goes to it as usual
-        if (reply.stopReason == StopReason.REFUSAL && request.options.fallBackOnRefusal) {
-            log.warn { "$primaryLabel declined a call: ${reply.refusal ?: "no reason given"}; asking $fallbackLabel instead" }
-
-            return onFallback(request)
-        }
+        if (reply.stopReason == StopReason.REFUSAL && request.options.fallBackOnRefusal)
+            return onFallbackAfterRefusal(request, reply.refusal)
 
         return reply
     }
@@ -109,6 +113,12 @@ class FallbackLlmClient(
     override fun close() {
         primary.close()
         fallback.close()
+    }
+
+    private suspend fun onFallbackAfterRefusal(request: ChatRequest, reason: String?): Reply {
+        log.warn { "$primaryLabel declined a call: ${reason ?: "no reason given"}; asking $fallbackLabel instead" }
+
+        return onFallback(request)
     }
 
     // the fallback uses its own options but keeps what the caller asked of this call: the cache key (so it

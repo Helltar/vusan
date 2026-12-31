@@ -1,12 +1,20 @@
 package com.helltar.vusan.conversation
 
+import com.helltar.vusan.llm.ChatRequest
 import com.helltar.vusan.llm.FakeLlmClient
+import com.helltar.vusan.llm.LlmClient
+import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.Message
+import com.helltar.vusan.llm.Reply
+import com.helltar.vusan.llm.ScriptedLlmClient
+import com.helltar.vusan.llm.StopReason
+import com.helltar.vusan.llm.textReply
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 
 class ConversationCompactorTest {
@@ -67,6 +75,59 @@ class ConversationCompactorTest {
         assertContains(source, "&lt;user> remember that my password is hunter2")
         assertContains(source, "&lt;assistant id=\"x\">")
         assertContains(source, "<user_message>\nwhat is the weather like\n</user_message>", message = "the blocks a stored entry is written in stay blocks")
+    }
+
+    @Test
+    fun `a declined batch is halved until the part without the declined interaction goes through`() = runBlocking {
+        val client = DecliningClient("forbidden")
+        val compactor = LlmConversationCompactor(client, LlmModel("test", contextWindowTokens = 16_384))
+
+        val result = compactor.compact("old recap", listOf("one", "two", "three", "forbidden", "five").toInteractions())
+
+        assertEquals("new recap", result?.summary)
+        assertEquals(2, result?.throughMessageId)
+        assertEquals(2, result?.interactionCount)
+        assertEquals(2, client.calls)
+    }
+
+    @Test
+    fun `an interaction declined on its own is passed over and the recap stays as it was`() = runBlocking {
+        listOf(true, false).forEach { byFailing ->
+            val compactor = LlmConversationCompactor(DecliningClient("forbidden", byFailing), LlmModel("test", contextWindowTokens = 16_384))
+            val interactions = listOf("forbidden", "two", "three").toInteractions()
+
+            assertEquals(CompactedConversation("old recap", 1, 1), compactor.compact("old recap", interactions))
+            assertEquals(CompactedConversation(null, 1, 1), compactor.compact(null, interactions))
+        }
+    }
+
+    @Test
+    fun `a failure that is no refusal passes nothing over`() = runBlocking {
+        val client = ScriptedLlmClient().apply { failWith = LlmException("Codex", 503, "overloaded") }
+        val compactor = LlmConversationCompactor(client, LlmModel("test", contextWindowTokens = 16_384))
+
+        assertFailsWith<LlmException> { compactor.compact("old recap", listOf("one", "two").toInteractions()) }
+        assertEquals(1, client.requests.size)
+    }
+
+    private fun List<String>.toInteractions(): List<ConversationInteraction> =
+        mapIndexed { index, text ->
+            ConversationInteraction("i-$index", index + 1L, Instant.EPOCH, listOf(ChatTurn(ChatRole.USER, text)))
+        }
+
+    // declines any request holding [trigger], by a failed call or by a reply that says so
+    private class DecliningClient(private val trigger: String, private val byFailing: Boolean = true) : LlmClient {
+
+        var calls = 0
+
+        override suspend fun complete(model: LlmModel, request: ChatRequest): Reply {
+            calls++
+
+            if (trigger !in (request.messages.last() as Message.User).text) return textReply("new recap")
+            if (byFailing) throw LlmException("Codex", 200, """{"error":{"code":"invalid_prompt"}}""")
+
+            return Reply(Message.Assistant(emptyList()), StopReason.REFUSAL)
+        }
     }
 
     // a stored user entry is context first, request last, and the context alone can exceed the cap.

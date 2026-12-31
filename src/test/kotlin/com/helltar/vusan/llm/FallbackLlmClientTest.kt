@@ -234,6 +234,22 @@ class FallbackLlmClientTest {
     }
 
     @Test
+    fun `a refusal that fails the call is asked again of the fallback when the call allows it`() = runBlocking {
+        val body = """{"type":"error","error":{"message":"Invalid prompt: your prompt was flagged","code":"invalid_prompt"}}"""
+        val primary = Scripted("x", failWith = LlmException("Codex", 200, body))
+        val fallback = Scripted("from fallback")
+        val client = client(primary, fallback, TickingClock(start))
+        val allowing = ChatRequest(listOf(Message.User("hi")), options = RequestOptions(fallBackOnRefusal = true))
+
+        assertEquals("from fallback", client.complete(PRIMARY_MODEL, allowing).message.text)
+        assertNull(client.fallbackInUse)
+
+        client.complete(PRIMARY_MODEL, allowing)
+
+        assertEquals(2, primary.calls.size)
+    }
+
+    @Test
     fun `a failure that is not the provider's reaches the caller too`() = runBlocking {
         val primary = Scripted("x", failWith = IllegalStateException("a bug"))
         val fallback = Scripted("from fallback")

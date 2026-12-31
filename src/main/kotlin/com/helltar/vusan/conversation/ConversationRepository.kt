@@ -118,10 +118,10 @@ class ConversationRepository {
         scope: ConversationScope,
         expectedThroughMessageId: Long,
         throughMessageId: Long,
-        content: String,
+        content: String?,
     ): Boolean = dbTransaction {
         require(throughMessageId > expectedThroughMessageId) { "Summary checkpoint must advance" }
-        require(content.isNotBlank()) { "Conversation summary must not be blank" }
+        require(content == null || content.isNotBlank()) { "Conversation summary must not be blank" }
 
         val current = loadSummary(scope)
         if (current.throughMessageId != expectedThroughMessageId) return@dbTransaction false

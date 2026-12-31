@@ -18,7 +18,7 @@ import kotlin.time.toKotlinDuration
  */
 sealed interface LlmFailure {
 
-    /** The request itself was refused for its content. It repeats on any provider; only rewording helps. */
+    /** The request itself was refused for its content. It usually repeats on any provider; only rewording helps. */
     data object ContentRefused : LlmFailure
 
     /** A spent allowance (a plan's usage, credits, a budget), lifting after [resetsIn] where the body says. */

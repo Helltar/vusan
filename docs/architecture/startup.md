@@ -17,8 +17,8 @@ How `Main.kt` wires the application, what the startup log says, and what ships a
    its own.
 4. **The model runtime** — its client is what everything downstream shares, wrapped in
    `llm/FallbackLlmClient` when `LLM_FALLBACK_PROVIDER` names a second runtime, so a spent subscription hands
-   every call to it until the deadline its refusal named, and a diary entry the primary declines
-   (`RequestOptions.fallBackOnRefusal`) is asked of it once. Vision resolves next (`VisionRuntime`).
+   every call to it until the deadline its refusal named, and a diary entry or a history recap the primary
+   declines (`RequestOptions.fallBackOnRefusal`) is asked of it once. Vision resolves next (`VisionRuntime`).
 5. **Telegram** — the client and its `BotProfile`: `getMe`, then `getChat` on the bot itself for every active
    handle (a premium `@name_agent` beside the `@name_bot` one). The runner matches mentions of any of them,
    and `AgentFactory` puts them in the system prompt. Both calls and the long-polling registration's
