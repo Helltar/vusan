@@ -36,6 +36,10 @@ class MessageToolsTest {
 
         assertEquals(40, outbox.pending.single().replyTo)
         assertTrue(result.startsWith("Queued as a reply to message 40:"), result)
+
+        // a message of the group is not in the private chat
+        outbox.useDirectMessages()
+        assertTrue(MessageTools(outbox).sendMessage("in private", replyTo = 40).startsWith("Queued:"))
     }
 
     @Test

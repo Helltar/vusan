@@ -48,7 +48,7 @@ class MessageTools(
         val anchor = replyTo?.also { require(it > 0) { "`replyTo` is a message number, as a group log line shows it" } }
 
         if (outbox.enqueueText(trimmed, replyTo = anchor)) {
-            "Queued" + anchor?.let { " as a reply to message $it" }.orEmpty() + ": it goes out when your turn ends. " +
+            "Queued" + anchor?.takeUnless { outbox.redirectToPrivate }?.let { " as a reply to message $it" }.orEmpty() + ": it goes out when your turn ends. " +
                 "Call `sendMessage` again only for a distinct additional message."
         } else {
             "Message limit reached: ${BotOutbox.MAX_TEXT_MESSAGES} separate messages are already queued for this reply. " +
