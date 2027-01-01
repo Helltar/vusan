@@ -134,8 +134,10 @@ class SandboxTools(
         }
 
         if (shown == 0) {
+            val past = if (fromLine < lines.size) ", or go on from fromLine=${fromLine + 1}" else ""
+
             return@suspendToolGuard "`$target`: line $fromLine alone is longer than the $MAX_READ_CHARS characters one read holds. " +
-                "Look at it in pieces with `runCommand`, or go on from fromLine=${fromLine + 1}."
+                "Look at it in pieces with `runCommand`$past."
         }
 
         val last = fromLine + shown - 1

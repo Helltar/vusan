@@ -329,6 +329,9 @@ class SandboxToolsTest {
 
         assertContains(result, "line 2 alone is longer")
         assertContains(result, "go on from fromLine=3")
+
+        val minified = mapOf("data.json" to "x".repeat(100_000).toByteArray())
+        assertFalse("fromLine=" in tools(files = minified).readSandboxFile("data.json"), "there is no line to go on from")
     }
 
     @Test
