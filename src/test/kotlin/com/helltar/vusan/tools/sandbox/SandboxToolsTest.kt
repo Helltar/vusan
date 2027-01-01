@@ -181,11 +181,12 @@ class SandboxToolsTest {
 
     @Test
     fun `running commands expose the id and continuation offset`() = runBlocking {
-        val result = tools(info = execInfo(status = "running", outcome = null), output = "building", complete = false)
+        // a full read, which returns without waiting for more
+        val result = tools(info = execInfo(status = "running", outcome = null), output = "x".repeat(16_384), complete = false)
             .runCommand("make")
         assertContains(result, JOB)
         assertContains(result, "readSandboxCommand")
-        assertContains(result, "offset=8")
+        assertContains(result, "offset=16384")
     }
 
     @Test

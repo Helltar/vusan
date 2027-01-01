@@ -278,7 +278,7 @@ class SandboxClientTest {
         fun client(engine: MockEngine) = SandboxClient(Http.createClient(engine), "http://sandbox", "test-token")
 
         val current = assertNotNull(client(MockEngine { json(serverInfo()) }).serverOrNull())
-        assertEquals("0.9.0", current.version)
+        assertEquals("0.10.0", current.version)
         assertTrue(current.compatible)
         assertTrue(current.publishing)
 
@@ -298,7 +298,7 @@ class SandboxClientTest {
     }
 
     @Test
-    fun `polling keeps the byte offset and stops when nothing more arrives`() = runBlocking {
+    fun `polling keeps the byte offset while nothing arrives, until its wait is spent`() = runBlocking {
         val offsets = mutableListOf<String>()
         val http = Http.createClient(MockEngine { request ->
             when {
@@ -313,11 +313,22 @@ class SandboxClientTest {
         })
         val client = SandboxClient(http, "http://sandbox", "test-token")
 
-        val result = client.sandboxOf("telegram:42").readCommand(JOB, offset = 16384, waitSeconds = 20)
+        val result = client.sandboxOf("telegram:42").readCommand(JOB, offset = 16384, waitSeconds = 2)
 
-        assertEquals(listOf("16384"), offsets)
+        assertEquals(setOf("16384"), offsets.toSet())
         assertEquals(CommandStatus.RUNNING, result.status)
         assertTrue(result.hasMore)
+    }
+
+    // its status alone reads as a success
+    @Test
+    fun `an answer that is no regolith server's is not reported by its good status`() = runBlocking {
+        val http = Http.createClient(MockEngine { respond("<html>sign in</html>", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html")) })
+
+        val error = assertFailsWith<IllegalStateException> { SandboxClient(http, "http://sandbox", "test-token").sandboxOf("telegram:42").listCommands() }
+
+        assertContains(error.message.orEmpty(), "cannot be read")
+        assertFalse("sign in" in error.message.orEmpty())
     }
 
     @Test

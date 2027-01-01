@@ -17,7 +17,7 @@ commands the model wrote and holds the Docker socket to do it — though it also
 Installing it, making its token and checking the host are in
 [Regolith's documentation](https://github.com/reified-io/regolith).
 
-The server has to run **Regolith 0.9.0** or a later 0.9 release: the bot talks to it through
+The server has to run **Regolith 0.10.0** or a later 0.10 release: the bot talks to it through
 Regolith's own client, which reads that release's protocol and does not understand another minor
 version. At startup the bot asks the server what it runs and logs it beside the URL; a server that
 does not answer, or speaks another protocol, is a warning in that line rather than a stop.

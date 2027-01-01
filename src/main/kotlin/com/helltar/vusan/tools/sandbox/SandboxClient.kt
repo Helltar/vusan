@@ -354,11 +354,12 @@ private fun RegolithException.explain(): String = when (code) {
         "The sandbox is unavailable: $reason. Tell the user and try again ${retryHint()}."
     }
     ErrorCodes.BUSY -> "This sandbox already runs as many commands as it may; wait for one to finish."
-    // anything but a problem document came from something in front of the server, such as a proxy.
-    else -> if (code.startsWith("http_")) {
-        "The sandbox API answered $status"
-    } else {
-        detail.ifBlank { "The sandbox refused the request" }
+    // anything but a problem document came from something in front of the server, such as a proxy; a success
+    // among them is an answer the sdk could not read, whose status alone would pass for a good one.
+    else -> when {
+        !code.startsWith("http_") -> detail.ifBlank { "The sandbox refused the request" }
+        status in 200..299 -> "The sandbox API gave an answer that cannot be read, so whether the request went through is unknown. Tell the user."
+        else -> "The sandbox API answered $status"
     }
 }
 
