@@ -24,6 +24,10 @@ internal class AnsweredMessages(private val retention: Duration) {
         return answeredAt.putIfAbsent(key(chatId, messageId), now) == null
     }
 
+    /** Whether a turn has claimed this message already. */
+    fun isAnswered(chatId: Long, messageId: Int, now: Instant): Boolean =
+        answeredAt[key(chatId, messageId)]?.hasAgedOut(now) == false
+
     private fun Instant.hasAgedOut(now: Instant): Boolean =
         now.isAfter(plusMillis(retention.inWholeMilliseconds))
 

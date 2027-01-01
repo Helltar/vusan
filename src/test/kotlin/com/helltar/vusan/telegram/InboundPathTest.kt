@@ -24,6 +24,7 @@ import com.helltar.vusan.telegram.delivery.TelegramDelivery
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -124,6 +125,23 @@ class InboundPathTest {
             val asked = client.requests.single().messages.last().toString()
             assertContains(asked, "buy milk")
             assertContains(asked, "and bread")
+        }
+    }
+
+    @Test
+    fun `a redelivered line is left out of the run it comes in with`() {
+        val client = ScriptedLlmClient(textReply("bought"), textReply("noted"))
+        val answered = message(""""text": "buy milk"""", id = 1)
+
+        withInbound(client) { inbound ->
+            inbound.dispatcher.dispatch(answered, bot)
+            inbound.dispatcher.handleTextBatch(listOf(answered, message(""""text": "and bread"""", id = 2)), bot)
+            inbound.dispatcher.handleTextBatch(listOf(answered, message(""""text": "and bread"""", id = 2)), bot)
+
+            assertEquals(2, client.requests.size)
+            val asked = client.requests.last().messages.last().toString()
+            assertContains(asked, "and bread")
+            assertFalse("buy milk" in asked)
         }
     }
 

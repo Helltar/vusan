@@ -95,10 +95,12 @@ internal class MessageDispatcher(
 
     // plain texts one person sent in a row (a message split at the length cap, a thought typed in pieces) are
     // answered as one, under the last. addressing reads the first part that calls the bot, and the parts
-    // before the anchor are claimed with it, so a redelivery of any starts nothing.
-    suspend fun handleTextBatch(parts: List<Message>, botProfile: BotProfile) {
-        val anchor = parts.last()
-        val addressedPart = parts.first { shouldHandle(it, botProfile.userId, botProfile.usernames) }
+    // before the anchor are claimed with it, so a redelivery of any starts nothing. one that comes in just ahead
+    // of a new line is left out, or what it asked would be done again.
+    suspend fun handleTextBatch(batch: List<Message>, botProfile: BotProfile) {
+        val parts = batch.filterNot(gate::isAnswered)
+        val anchor = parts.lastOrNull() ?: return
+        val addressedPart = parts.firstOrNull { shouldHandle(it, botProfile.userId, botProfile.usernames) } ?: anchor
         val acceptance = gate.acceptance(anchor, captionSource = addressedPart) ?: return
 
         gate.claimJoined(parts.dropLast(1))

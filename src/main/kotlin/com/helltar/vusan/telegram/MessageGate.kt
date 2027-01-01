@@ -76,6 +76,10 @@ internal class MessageGate(
         return acceptance.takeIf { !message.isFloorClosed() && message.claimForTurn() }
     }
 
+    /** Whether [message] had its turn already, and is here as a redelivery. */
+    fun isAnswered(message: Message): Boolean =
+        answeredMessages.isAnswered(message.chatId, message.messageId, Instant.now())
+
     /** Claims [parts] answered along with the message they were joined to, so a redelivery of any starts nothing. */
     fun claimJoined(parts: List<Message>) {
         parts.forEach { answeredMessages.markAnswered(it.chatId, it.messageId, Instant.now()) }
