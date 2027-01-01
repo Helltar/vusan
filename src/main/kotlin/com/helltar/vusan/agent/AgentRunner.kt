@@ -232,7 +232,9 @@ class AgentRunner(
                 }
 
                 // what is queued may be all of it or half, which nobody here can tell
-                outbox.enqueueText(Messages.of(context.language).answerCutShortNotice)
+                val notice = Messages.of(context.language).answerCutShortNotice
+                // over the bubble limit too: cut short without a word, half an answer reads as all of it
+                if (!outbox.enqueueText(notice)) outbox.enqueue(BotOutput.Text(notice))
 
                 ""
             }

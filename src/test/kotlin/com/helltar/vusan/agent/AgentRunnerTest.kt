@@ -6,6 +6,7 @@ import com.helltar.vusan.llm.LlmException
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.Part
 import com.helltar.vusan.llm.textReply
+import com.helltar.vusan.outbox.BotOutbox
 import com.helltar.vusan.outbox.BotOutput
 import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.request.requestContext
@@ -104,6 +105,21 @@ class AgentRunnerTest {
             val text = (result.outputs.single().output as BotOutput.Text).text
             assertContains(text, "the first half")
             assertContains(text, "may be incomplete")
+        }
+    }
+
+    @Test
+    fun `the word that an answer may be incomplete goes out past the limit of messages too`() {
+        val calls =
+            (1..BotOutbox.MAX_TEXT_MESSAGES).map { n ->
+                Part.ToolCall("c$n", "sendMessage", buildJsonObject { put("text", "$n".repeat(BotOutbox.MAX_TEXT_MESSAGE_CHARS)) })
+            }
+
+        withAgentRunner(ScriptedLlmClient(toolCallReply(*calls.toTypedArray()))) { runner, _ ->
+            val outputs = runner.handle(agentRequest(dm)).outputs
+
+            assertEquals(BotOutbox.MAX_TEXT_MESSAGES + 1, outputs.size)
+            assertContains((outputs.last().output as BotOutput.Text).text, "may be incomplete")
         }
     }
 
