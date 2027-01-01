@@ -38,7 +38,7 @@ internal class InlineChoiceHandler(
 
     private data class MessageKey(val chatId: Long, val messageId: Int)
 
-    private data class ConversationKey(val chatId: Long, val userId: Long)
+    private data class ExchangeKey(val chatId: Long, val userId: Long, val originMessageId: Int?)
 
     private val claimedMessages =
         object : LinkedHashMap<MessageKey, Unit>(16, 0.75f, true) {
@@ -47,24 +47,25 @@ internal class InlineChoiceHandler(
         }
 
     // the asking turn may have been about a photo, but the answering selection is a callback with no message,
-    // so the attachment waits here or the follow-up runs without it. one slot per person and chat: every
-    // later turn replaces or clears it, and older buttons are already dead by history revision.
+    // so the attachment waits here or the follow-up runs without it. kept by the message the question was about:
+    // the buttons of an earlier question stay alive, and must not act on a later one's photo. questions without
+    // such a message share one slot, which every turn without one replaces or clears.
     private val parkedAttachments =
-        object : LinkedHashMap<ConversationKey, AttachedFile>(16, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ConversationKey, AttachedFile>?): Boolean =
+        object : LinkedHashMap<ExchangeKey, AttachedFile>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<ExchangeKey, AttachedFile>?): Boolean =
                 size > MAX_PARKED_ATTACHMENTS
         }
 
-    fun parkAttachment(chatId: Long, userId: Long, file: AttachedFile?) {
-        val key = ConversationKey(chatId, userId)
+    fun parkAttachment(chatId: Long, userId: Long, originMessageId: Int?, file: AttachedFile?) {
+        val key = ExchangeKey(chatId, userId, originMessageId)
 
         synchronized(parkedAttachments) {
             if (file == null) parkedAttachments.remove(key) else parkedAttachments[key] = file
         }
     }
 
-    fun parkedAttachment(chatId: Long, userId: Long): AttachedFile? =
-        synchronized(parkedAttachments) { parkedAttachments[ConversationKey(chatId, userId)] }
+    fun parkedAttachment(chatId: Long, userId: Long, originMessageId: Int?): AttachedFile? =
+        synchronized(parkedAttachments) { parkedAttachments[ExchangeKey(chatId, userId, originMessageId)] }
 
     fun handles(callbackData: String?): Boolean =
         callbackData?.startsWith(INLINE_CHOICE_CALLBACK_PREFIX) == true

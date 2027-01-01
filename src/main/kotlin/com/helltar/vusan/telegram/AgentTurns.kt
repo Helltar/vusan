@@ -175,7 +175,7 @@ internal class AgentTurns(
         messages: Messages,
     ) {
         val input = TurnInput.Choice(selection.question, selection.option)
-        val attachedFile = inlineChoices.parkedAttachment(message.chatId, user.id)
+        val attachedFile = inlineChoices.parkedAttachment(message.chatId, user.id, selection.originMessageId)
 
         // the selection continues the user's exchange, so the turn runs as if from that message: reactions
         // land on it and tasks scheduled here anchor to it.
@@ -282,14 +282,14 @@ internal class AgentTurns(
                             }
                     }
 
-                // a question with buttons ends the turn unanswered, so its subject must outlive it; any other
-                // turn clears the slot.
+                // a question with buttons ends the turn unanswered, so its subject must outlive it
                 val question = result.outputs.firstOrNull { it.output is BotOutput.InlineChoice }
 
                 inlineChoices.parkAttachment(
                     // where the button will be pressed: a private chat's id is its person's own
                     chatId = if (question?.toPrivate == true) context.user.id else context.chatRef.id,
                     userId = context.user.id,
+                    originMessageId = (question?.output as? BotOutput.InlineChoice)?.originMessageId,
                     file = context.attachedFile?.takeIf { question != null },
                 )
 

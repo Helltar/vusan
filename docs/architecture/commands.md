@@ -127,5 +127,6 @@ carries no such origin, and its answer replies to the choice message instead.
 
 A selection arrives as a callback with no message of its own, so an attachment the question was asked about
 ("edit this photo" → "which style?") would be gone by the time the answer runs. `AgentTurns` parks the turn's
-`AttachedFile` in the handler whenever the turn queued a choice, and clears that slot on any other turn; the
-selection turn picks it back up and re-announces it as `<attached_file>`.
+`AttachedFile` in the handler whenever the turn queued a choice, under the message the question was about, so the
+buttons of an earlier question do not act on a later one's file; the selection turn picks it back up and re-announces
+it as `<attached_file>`.

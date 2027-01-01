@@ -176,26 +176,38 @@ class InlineChoiceHandlerTest {
     fun `an attachment parked with a question survives until the selection`() {
         val handler = InlineChoiceHandler(RecordingClient().proxy) { _ -> 3L }
 
-        handler.parkAttachment(chatId = -7L, userId = 42L, file = photo())
+        handler.parkAttachment(chatId = -7L, userId = 42L, originMessageId = 5, file = photo())
 
-        assertEquals("photo.jpg", handler.parkedAttachment(chatId = -7L, userId = 42L)?.name)
-        assertNull(handler.parkedAttachment(chatId = -7L, userId = 99L))
-        assertNull(handler.parkedAttachment(chatId = -8L, userId = 42L))
+        assertEquals("photo.jpg", handler.parkedAttachment(chatId = -7L, userId = 42L, originMessageId = 5)?.name)
+        assertNull(handler.parkedAttachment(chatId = -7L, userId = 99L, originMessageId = 5))
+        assertNull(handler.parkedAttachment(chatId = -8L, userId = 42L, originMessageId = 5))
+    }
+
+    // the earlier buttons still work, and would otherwise edit the later photo
+    @Test
+    fun `each question keeps the attachment it was about`() {
+        val handler = InlineChoiceHandler(RecordingClient().proxy) { _ -> 3L }
+
+        handler.parkAttachment(chatId = -7L, userId = 42L, originMessageId = 5, file = photo("first.jpg"))
+        handler.parkAttachment(chatId = -7L, userId = 42L, originMessageId = 6, file = photo("second.jpg"))
+
+        assertEquals("first.jpg", handler.parkedAttachment(chatId = -7L, userId = 42L, originMessageId = 5)?.name)
+        assertEquals("second.jpg", handler.parkedAttachment(chatId = -7L, userId = 42L, originMessageId = 6)?.name)
     }
 
     @Test
-    fun `a turn without a question clears the parked attachment`() {
+    fun `a turn without a question clears the attachment of one that names no message`() {
         val handler = InlineChoiceHandler(RecordingClient().proxy) { _ -> 3L }
 
-        handler.parkAttachment(chatId = -7L, userId = 42L, file = photo())
-        handler.parkAttachment(chatId = -7L, userId = 42L, file = null)
+        handler.parkAttachment(chatId = -7L, userId = 42L, originMessageId = null, file = photo())
+        handler.parkAttachment(chatId = -7L, userId = 42L, originMessageId = null, file = null)
 
-        assertNull(handler.parkedAttachment(chatId = -7L, userId = 42L))
+        assertNull(handler.parkedAttachment(chatId = -7L, userId = 42L, originMessageId = null))
     }
 
-    private fun photo() =
+    private fun photo(name: String = "photo.jpg") =
         AttachedFile(
-            name = "photo.jpg",
+            name = name,
             fileSizeBytes = 1000L,
             mimeType = "image/jpeg",
             kind = AttachedFileKind.IMAGE,
