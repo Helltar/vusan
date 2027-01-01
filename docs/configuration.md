@@ -51,7 +51,8 @@ LLM_API_KEY=sk-proj-qwerty
   open group. A banned ID gets nothing, and their tasks wait until the ban is lifted.
 - **A group that becomes a supergroup** — turning on topics does it, for one. Telegram gives the group a
   new ID, and Vusan moves everything it keeps about the group there, but you have to put the new ID in
-  the lists yourself. The log names it in a warning.
+  the lists yourself. The log names it in a warning. A banned group's data stays where it is, and the ban
+  does not cover the new ID until you add it.
 - **Scheduled tasks** — a task whose owner and chat are both outside the lists does not fire until
   access returns.
 

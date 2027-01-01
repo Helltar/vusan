@@ -102,6 +102,7 @@ Telegram gives such a group a new id and announces it with a service message in 
 moves the group's tasks, conversations, memory, log, diary, polls, stickers and leave-alone requests to it. The ids of
 its old messages are dropped, since the supergroup counts from one again. The allowlist is the operator's: until
 `ALLOWED_IDS` names the new id, a warning in the log says so, and the group is treated like any other outside it.
+Nothing of a banned group is moved, or its tasks would fire under an id the ban does not name.
 
 ### Recorded before addressing
 

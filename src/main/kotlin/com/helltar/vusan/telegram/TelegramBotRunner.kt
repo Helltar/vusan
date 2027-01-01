@@ -350,6 +350,12 @@ internal class TelegramBotRunner(
     private suspend fun followGroupUpgrade(upgrade: GroupUpgradeNotice) {
         val (from, to) = upgrade
 
+        // the ban names the old id alone: moved, the group's tasks would fire again under one it does not name
+        if (accessPolicy.bans(from, null)) {
+            log.warn { "banned chat=[$from] is a supergroup now: its data stays behind, and BANNED_IDS must name its new id=[$to] too" }
+            return
+        }
+
         runCatching { GroupUpgrade.move(from.id, to.id) }
             .onSuccess { log.info { "group upgraded: from=[$from] to=[$to] tasks=[${it.tasks}] logLines=[${it.logLines}]" } }
             .onFailure {
