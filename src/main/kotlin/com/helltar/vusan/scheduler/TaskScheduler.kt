@@ -266,7 +266,7 @@ class TaskScheduler(
 
         // reschedule even when every attempt fails, or a persistent error would re-run the agent on every
         // tick.
-        val outcome =
+        val fired =
             if (missed) {
                 reportMissed(task, now)
             } else {
@@ -289,26 +289,27 @@ class TaskScheduler(
                         if (!movedOn) rescheduleAfterFire(task)
                         movedOn = true
 
-                        notifyFailed(task)
+                        FireOutcome.Delivered(notifyFailed(task), Said.NOTICE)
                     }
             }
 
-        if (outcome == DeliveryOutcome.Handled && !task.deliverPrivately) unprovenChats.remove(chat)
+        // a fire that had nothing to say never tried the chat, so it proves nothing about it
+        if (fired.outcome == DeliveryOutcome.Handled && fired.said != Said.NOTHING && !task.deliverPrivately) unprovenChats.remove(chat)
 
-        if (parkedBy(task, outcome, postingAtStart)) {
+        if (parkedBy(task, fired.outcome, postingAtStart)) {
             if (task.recurrence == Recurrence.Once) unheardFires[task.id] = task.nextFireAt
         } else if (!movedOn) {
             rescheduleAfterFire(task)
         }
     }
 
-    private suspend fun checkAndFire(task: ScheduledTask, beforeDelivery: suspend () -> Unit): DeliveryOutcome {
-        val command = task.check ?: return fire(task, check = null, beforeDelivery).outcome
+    private suspend fun checkAndFire(task: ScheduledTask, beforeDelivery: suspend () -> Unit): FireOutcome.Delivered {
+        val command = task.check ?: return fire(task, check = null, beforeDelivery)
 
         return when (val checked = runCheck(task, command)) {
-            Checked.NothingNew -> DeliveryOutcome.Handled
-            Checked.SandboxAway -> notifySandboxAway(task)
-            is Checked.News -> fire(task, TurnInput.CheckRun(command, checked.output), beforeDelivery).outcome
+            Checked.NothingNew -> FireOutcome.Delivered(DeliveryOutcome.Handled, Said.NOTHING)
+            Checked.SandboxAway -> FireOutcome.Delivered(notifySandboxAway(task), Said.NOTICE)
+            is Checked.News -> fire(task, TurnInput.CheckRun(command, checked.output), beforeDelivery)
             is Checked.Failed -> fireRepair(task, command, checked, beforeDelivery)
         }
     }
@@ -320,7 +321,7 @@ class TaskScheduler(
         command: String,
         failed: Checked.Failed,
         beforeDelivery: suspend () -> Unit,
-    ): DeliveryOutcome {
+    ): FireOutcome.Delivered {
         val failing =
             failingChecks[task.id]?.takeIf { it.command == command }?.let { it.copy(times = it.times + 1) }
                 ?: FailingCheck(command, since = clock(), times = 1)
@@ -330,25 +331,26 @@ class TaskScheduler(
         val failure = TurnInput.CheckFailure(failed.how, failing.times, since, failing.told)
         val fired = fire(task, TurnInput.CheckRun(command, failed.output, failure), beforeDelivery)
 
-        if (fired.said == Said.NOTICE || fired.outcome != DeliveryOutcome.Handled) return fired.outcome
+        if (fired.said == Said.NOTICE || fired.outcome != DeliveryOutcome.Handled) return fired
 
         // the check below ends the count, this mark with it, when it passes
         if (fired.said == Said.ANSWER) failingChecks[task.id] = failing.copy(told = true)
 
         // read again: the turn may have changed the command, and the owner paused or deleted the task meanwhile
-        val current = repo.findForUser(task.scope.user, task.id)?.takeUnless { it.paused } ?: return fired.outcome
-        val currentCommand = current.check ?: return fired.outcome
+        val current = repo.findForUser(task.scope.user, task.id)?.takeUnless { it.paused } ?: return fired
+        val currentCommand = current.check ?: return fired
         val checked = runCheck(current, currentCommand)
 
-        if (checked is Checked.Failed && failing.times >= MAX_FAILURES_IN_A_ROW) return pauseAfterFailures(current, failing.times)
+        if (checked is Checked.Failed && failing.times >= MAX_FAILURES_IN_A_ROW)
+            return FireOutcome.Delivered(pauseAfterFailures(current, failing.times), Said.NOTICE)
 
-        if (fired.said == Said.ANSWER) return fired.outcome
+        if (fired.said == Said.ANSWER) return fired
 
         return when (checked) {
-            Checked.NothingNew -> fired.outcome
-            Checked.SandboxAway -> notifySandboxAway(current)
-            is Checked.News -> fire(current, TurnInput.CheckRun(currentCommand, checked.output), beforeDelivery).outcome
-            is Checked.Failed -> notifyAbout(current, Messages.of(current.language).taskCheckFailedNotice(current.id, current.title, since))
+            Checked.NothingNew -> fired
+            Checked.SandboxAway -> FireOutcome.Delivered(notifySandboxAway(current), Said.NOTICE)
+            is Checked.News -> fire(current, TurnInput.CheckRun(currentCommand, checked.output), beforeDelivery)
+            is Checked.Failed -> FireOutcome.Delivered(notifyCheckFailed(current, since), Said.NOTICE)
         }
     }
 
@@ -365,6 +367,9 @@ class TaskScheduler(
 
         return notifyAbout(task, Messages.of(task.language).taskPausedAfterFailuresNotice(task.id, task.title, times))
     }
+
+    private suspend fun notifyCheckFailed(task: ScheduledTask, since: String): DeliveryOutcome =
+        notifyAbout(task, Messages.of(task.language).taskCheckFailedNotice(task.id, task.title, since))
 
     private suspend fun notifySandboxAway(task: ScheduledTask): DeliveryOutcome =
         notifyAbout(task, Messages.of(task.language).taskSandboxAwayNotice(task.id, task.title))
@@ -489,7 +494,7 @@ class TaskScheduler(
         rescheduleAfterFire(task)
     }
 
-    private suspend fun reportMissed(task: ScheduledTask, now: Instant): DeliveryOutcome {
+    private suspend fun reportMissed(task: ScheduledTask, now: Instant): FireOutcome.Delivered {
         val scheduledLabel = formatFire(task.nextFireAt, task.timezone)
 
         log.warn {
@@ -498,9 +503,12 @@ class TaskScheduler(
         }
 
         // nobody set it, so nobody is waiting to hear that it did not come
-        if (task.selfInitiated) return DeliveryOutcome.Handled
+        if (task.selfInitiated) return FireOutcome.Delivered(DeliveryOutcome.Handled, Said.NOTHING)
 
-        return notifyAbout(task, Messages.of(task.language).taskMissedNotice(task.id, task.title, scheduledLabel))
+        return FireOutcome.Delivered(
+            notifyAbout(task, Messages.of(task.language).taskMissedNotice(task.id, task.title, scheduledLabel)),
+            Said.NOTICE,
+        )
     }
 
     // what became of the answer, or of the notice standing in for it: a task that failed is still `Handled`.

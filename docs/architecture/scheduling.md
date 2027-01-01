@@ -100,7 +100,8 @@ reports it missed like any other.
 Not every return is announced: Telegram keeps an update for a day, and a group opened to its plain members again is no
 change of the bot's own membership. So on the way up and every hour (`ACCESS_RECHECK_INTERVAL`) the scheduler asks
 Telegram about each group with suspended tasks (`ChatMembership.canPost`), and a yes counts as a membership update
-unless a real one, or a refused send, came while it asked. When the group has taken nothing since such a yes and
+unless a real one, or a refused send, came while it asked. When the group has taken nothing since such a yes (a fire
+that had nothing to send proves nothing) and
 refuses a send, it is not asked about for `REFUSED_RECHECK_PAUSE`, so a wrong yes cannot buy a turn every hour. An
 owner is told once of a pause after a refused send, not at every one. All of this is in memory alone. Private chats
 are left out, having no membership to ask about.

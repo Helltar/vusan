@@ -266,6 +266,39 @@ class TaskSchedulerFireTest {
         }
     }
 
+    // nothing was sent, so nothing shows that the recheck was right
+    @Test
+    fun `a quiet check after a recheck leaves the chat held back at its next refusal`() {
+        val delivery = RecordingDelivery(DeliveryOutcome.Unreachable())
+        var printed = "news"
+
+        withAgentRunner(ScriptedLlmClient(textReply("first"), textReply("second"))) { runner, _ ->
+            val tasks = TasksRepository()
+            val id = tasks.create(newTask.copy(recurrence = Recurrence.Every(1.hours), check = "python3 watch.py"))
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)),
+                    sandbox = sandboxRunning { 0 to printed }, clock = { time }, membership = TestMembership(canPost = { true }),
+                )
+
+            runScheduler(scheduler) { eventually { tasks.isPausedForChatAccess(id) } }
+            runScheduler(scheduler) { eventually { !tasks.isPausedForChatAccess(id) } }
+
+            printed = ""
+            time = now.plusSeconds(3600)
+            runScheduler(scheduler) { eventually { tasks.findForUser(scope.user, id)?.nextFireAt == now.plusSeconds(2 * 3600) } }
+
+            printed = "news"
+            time = now.plusSeconds(2 * 3600)
+            runScheduler(scheduler) { eventually { delivery.turns.size == 2 && tasks.isPausedForChatAccess(id) } }
+
+            time = now.plusSeconds(3 * 3600)
+            runScheduler(scheduler) { delay(200.milliseconds) }
+            assertTrue(tasks.isPausedForChatAccess(id))
+        }
+    }
+
     @Test
     fun `a one-time task whose answer the chat refused is not run again after the return, only reported if nobody saw it`() {
         for ((begun, reported) in listOf(true to 0, false to 1)) {
