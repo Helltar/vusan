@@ -60,15 +60,11 @@ class FollowUpTools(
                 is ScheduleParse.Ok -> parsed
             }
 
-        val pendingCount = repo.countPendingFollowUps(owner, Instant.now())
-
-        if (pendingCount >= maxFollowUpsPerUser) {
-            return@suspendToolGuard "You already owe this user $pendingCount follow-ups (limit $maxFollowUpsPerUser). " +
-                    "Wait for one to fire instead of promising another."
-        }
+        val now = Instant.now()
 
         val id =
-            repo.create(
+            repo.createWithin(
+                maxFollowUpsPerUser,
                 context.newScheduledTask(
                     scope = ConversationScope(owner, chat),
                     prompt = trimmedPrompt,
@@ -78,7 +74,9 @@ class FollowUpTools(
                     nextFireAt = plan.firstFire,
                     selfInitiated = true,
                 ),
-            )
+                now,
+            ) ?: return@suspendToolGuard "You already owe this user ${repo.countPendingFollowUps(owner, now)} follow-ups " +
+                "(limit $maxFollowUpsPerUser). Wait for one to fire instead of promising another."
 
         "Follow-up id=$id set for ${formatFire(plan.firstFire, tz)}."
     }

@@ -64,13 +64,6 @@ class TaskTools(
         val checkCommand = check?.trim()?.takeIf { it.isNotEmpty() }
         checkCommand?.let { requireRunnable(it, plan.recurrence) }
 
-        val enabledCount = repo.countForUser(owner, selfInitiated = false)
-
-        if (enabledCount >= maxTasksPerUser) {
-            return@suspendToolGuard "You already have $enabledCount scheduled tasks (limit $maxTasksPerUser). " +
-                    "Cancel one with `cancelTask` before scheduling a new one."
-        }
-
         val task =
             context.newScheduledTask(
                 scope = ConversationScope(owner, chat),
@@ -85,7 +78,10 @@ class TaskTools(
                 check = checkCommand,
             )
 
-        val id = repo.create(task)
+        val id =
+            repo.createWithin(maxTasksPerUser, task, Instant.now())
+                ?: return@suspendToolGuard "You already have ${repo.countForUser(owner, selfInitiated = false)} scheduled tasks " +
+                        "(limit $maxTasksPerUser). Cancel one with `cancelTask` before scheduling a new one."
 
         "Scheduled task id=$id, fires=${formatFire(plan.firstFire, tz)} (${plan.recurrence.display})" +
                 "${if (task.deliverPrivately) ", delivers to the user's private chat" else ""}" +
@@ -203,7 +199,7 @@ class TaskTools(
             return@suspendToolGuard "Task id=$id already has the requested values."
 
         if (!repo.editForUser(owner, existing, edited, scopedChat))
-            return@suspendToolGuard "Task id=$id is no longer available."
+            return@suspendToolGuard "Task id=$id was changed or removed meanwhile. Look at it with `listTasks` before trying again."
 
         "Updated task id=$id (next=${formatFire(edited.nextFireAt, edited.timezone)}, " +
                 "repeat=${edited.recurrence.display}, status=${if (edited.paused) "paused" else "active"}, " +

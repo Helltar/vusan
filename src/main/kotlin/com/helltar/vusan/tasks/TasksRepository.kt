@@ -19,7 +19,20 @@ import java.time.ZoneId
 
 class TasksRepository {
 
-    suspend fun create(task: NewScheduledTask): Long = dbTransaction {
+    suspend fun create(task: NewScheduledTask): Long = dbTransaction { insert(task) }
+
+    /**
+     * Stores [task] unless its owner already has [limit] of its kind, which answers `null`. Counted in the same
+     * write: one person's turns in two chats run side by side, and each would count before the other stores.
+     */
+    suspend fun createWithin(limit: Int, task: NewScheduledTask, now: Instant): Long? = dbTransaction {
+        val owner = task.scope.user
+        val held = if (task.selfInitiated) pendingFollowUps(owner, now) else tasksOf(owner, selfInitiated = false)
+
+        if (held >= limit) null else insert(task)
+    }
+
+    private fun insert(task: NewScheduledTask): Long =
         ScheduledTasksTable
             .insertAndGetId {
                 it[userId] = task.scope.user.id
@@ -40,15 +53,16 @@ class TasksRepository {
                 it[pingOwner] = task.pingOwner
                 it[checkCommand] = task.check
             }.value
-    }
 
     // [selfInitiated] null counts both.
-    suspend fun countForUser(owner: UserRef, selfInitiated: Boolean? = null): Int = dbRead {
+    suspend fun countForUser(owner: UserRef, selfInitiated: Boolean? = null): Int = dbRead { tasksOf(owner, selfInitiated) }
+
+    private fun tasksOf(owner: UserRef, selfInitiated: Boolean?): Int {
         var condition = ownedBy(owner)
 
         selfInitiated?.let { condition = condition and (ScheduledTasksTable.selfInitiated eq it) }
 
-        ScheduledTasksTable.selectAll().where { condition }.count().toInt()
+        return ScheduledTasksTable.selectAll().where { condition }.count().toInt()
     }
 
     /**
@@ -56,7 +70,9 @@ class TasksRepository {
      * One suspended by loss of access or past its time is not counted: its chat may never take the bot back, and it
      * would hold its place for good. One the person paused is, or pausing would be a way around the limit.
      */
-    suspend fun countPendingFollowUps(owner: UserRef, now: Instant): Int = dbRead {
+    suspend fun countPendingFollowUps(owner: UserRef, now: Instant): Int = dbRead { pendingFollowUps(owner, now) }
+
+    private fun pendingFollowUps(owner: UserRef, now: Instant): Int =
         ScheduledTasksTable
             .selectAll()
             .where {
@@ -67,7 +83,6 @@ class TasksRepository {
             }
             .count()
             .toInt()
-    }
 
     suspend fun listForUser(owner: UserRef, chat: ChatRef? = null): List<ScheduledTask> = dbRead {
         ScheduledTasksTable
@@ -135,10 +150,20 @@ class TasksRepository {
     ): Boolean = dbTransaction {
         require(original.id == edited.id) { "original and edited task ids must match" }
 
+        var condition = taskCondition(owner, original.id, chat)
+
+        // a check goes only with a repeating schedule, which was judged by the row as read: an edit of the other half
+        // from another chat would leave a one-time task that a quiet check deletes
+        if (original.recurrence != edited.recurrence || original.check != edited.check) {
+            condition = condition and
+                    (ScheduledTasksTable.recurrence eq original.recurrence.serialize()) and
+                    (ScheduledTasksTable.checkCommand eq original.check)
+        }
+
         // only changed columns are written: [original] was read before the edit, and writing it back whole
         // would undo a reschedule that landed in between, dragging a renamed task back to its fired slot.
         ScheduledTasksTable
-            .update({ taskCondition(owner, original.id, chat) }) {
+            .update({ condition }) {
                 if (original.prompt != edited.prompt)
                     it[prompt] = edited.prompt
 

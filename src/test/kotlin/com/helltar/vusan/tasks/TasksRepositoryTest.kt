@@ -20,6 +20,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 
 class TasksRepositoryTest {
@@ -169,6 +172,32 @@ class TasksRepositoryTest {
         repo.pauseForChatAccess(testChat(100))
 
         assertEquals(listOf(testChat(-500)), repo.groupsWithoutAccess())
+    }
+
+    // each was judged by the row as both read it, and together they would make a one-time task that a quiet check deletes
+    @Test
+    fun `of a new schedule and a new check set side by side only the first is kept`() = runBlocking {
+        val id = repo.create(newTask(testScope(userId = 100, chatId = -500), "digest").copy(recurrence = Recurrence.Every(1.hours)))
+        val read = assertNotNull(repo.findForUser(testUser(100), id))
+
+        assertTrue(repo.editForUser(testUser(100), read, read.copy(recurrence = Recurrence.Once)))
+        assertFalse(repo.editForUser(testUser(100), read, read.copy(check = "python3 watch.py")))
+        assertTrue(repo.editForUser(testUser(100), read, read.copy(title = "renamed")))
+
+        val stored = assertNotNull(repo.findForUser(testUser(100), id))
+        assertEquals(Recurrence.Once, stored.recurrence)
+        assertNull(stored.check)
+    }
+
+    @Test
+    fun `tasks stored side by side stay within the limit, each kind within its own`() = runBlocking {
+        val task = newTask(testScope(userId = 100, chatId = -500), "digest")
+        val now = task.nextFireAt.minusSeconds(60)
+
+        for (kind in listOf(task, task.copy(selfInitiated = true))) {
+            val stored = List(6) { async(Dispatchers.Default) { repo.createWithin(2, kind, now) } }.awaitAll()
+            assertEquals(2, stored.filterNotNull().size)
+        }
     }
 
     @Test
