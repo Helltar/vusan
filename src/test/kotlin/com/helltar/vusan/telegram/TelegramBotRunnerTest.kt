@@ -1,10 +1,13 @@
 package com.helltar.vusan.telegram
 
 import tools.jackson.databind.json.JsonMapper
+import com.helltar.vusan.request.ChatRef
 import org.telegram.telegrambots.meta.api.objects.message.Message
 import java.time.Instant
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
@@ -55,6 +58,15 @@ class TelegramBotRunnerTest {
             """{"message_id": 1, "date": 1774000000, "chat": {"id": 10, "type": "private"}, $sender ${fields.trim()}}""",
             Message::class.java,
         )
+
+    @Test
+    fun `a group made a supergroup is read from either chat's notice`() {
+        val notice = GroupUpgradeNotice(from = ChatRef(10), to = ChatRef(-1_001))
+
+        assertEquals(notice, message(""""migrate_to_chat_id": -1001""").groupUpgradeOrNull())
+        assertEquals(GroupUpgradeNotice(from = ChatRef(-7), to = ChatRef(10)), message(""""migrate_from_chat_id": -7""").groupUpgradeOrNull())
+        assertNull(message(""""text": "hello"""").groupUpgradeOrNull())
+    }
 
     @Test
     fun `an edit starts a turn only when it is what addressed the message to the bot`() {

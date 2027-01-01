@@ -1,6 +1,7 @@
 package com.helltar.vusan.telegram
 
 import java.time.ZoneId
+import com.helltar.vusan.infra.GroupUpgrade
 import com.helltar.vusan.common.FileMemory
 import com.helltar.vusan.telegram.callback.ForgetMenuHandler
 import com.helltar.vusan.grouplog.ChatErasure
@@ -314,6 +315,14 @@ internal class TelegramBotRunner(
 
             val message = update.message ?: continue
 
+            // ahead of the allowlist, which does not name the new id yet, and of anything said under that id
+            val upgrade = message.groupUpgradeOrNull()
+
+            if (upgrade != null) {
+                followGroupUpgrade(upgrade)
+                continue
+            }
+
             // ahead of the allowlist: lines from people the bot does not answer still show the chat is awake.
             message.reportToFloor()
 
@@ -336,6 +345,21 @@ internal class TelegramBotRunner(
         }
 
         batches.takeAll().forEach { launchBatch(it) }
+    }
+
+    private suspend fun followGroupUpgrade(upgrade: GroupUpgradeNotice) {
+        val (from, to) = upgrade
+
+        runCatching { GroupUpgrade.move(from.id, to.id) }
+            .onSuccess { log.info { "group upgraded: from=[$from] to=[$to] tasks=[${it.tasks}] logLines=[${it.logLines}]" } }
+            .onFailure {
+                it.rethrowIfCancellation()
+                log.error(it) { "could not move what is kept of chat=[$from] to its new id=[$to]" }
+            }
+
+        if (accessPolicy.allows(from, null) && !accessPolicy.allows(to, null)) {
+            log.warn { "chat=[$from] is a supergroup now and is not answered until ALLOWED_IDS names its new id=[$to]" }
+        }
     }
 
     private class BatchKey(val kind: MessageBatches.Kind, val key: String)
@@ -513,6 +537,14 @@ internal fun Message.joinsTextBatch(): Boolean =
             forwardOrigin == null &&
             realReplyOrNull == null &&
             messageTextOrNull()?.leadingBotCommandOrNull() == null
+
+/** A group that became a supergroup, by its old id and its new one. */
+internal data class GroupUpgradeNotice(val from: ChatRef, val to: ChatRef)
+
+// telegram says so twice, in the old chat and in the new one, and either may be the only one to arrive
+internal fun Message.groupUpgradeOrNull(): GroupUpgradeNotice? =
+    migrateToChatId?.let { GroupUpgradeNotice(ChatRef(chatId), ChatRef(it)) }
+        ?: migrateFromChatId?.let { GroupUpgradeNotice(ChatRef(it), ChatRef(chatId)) }
 
 internal fun Message.senderRefOrNull(): UserRef? = senderIdOrNull()?.let(::UserRef)
 

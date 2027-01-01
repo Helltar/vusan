@@ -90,8 +90,7 @@ skipped if it is no longer due, and the advance afterward is conditional on the 
 from, so a schedule its owner changed meanwhile is not overwritten. A stored row whose schedule or zone no
 longer parses is named in the log and left due rather than fired on a guess.
 
-A chat the bot cannot write to at all, a group's old id after it became a supergroup included (nothing moves its tasks
-to the new one), suspends all its active tasks through
+A chat the bot cannot write to at all suspends all its active tasks through
 `TasksRepository.pauseForChatAccess`. Either a membership update or an unreachable delivery outcome can
 trigger the pause. An outcome from before the latest membership update cannot put the chat back on pause. The
 scheduler sends a private notice only for each newly suspended group task whose output was configured for
@@ -99,6 +98,9 @@ private delivery. Suspended tasks stay visible in `/tasks` and count toward the 
 rights return, `resumeAfterChatAccess` restores those tasks automatically, keeping future times and advancing
 recurring schedules past elapsed slots. An expired one-time task comes back overdue, so the next tick runs it late or
 reports it missed like any other.
+
+A group made a supergroup refuses everything sent to its old id. Its tasks move to the new one as the change is
+announced ([inbound](inbound.md#a-group-made-a-supergroup)); those of a change the bot never heard of stay suspended.
 
 Not every return is announced: Telegram keeps an update for a day, and a group opened to its plain members again is no
 change of the bot's own membership. So on the way up and every hour (`ACCESS_RECHECK_INTERVAL`) the scheduler asks

@@ -95,6 +95,14 @@ without running or announcing it, moving the recurrence on. The schedule is kept
 back resumes the task instead of resurrecting the fires it missed, and a one-time task, which has no
 recurrence to move on, waits in place for the tick that may run it.
 
+### A group made a supergroup
+
+Telegram gives such a group a new id and announces it with a service message in the old chat and one in the new.
+`TelegramBotRunner` takes either ahead of the allowlist, which cannot name the new id yet, and `infra/GroupUpgrade`
+moves the group's tasks, conversations, memory, log, diary, polls, stickers and leave-alone requests to it. The ids of
+its old messages are dropped, since the supergroup counts from one again. The allowlist is the operator's: until
+`ALLOWED_IDS` names the new id, a warning in the log says so, and the group is treated like any other outside it.
+
 ### Recorded before addressing
 
 Two sinks then run on every allowlisted message, *before* the addressing check, because what they collect is
