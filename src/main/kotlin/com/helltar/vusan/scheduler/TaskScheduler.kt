@@ -333,16 +333,22 @@ class TaskScheduler(
 
         if (fired.said == Said.NOTICE || fired.outcome != DeliveryOutcome.Handled) return fired
 
-        // the check below ends the count, this mark with it, when it passes
-        if (fired.said == Said.ANSWER) failingChecks[task.id] = failing.copy(told = true)
+        val told = failing.told || fired.said == Said.ANSWER
+        failingChecks[task.id] = failing.copy(told = told)
 
         // read again: the turn may have changed the command, and the owner paused or deleted the task meanwhile
         val current = repo.findForUser(task.scope.user, task.id)?.takeUnless { it.paused } ?: return fired
         val currentCommand = current.check ?: return fired
+        // one that passes ends the count
         val checked = runCheck(current, currentCommand)
 
-        if (checked is Checked.Failed && failing.times >= MAX_FAILURES_IN_A_ROW)
-            return FireOutcome.Delivered(pauseAfterFailures(current, failing.times), Said.NOTICE)
+        if (checked is Checked.Failed) {
+            if (failing.times >= MAX_FAILURES_IN_A_ROW) return FireOutcome.Delivered(pauseAfterFailures(current, failing.times), Said.NOTICE)
+
+            // a turn that rewrites the command and fails again has repaired nothing: counted by the command alone, a new
+            // attempt at every fire would never reach the pause
+            failingChecks[task.id] = failing.copy(command = currentCommand, told = told)
+        }
 
         if (fired.said == Said.ANSWER) return fired
 

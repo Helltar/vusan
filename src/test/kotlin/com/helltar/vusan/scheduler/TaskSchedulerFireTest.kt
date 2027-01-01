@@ -10,9 +10,13 @@ import com.helltar.vusan.delivery.Destination
 import com.helltar.vusan.delivery.OutputDelivery
 import com.helltar.vusan.delivery.TurnDelivery
 import com.helltar.vusan.request.Language
+import com.helltar.vusan.llm.ChatRequest
+import com.helltar.vusan.llm.LlmClient
 import com.helltar.vusan.llm.LlmException
+import com.helltar.vusan.llm.LlmModel
 import com.helltar.vusan.llm.ScriptedLlmClient
 import com.helltar.vusan.llm.Part
+import com.helltar.vusan.llm.Reply
 import com.helltar.vusan.llm.textReply
 import com.helltar.vusan.llm.toolCallReply
 import com.helltar.vusan.outbox.BotOutput
@@ -573,6 +577,42 @@ class TaskSchedulerFireTest {
 
             assertEquals(false, tasks.findForUser(scope.user, id)?.paused)
             assertFalse("has now failed" in client.requests[3].messages.last().toString())
+        }
+    }
+
+    // each rewrite is a new command, and counted by the command alone the pause would never come
+    @Test
+    fun `a check rewritten at every fire and still broken is paused after three all the same`() {
+        val tasks = TasksRepository()
+
+        // what the turn's `editTask` comes to
+        val client =
+            object : LlmClient {
+                override suspend fun complete(model: LlmModel, request: ChatRequest): Reply {
+                    val task = tasks.listForUser(scope.user).single()
+                    tasks.editForUser(scope.user, task, task.copy(check = "${task.check}, rewritten"))
+
+                    return quiet
+                }
+            }
+        val delivery = RecordingDelivery(DeliveryOutcome.Handled)
+
+        withAgentRunner(client) { runner, _ ->
+            val id = tasks.create(newTask.copy(check = "v1"))
+
+            var time = now
+            val scheduler =
+                scheduler(
+                    runner, tasks, delivery, AccessPolicy(allowed = setOf(scope.chat.id)),
+                    sandbox = sandboxRunning { 1 to "403" }, clock = { time },
+                )
+
+            repeat(3) { time = fireOnce(scheduler, tasks, id, time) { delivery.notices.size == it + 1 } }
+
+            val task = tasks.findForUser(scope.user, id)
+            assertEquals("v1, rewritten, rewritten, rewritten", task?.check)
+            assertEquals(true, task?.paused)
+            assertContains(delivery.notices.last(), "is paused after 3 failures in a row")
         }
     }
 
