@@ -250,7 +250,9 @@ class ToolCatalogFactory(
             tools(ToolGroup.TELEGRAM_CHANNELS, telegramChannel)
             tools(ToolGroup.YOUTUBE, youTubeTranscript)
 
-            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER, sandbox = sandboxClient != null))
+            // a check runs in its owner's sandbox, which a shared account does not have
+            val checksRun = sandboxClient != null && context.sender.isPerson
+            tools(ToolGroup.SCHEDULED_TASKS, TaskTools(repo = tasks, context, TasksRepository.MAX_TASKS_PER_USER, sandbox = checksRun))
 
             if (chat.reactions) tools(ReactionTools(context, outbox))
             tools(ToolGroup.YOUTUBE, YouTubeMusicTools(ytDlpClient, outbox))
