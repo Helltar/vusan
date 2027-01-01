@@ -48,7 +48,7 @@ exchange never replays as that person's words in a group.
 
 | Table | Keyed on | Kept |
 |---|---|---|
-| `conversation_messages` | person and chat, then interaction | 100 interactions; recapped ones for `CONVERSATION_RETENTION_DAYS` |
+| `conversation_messages` | person and chat, then interaction | until recapped; then the last 100 interactions, for `CONVERSATION_RETENTION_DAYS` |
 | `conversations` | person and chat | the recap, its watermark and the revision `/clear` raises |
 | `memories` | owner: a person or a group | 20 entries per owner, the oldest dropped |
 | `scheduled_tasks` | id, read by person and by due time | until the last fire, then deleted |
