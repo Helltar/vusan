@@ -292,6 +292,17 @@ class TaskToolsTest {
         assertContains(tools.editTask(id, schedule = "once 2099-01-01T09:00", check = ""), "check=none")
     }
 
+    // repeating, it would go on past the limit of tasks, and past a request to be left alone
+    @Test
+    fun `a follow-up of the bot's own cannot be made to repeat`() = runBlocking {
+        val tools = tools(requestContext(chatId = 100L, userId = 100L))
+        val id = createTask(chatId = 100L, title = "exam", selfInitiated = true)
+
+        assertContains(toolFailure { tools.editTask(id, schedule = "every 1h") }, "fires once")
+        assertContains(tools.editTask(id, schedule = "once 2099-01-01T09:00"), "Updated task id=$id")
+        assertEquals(Recurrence.Once, repo.findForUser(testUser(100), id)?.recurrence)
+    }
+
     @Test
     fun `without a sandbox a check is refused`() = runBlocking {
         val tools = tools(requestContext(chatId = 100L, userId = 100L), sandbox = false)
@@ -308,6 +319,7 @@ class TaskToolsTest {
         title: String,
         recurrence: Recurrence = Recurrence.Once,
         nextFireAt: Instant = Instant.now().plusSeconds(3_600),
+        selfInitiated: Boolean = false,
     ): Long =
         repo.create(
             NewScheduledTask(
@@ -323,6 +335,7 @@ class TaskToolsTest {
                 creatorDisplayName = "Test User",
                 chatIsPrivate = chatId > 0L,
                 language = Language.ENGLISH,
+                selfInitiated = selfInitiated,
             ),
         )
 }

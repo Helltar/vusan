@@ -178,6 +178,10 @@ class TaskTools(
                 }
             }
 
+        require(schedule == null || !existing.selfInitiated || editedSchedule.recurrence == Recurrence.Once) {
+            "a follow-up of your own fires once; for something that repeats, set a task with `scheduleTask`"
+        }
+
         val editedCheck = if (check == null) existing.check else check.trim().takeIf { it.isNotEmpty() }
         editedCheck?.takeIf { check != null || schedule != null }?.let { requireRunnable(it, editedSchedule.recurrence) }
 
