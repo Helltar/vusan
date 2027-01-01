@@ -170,8 +170,10 @@ internal object TelegramOutputSender {
         sendWithHtmlFallback { parseMode ->
             // plain text would show the mention's markup as typed, so it rides only on the HTML attempt
             val pinged = ping?.takeIf { parseMode == ParseMode.HTML }
+            // and the repair's entities as well
+            val body = if (parseMode == ParseMode.HTML) html else text
 
-            sendTextMessage(client, target, pinged?.before(html) ?: html, parseMode, replyParameters, replyMarkup)
+            sendTextMessage(client, target, pinged?.before(body) ?: body, parseMode, replyParameters, replyMarkup)
             pinged?.markCarried()
         }
     }

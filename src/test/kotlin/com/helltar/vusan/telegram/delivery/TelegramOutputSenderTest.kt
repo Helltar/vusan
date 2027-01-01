@@ -16,6 +16,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 import org.telegram.telegrambots.meta.api.methods.ParseMode
@@ -441,6 +442,18 @@ class TelegramOutputSenderTest {
         assertEquals(listOf("sendRichMessage", "sendDocument", "sendMessage"), client.methods)
     }
 
+    // the repair writes entities, which plain text would show as typed
+    @Test
+    fun `text whose html is refused goes out plain as it was written`() = runBlocking {
+        val client = RecordingClient(failHtmlText = true)
+
+        TelegramOutputSender.sendText(client.proxy, Destination(ChatRef(1L)), "a < b and <b>more", replyParameters = null)
+
+        val sent = client.requests.map { assertIs<SendMessage>(it) }
+        assertEquals(listOf("a &lt; b and <b>more", "a < b and <b>more"), sent.map { it.text })
+        assertNull(sent.last().parseMode)
+    }
+
     private fun translucentPng(): ByteArray {
         val image = BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB)
         val output = ByteArrayOutputStream()
@@ -483,12 +496,12 @@ class TelegramOutputSenderTest {
             methods += method
             requests += request
 
-            failureDescriptionFor(method)?.let { return CompletableFuture.failedFuture(telegramError(it)) }
+            failureDescriptionFor(method, request)?.let { return CompletableFuture.failedFuture(telegramError(it)) }
 
             return CompletableFuture.completedFuture(if (request is SendMediaGroup) arrayListOf<Message>() else Message())
         }
 
-        private fun failureDescriptionFor(method: String): String? =
+        private fun failureDescriptionFor(method: String, request: Any): String? =
 
             when {
                 // the first sendPhoto carries the html caption; the captionless retry succeeds.
@@ -512,7 +525,7 @@ class TelegramOutputSenderTest {
                 failAnimation && method == "sendAnimation" -> "Bad Request: ANIMATION_INVALID"
                 failPhoto && method == "sendPhoto" -> "Bad Request: PHOTO_INVALID_DIMENSIONS"
                 failVideoNote && method == "sendVideoNote" -> "Bad Request: VOICE_MESSAGES_FORBIDDEN"
-                failHtmlText && method == "sendMessage" -> "Bad Request: can't parse entities"
+                failHtmlText && (request as? SendMessage)?.parseMode == ParseMode.HTML -> "Bad Request: can't parse entities"
                 else -> null
             }
 
