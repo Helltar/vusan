@@ -253,6 +253,31 @@ class AgentRunnerTest {
         }
     }
 
+    // the person who pressed it waits for it like for a message; nobody saw a scheduled fire start
+    @Test
+    fun `a stop cancels a press still in line, and leaves a scheduled fire there`() {
+        val client = GatedLlmClient()
+
+        withAgentRunner(client) { runner, _ ->
+            coroutineScope {
+                val fire = TurnInput.ScheduledFire("outages", "every 30m", "check the schedule", deliverPrivately = false, attempt = 1)
+                val running = launch { runner.handle(agentRequest(dm, "first")) }
+                client.awaitCall()
+                val press = launch(start = CoroutineStart.UNDISPATCHED) { runner.handlePress(agentRequest(dm, "PDF")) }
+                val scheduled = async(start = CoroutineStart.UNDISPATCHED) { runner.handleQueued(AgentRequest(context = dm, input = fire)) }
+
+                assertTrue(runner.stop(dm.scope))
+                running.join()
+                press.join()
+                assertTrue(press.isCancelled)
+
+                client.awaitCall().complete(Unit)
+                assertEquals("answered", scheduled.await().comment)
+                assertEquals(2, client.requests.size)
+            }
+        }
+    }
+
     // `/forget` erases a whole chat without the turn lock, so the running turn must notice on its own
     @Test
     fun `a turn running while its chat is erased does not write the erased history back`() {

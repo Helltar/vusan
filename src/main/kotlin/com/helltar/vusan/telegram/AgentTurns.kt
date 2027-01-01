@@ -155,7 +155,7 @@ internal class AgentTurns(
         runAgentTurn(
             request = request,
             inputKind = inputKind,
-            waitForTurn = false,
+            pressed = false,
             listen = listen,
             // a message joining the person's queue, or in a slow-mode chat where activities open no bubble,
             // has nothing else to show it was heard
@@ -195,7 +195,7 @@ internal class AgentTurns(
         runAgentTurn(
             request = request,
             inputKind = "inline choice",
-            waitForTurn = true,
+            pressed = true,
             deliver = { result ->
                 // the question carries the buttons; the answer goes under the message the exchange started from
                 delivery.answer(result, message.destination, selection.originMessageId ?: message.messageId, user.id, messages)
@@ -231,7 +231,7 @@ internal class AgentTurns(
         runAgentTurn(
             request = request,
             inputKind = "widget request",
-            waitForTurn = true,
+            pressed = true,
             deliver = { result -> delivery.answer(result, target, widget.messageId, user.id, Messages.of(language)) },
             reply = { text -> delivery.reply(target, widget.messageId, text) },
         )
@@ -240,7 +240,7 @@ internal class AgentTurns(
     private suspend fun runAgentTurn(
         request: AgentRequest,
         inputKind: String,
-        waitForTurn: Boolean,
+        pressed: Boolean,
         deliver: suspend (AgentResult) -> Unit,
         reply: suspend (text: String) -> Unit,
         acknowledge: Boolean = false,
@@ -274,8 +274,8 @@ internal class AgentTurns(
                         acknowledge = acknowledge,
                         icons = icons,
                     ) { setActivity, status ->
-                        if (waitForTurn)
-                            agent.handleQueued(request, setActivity, status)
+                        if (pressed)
+                            agent.handlePress(request, setActivity, status)
                         else
                             agent.handle(request, setActivity, status) { waiting ->
                                 if (listen == null) waiting else listen()?.let { waiting.copy(input = it) }?.also { it.logHeard() }

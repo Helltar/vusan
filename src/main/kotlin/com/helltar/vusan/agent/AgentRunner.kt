@@ -164,17 +164,26 @@ class AgentRunner(
     fun stop(scope: ConversationScope): Boolean =
         running.cancel(scope)
 
-    suspend fun handleQueued(
+    /** A scheduled fire, which waits for its place instead of being refused. A stop reaches it only once it runs. */
+    suspend fun handleQueued(request: AgentRequest): AgentResult {
+        val key = request.context.scope
+
+        // the place is taken after the lock, as in `handle`
+        return conversationLocks.withLock(key) {
+            admission.admitQueued { running.track(key) { runAgent(request, onToolStarting = {}, narrator = null) } }
+        }
+    }
+
+    /** A turn a button started: never refused for the queue's length, and within a stop's reach while it waits. */
+    suspend fun handlePress(
         request: AgentRequest,
         onToolStarting: (activity: ToolActivity?) -> Unit = {},
         narrator: TurnNarrator? = null,
     ): AgentResult {
         val key = request.context.scope
 
-        // a queued turn waits for its place instead of being refused, and takes it after the lock as in
-        // `handle`.
-        return conversationLocks.withLock(key) {
-            admission.admitQueued { running.track(key) { runAgent(request, onToolStarting, narrator) } }
+        return running.track(key) {
+            conversationLocks.withLock(key) { admission.admitQueued { runAgent(request, onToolStarting, narrator) } }
         }
     }
 

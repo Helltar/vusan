@@ -45,7 +45,7 @@ menu's current-chat scope instead of exposing tasks from private or unrelated ch
 running: the model call, the tool inside it, and everything that tool started, since all of them are children
 of the turn's job. It is the one path that must not take the conversation lock, because the turn it interrupts
 is holding it — so `AgentRunner` keeps each turn's `Job` in a small register (`RunningTurns`) alongside the
-lock, keyed the same way. A person's own messages are in it from the moment they join the line, so a stop
+lock, keyed the same way. A person's own messages and presses are in it from the moment they join the line, so a stop
 takes the waiting ones along instead of letting the next start; a scheduled fire is in it only once it has
 actually started. Each interrupted turn reports itself rather than the command doing it: on cancellation it
 replies with the stopped notice under `NonCancellable`, and the status message closes itself on the way out.
