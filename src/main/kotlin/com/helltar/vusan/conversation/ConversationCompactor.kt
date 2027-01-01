@@ -44,8 +44,9 @@ interface ConversationCompactor {
 
     /**
      * Folds the oldest of [interactions] into [previousSummary]. A batch declined for its content is retried
-     * by halves, and an interaction declined on its own is passed over, the recap staying as it was: a
-     * provider never says which one it minded, and left in place it would block every later recap.
+     * by halves, since a provider never says which interaction it minded. One declined on its own may have been
+     * declined for the recap sent along: recapped without it, it is added after the recap. Otherwise it is passed
+     * over, the recap staying as it was: left in place it would block every later recap.
      */
     suspend fun compact(previousSummary: String?, interactions: List<ConversationInteraction>): CompactedConversation?
 }
@@ -78,13 +79,23 @@ class LlmConversationCompactor(
             when (attempt) {
                 is Attempt.Written -> attempt.summary ?: return null
 
-                Attempt.Declined -> {
+                Attempt.Declined -> addedTo(previousSummary, batch) ?: run {
                     log.warn { "history recap passes over an interaction declined on its own: throughMessage=$throughMessageId" }
                     previousSummary
                 }
             }
 
         return CompactedConversation(summary, throughMessageId, batch.size)
+    }
+
+    // [batch] recapped on its own and put after the recap that was declined with it, or `null` where that does not help
+    private suspend fun addedTo(previousSummary: String?, batch: List<ConversationInteraction>): String? {
+        if (previousSummary.isNullOrBlank()) return null
+
+        val alone = (write(previousSummary = null, batch) as? Attempt.Written)?.summary ?: return null
+
+        return "$previousSummary\n\n$alone".takeIf { it.length <= MAX_SUMMARY_CHARS }
+            ?.also { log.warn { "history recap declined for the recap so far: what came after it is added to it" } }
     }
 
     private sealed interface Attempt {

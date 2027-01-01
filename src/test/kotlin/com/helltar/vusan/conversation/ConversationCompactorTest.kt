@@ -101,6 +101,16 @@ class ConversationCompactorTest {
         }
     }
 
+    // blamed on the interactions, a recap the provider minds would have every one of them passed over
+    @Test
+    fun `an interaction declined only for the recap sent along is added after it`() = runBlocking {
+        val compactor = LlmConversationCompactor(DecliningClient("old recap"), LlmModel("test", contextWindowTokens = 16_384))
+
+        val result = compactor.compact("old recap", listOf("one", "two", "three").toInteractions())
+
+        assertEquals(CompactedConversation("old recap\n\nnew recap", 1, 1), result)
+    }
+
     @Test
     fun `a failure that is no refusal passes nothing over`() = runBlocking {
         val client = ScriptedLlmClient().apply { failWith = LlmException("Codex", 503, "overloaded") }

@@ -17,8 +17,10 @@ refuses it if a turn or a `/clear` got there first. A prefix that still does not
 and gets its own recap on a later turn.
 
 A batch declined for its content is asked of the fallback (`RequestOptions.fallBackOnRefusal`), then retried by
-halves, since a provider never says which interaction it minded. One declined on its own is passed over: the
-checkpoint moves past it and the recap stays as it was, or it would block every later recap.
+halves, since a provider never says which interaction it minded. One declined on its own is asked about once more
+without the previous recap, which may be what was minded: recapped that way, it is added after that recap while the
+two fit its limit. Otherwise it is passed over: the checkpoint moves past it and the recap stays as it was, or it
+would block every later recap.
 
 Failed compaction never deletes source rows. Raw transcript retention and model-visible context are
 deliberately separate. The recap is injected at user priority so mixed user/assistant history is not
