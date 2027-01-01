@@ -68,8 +68,11 @@ class AgentHistoryPersistenceTest {
     // the turn on "I will build the game".
     @Test
     fun `an announcement does not silence the closing assistant text`() {
-        val outputs = listOf(OutboxItem(BotOutput.Text("I will build the game"), toPrivate = false, delivered = true))
+        val shown = OutboxItem(BotOutput.Text("I will build the game"), toPrivate = false, delivered = true, announcement = true)
 
-        assertEquals("here it is", extractFinalComment("here it is", outputs))
+        // nobody watches a scheduled run or a private reply, so there it waits in the queue
+        listOf(shown, shown.copy(delivered = false)).forEach {
+            assertEquals("here it is", extractFinalComment("here it is", listOf(it)))
+        }
     }
 }

@@ -24,7 +24,7 @@ internal fun extractFinalComment(answer: String, outputs: List<OutboxItem>): Str
     answer.trim()
         .takeUnless { it.isEffectivelyBlank() }
         ?.takeUnless {
-            outputs.filterNot { item -> item.delivered }.any {
+            outputs.filterNot { item -> item.delivered || item.announcement }.any {
                 it.output is BotOutput.Voice ||
                         it.output is BotOutput.VideoNote ||
                         it.output is BotOutput.Text ||
