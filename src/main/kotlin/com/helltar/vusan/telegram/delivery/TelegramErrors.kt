@@ -26,8 +26,8 @@ internal fun Throwable.isForbidden(): Boolean {
 }
 
 // nothing can be delivered here any more: kicked or left, blocked, the chat gone, or the right to write taken
-// away. unlike one refused output kind, which the send fallbacks handle, this makes every further send into
-// the chat wasted.
+// away. a group made a supergroup goes on under a new id, and the old one takes nothing for good. unlike one
+// refused output kind, which the send fallbacks handle, this makes every further send into the chat wasted.
 internal fun Throwable.isChatUnreachable(): Boolean {
     if (isForbidden()) return true
 
@@ -35,7 +35,8 @@ internal fun Throwable.isChatUnreachable(): Boolean {
 
     return "chat_write_forbidden" in description ||
         "not enough rights to send text messages" in description ||
-        "group chat was deactivated" in description
+        "group chat was deactivated" in description ||
+        "upgraded to a supergroup" in description
 }
 
 // telegram could not turn a file into a photo. it says so for valid images within every documented limit too,

@@ -112,6 +112,7 @@ class TelegramErrorsTest {
                 "Bad Request: CHAT_WRITE_FORBIDDEN",
                 "Bad Request: not enough rights to send text messages to the chat",
                 "Bad Request: group chat was deactivated",
+                "Bad Request: group chat was upgraded to a supergroup chat",
             )
 
         descriptions.forEach { description ->

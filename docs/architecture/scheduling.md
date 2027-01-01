@@ -90,7 +90,8 @@ skipped if it is no longer due, and the advance afterward is conditional on the 
 from, so a schedule its owner changed meanwhile is not overwritten. A stored row whose schedule or zone no
 longer parses is named in the log and left due rather than fired on a guess.
 
-A chat the bot cannot write to at all suspends all its active tasks through
+A chat the bot cannot write to at all, a group's old id after it became a supergroup included (nothing moves its tasks
+to the new one), suspends all its active tasks through
 `TasksRepository.pauseForChatAccess`. Either a membership update or an unreachable delivery outcome can
 trigger the pause. An outcome from before the latest membership update cannot put the chat back on pause. The
 scheduler sends a private notice only for each newly suspended group task whose output was configured for
