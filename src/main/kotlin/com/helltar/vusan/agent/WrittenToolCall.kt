@@ -25,6 +25,8 @@ private val bareCallRegex = Regex("""^[\s`]*(\w+)\s*(?:\(.*\)|\{.*\})?[\s`]*$"""
 
 private val tagRegex = Regex("""<[^<>]*>""")
 
+private val closingTagRegex = Regex("""</[^<>]*>""")
+
 /** A call to [tool] found in a reply's text, from [start] on. */
 internal data class WrittenToolCall(val tool: String, val start: Int)
 
@@ -49,6 +51,12 @@ internal fun Message.Assistant.withWrittenSilenceCalled(isTool: (String) -> Bool
     val written = text.writtenToolCallOrNull(isTool)?.takeIf { it.tool == silence && text.take(it.start).isBlank() } ?: return this
 
     val arguments = text.drop(written.start).substringAfter(silence)
+
+    // words or another call after it are what the reply is about, which a silence would throw away
+    val end = closingTagRegex.findAll(arguments).lastOrNull()?.range?.last
+    if (end != null && arguments.drop(end + 1).any { it.isLetterOrDigit() }) return this
+    if (arguments.writtenToolCallOrNull { it != silence && isTool(it) } != null) return this
+
     val reason =
         arguments.substringAfter("reason", arguments)
             .replace(tagRegex, " ")

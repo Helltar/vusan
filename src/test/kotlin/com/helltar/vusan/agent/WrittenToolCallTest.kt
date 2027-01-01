@@ -85,7 +85,13 @@ class WrittenToolCallTest {
 
     @Test
     fun `makes a call of nothing but a silence standing alone`() {
-        listOf("Fine. <tool_call>staySilent(reason: done)</tool_call>", "webSearch(query: cats)", "Cats sleep a lot.").forEach {
+        listOf(
+            "Fine. <tool_call>staySilent(reason: done)</tool_call>",
+            "<tool_call>staySilent(reason: done)</tool_call> Actually, the price changed.",
+            "<tool_call>staySilent(reason: done)</tool_call><tool_call>webSearch(query: cats)</tool_call>",
+            "webSearch(query: cats)",
+            "Cats sleep a lot.",
+        ).forEach {
             val reply = Message.Assistant(it)
             assertSame(reply, reply.withWrittenSilenceCalled(isTool), it)
         }
